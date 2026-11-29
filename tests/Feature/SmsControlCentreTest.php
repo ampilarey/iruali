@@ -51,6 +51,11 @@ class SmsControlCentreTest extends TestCase
     {
         $data = ['number' => 'ORD-1', 'amount' => 'MVR 10.00'];
         $this->assertSame('iruali: we have your order ORD-1 (MVR 10.00). We will text you when it is on its way.', SmsTypes::render('order_placed', $data)->text);
+        // A paid order (card, wallet) says the payment arrived; one not paid yet keeps the wording above
+        $order = \App\Models\Order::factory()->create(['order_number' => 'ORD-1', 'total_amount' => 10, 'payment_status' => 'paid']);
+        $this->assertSame('iruali: payment of MVR 10.00 received. Your order ORD-1 is confirmed. We will text you when it is on its way.', (new \App\Notifications\OrderPlaced($order))->toSms($order->user)->text);
+        $order->forceFill(['payment_status' => 'unpaid'])->save();
+        $this->assertSame('iruali: we have your order ORD-1 (MVR 10.00). We will text you when it is on its way.', (new \App\Notifications\OrderPlaced($order))->toSms($order->user)->text);
 
         SmsTypeSetting::create(['key' => 'order_placed', 'enabled' => true, 'template_en' => 'Thanks! Order {number}, {amount}. {unknown}', 'template_dv' => 'ޝުކުރިއްޔާ {number}']);
         $this->assertSame('Thanks! Order ORD-1, MVR 10.00.', SmsTypes::render('order_placed', $data)->text, 'unknown placeholders are dropped');

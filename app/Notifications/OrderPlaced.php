@@ -60,7 +60,8 @@ class OrderPlaced extends Notification implements ShouldQueue
 
     public function toSms(object $notifiable): SmsText
     {
-        return SmsTypes::render('order_placed', [
+        // Paid already (a card or wallet order is announced once its payment is confirmed): say so
+        return SmsTypes::render($this->order->payment_status === 'paid' ? 'order_placed_paid' : 'order_placed', [
             'number' => $this->order->order_number,
             'amount' => Money::format($this->order->total_amount),
         ]);

@@ -58,8 +58,13 @@ class SmsTypes
                 'data' => ['number' => 'ORD-7K2M9QX', 'amount' => 'MVR 450.00', 'url' => 'https://iruali.mv/pay/123?signature=…'], 'required' => ['url'],
             ],
             'order_placed' => [
-                'group' => 'orders', 'label' => 'Order placed',
+                'group' => 'orders', 'label' => 'Order placed (not paid yet: bank transfer, cash on delivery)',
                 'text' => 'iruali: we have your order :number (:amount). We will text you when it is on its way.',
+                'data' => $order + ['amount' => 'MVR 450.00'],
+            ],
+            'order_placed_paid' => [
+                'group' => 'orders', 'label' => 'Order placed and paid (card, wallet)',
+                'text' => 'iruali: payment of :amount received. Your order :number is confirmed. We will text you when it is on its way.',
                 'data' => $order + ['amount' => 'MVR 450.00'],
             ],
             'payment_received' => [

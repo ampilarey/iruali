@@ -65,7 +65,7 @@ class TeamAlertsController extends Controller
         if ($data['to'] === 'telegram') {
             $chat = TeamAlerts::telegramChatId();
             if (! $chat) {
-                return back()->with('error', 'Set TELEGRAM_BOT_TOKEN in .env and save the group\'s chat id first.');
+                return back()->with('error', 'Save the bot token on Admin → Telegram and the group\'s chat id here first.');
             }
             $result = $telegram->send($chat, $text);
 

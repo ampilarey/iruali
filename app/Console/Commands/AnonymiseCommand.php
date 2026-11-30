@@ -229,6 +229,8 @@ class AnonymiseCommand extends Command
         foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_links'] as $table) {
             DB::table($table)->delete();
         }
+        // ...nor post as the live bot or to the team's real group
+        \App\Models\Setting::set(['telegram_bot_token' => '', 'telegram_chat_id' => '', 'telegram_channel_id' => '', 'telegram_update_offset' => '']);
         DB::table('social_accounts')->whereNotIn('user_id', $staffIds)->delete();
         DB::table('audit_logs')->update(['ip' => null]);
         DB::table('seller_terms_agreements')->update(['ip' => null]);

@@ -9,9 +9,33 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         <p class="text-sm text-gray-600">Shops and customers connect their own Telegram and get their notifications there (shops: Seller Centre → Settings → Telegram; customers: My Account → Notifications). The team's own group is on <a href="{{ route('admin.alerts') }}" class="text-primary-700 hover:underline">Team alerts</a>.</p>
 
-        @unless($configured)
-            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Telegram is not set up: put the bot's token in <code>.env</code> as <code>TELEGRAM_BOT_TOKEN</code> (see PRODUCTION_DEPLOY.md). Until then nobody is offered "Connect Telegram".</div>
-        @endunless
+        @if(session('success'))<div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('success') }}</div>@endif
+        @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
+
+        <x-admin.fold title="The iruali bot" body="space-y-3 text-sm" :open="! $configured" id="telegram-bot">
+            <x-slot:badge><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $configured ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $configured ? ($botUsername ? '@'.$botUsername : 'Token set') : 'Not set up' }}</span></x-slot:badge>
+            @if($configured)
+                <p class="text-gray-700">Token set{{ $savedInAdmin ? '' : ' in the server\'s .env file' }}@if($botUsername): messages are sent by <strong>{{ '@'.$botUsername }}</strong>@endif. The token is kept encrypted and is never shown again.</p>
+            @else
+                <ol class="list-decimal ps-5 space-y-1 text-gray-700">
+                    <li>In Telegram, message <strong>@BotFather</strong>, send <code>/newbot</code> and follow the steps (a name, then a username ending in "bot").</li>
+                    <li>BotFather gives you a token (a long line like <code>123456789:AA…</code>). Paste it below and save.</li>
+                </ol>
+            @endif
+            <form method="POST" action="{{ route('admin.telegram.bot') }}" class="flex flex-wrap items-end gap-2">
+                @csrf @method('PUT')
+                <div class="min-w-0 flex-1">
+                    <label for="bot_token" class="block font-medium text-gray-700">{{ $configured ? 'Replace the token' : 'Bot token' }}</label>
+                    <input id="bot_token" name="bot_token" type="password" autocomplete="off" dir="ltr" placeholder="123456789:AA…" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                </div>
+                <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save</button>
+            </form>
+            @if($savedInAdmin)
+                <form method="POST" action="{{ route('admin.telegram.bot.remove') }}">@csrf @method('DELETE')
+                    <button class="text-xs font-semibold text-red-700 underline">Remove the token</button></form>
+            @endif
+            <p class="text-xs text-gray-500">Anyone with the token can send messages as the bot. If it ever leaks, send <code>/revoke</code> to @BotFather and save the new token here. A new bot means shops and customers connect again.</p>
+        </x-admin.fold>
 
         <div class="grid grid-cols-3 gap-3 text-center">
             <div class="rounded-lg bg-white p-4 shadow"><p class="text-2xl font-bold text-gray-900">{{ $connectedShops }}<span class="text-sm font-medium text-gray-500"> / {{ $shops->count() }}</span></p><p class="text-xs text-gray-500">Shops connected</p></div>

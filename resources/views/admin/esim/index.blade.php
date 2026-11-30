@@ -1,0 +1,121 @@
+@extends('layouts.admin')
+
+@section('title', 'eSIM')
+
+@section('content')
+@php $field = 'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm'; @endphp
+<div class="min-h-screen bg-gray-100 pb-6 lg:pb-12">
+    @include('admin.payouts._header', ['title' => 'Travel eSIMs'])
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+        @if(session('success'))<div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('success') }}</div>@endif
+        @if(session('error'))<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>@endif
+        @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
+
+        <p class="text-sm text-gray-600">Travel eSIMs for customers going abroad, bought from eSIM Access when a customer pays and sold by iruali's own shop. The customer side is not built yet: this page sets up the connection, the prices and the plans.</p>
+
+        <div class="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+            <div class="rounded-lg bg-white p-4 shadow"><p class="text-xl font-bold {{ $balance !== null && $balance < 10 ? 'text-red-700' : 'text-gray-900' }}" data-esim-balance>{{ $balance !== null ? 'USD '.number_format($balance, 2) : '—' }}</p><p class="text-xs text-gray-500">eSIM Access balance</p></div>
+            <div class="rounded-lg bg-white p-4 shadow"><p class="text-xl font-bold text-gray-900">{{ number_format($counts['packages']) }}</p><p class="text-xs text-gray-500">Plans</p></div>
+            <div class="rounded-lg bg-white p-4 shadow"><p class="text-xl font-bold text-gray-900">{{ number_format($counts['locations']) }}</p><p class="text-xs text-gray-500">Destinations</p></div>
+            <div class="rounded-lg bg-white p-4 shadow"><p class="text-xl font-bold {{ $enabled ? 'text-green-700' : 'text-gray-500' }}">{{ $enabled ? 'On' : 'Off' }}</p><p class="text-xs text-gray-500">Selling</p></div>
+        </div>
+        @if($balanceError)<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">eSIM Access could not be asked for the balance: {{ $balanceError }}</div>@endif
+        @unless($ownShop)<div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Choose iruali's own shop first (<a href="{{ route('admin.settings') }}" class="font-semibold underline">Admin → Settings → Payments</a>): eSIMs are sold by it.</div>@endunless
+
+        <x-admin.fold title="eSIM Access connection" body="space-y-3 text-sm" :open="! $configured" id="esim-connection">
+            <x-slot:badge><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $configured ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $configured ? 'Keys set' : 'Not set up' }}</span></x-slot:badge>
+            @if($configured)
+                <p class="text-gray-700">Keys set{{ $savedInAdmin ? '' : ' in the server\'s .env file' }}. They are kept encrypted and never shown again.</p>
+            @else
+                <p class="text-gray-700">In the eSIM Access console, open <strong>Developer</strong> and copy the <strong>AccessCode</strong> and the <strong>SecretKey</strong> here.</p>
+            @endif
+            <form method="POST" action="{{ route('admin.esim.keys') }}" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                @csrf @method('PUT')
+                <div><label for="access_code" class="block font-medium text-gray-700">{{ $configured ? 'New access code' : 'Access code' }}</label>
+                    <input id="access_code" name="access_code" type="password" autocomplete="off" dir="ltr" class="{{ $field }}"></div>
+                <div><label for="secret_key" class="block font-medium text-gray-700">{{ $configured ? 'New secret key' : 'Secret key' }}</label>
+                    <input id="secret_key" name="secret_key" type="password" autocomplete="off" dir="ltr" class="{{ $field }}"></div>
+                <div class="sm:col-span-2"><button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save and test</button></div>
+            </form>
+            @if($savedInAdmin)
+                <form method="POST" action="{{ route('admin.esim.keys.remove') }}">@csrf @method('DELETE')<button class="text-xs font-semibold text-red-700 underline">Remove the keys</button></form>
+            @endif
+            <p class="text-xs text-gray-500">eSIM Access has no test mode. Each eSIM sold is paid from your balance there, in US dollars; an eSIM that was never installed can be cancelled and its cost comes back to the balance.</p>
+        </x-admin.fold>
+
+        <x-admin.fold title="Prices and selling" body="text-sm" :open="$configured" id="esim-pricing">
+            <form method="POST" action="{{ route('admin.esim.settings') }}" class="space-y-4">
+                @csrf @method('PUT')
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div><label for="esim_usd_rate" class="block font-medium text-gray-700">MVR for one US dollar</label>
+                        <input id="esim_usd_rate" name="esim_usd_rate" type="number" step="0.01" min="1" value="{{ old('esim_usd_rate', $rate) }}" class="{{ $field }}">
+                        <p class="mt-1 text-xs text-gray-500">What a dollar really costs you, not the bank's official rate.</p></div>
+                    <div><label for="esim_margin_percent" class="block font-medium text-gray-700">Margin (%)</label>
+                        <input id="esim_margin_percent" name="esim_margin_percent" type="number" step="0.1" min="0" value="{{ old('esim_margin_percent', $margin) }}" class="{{ $field }}">
+                        <p class="mt-1 text-xs text-gray-500">Added on top of the cost. It has to cover BML's card fee and GST too.</p></div>
+                    <div><label for="esim_round_to" class="block font-medium text-gray-700">Round prices up to</label>
+                        <select id="esim_round_to" name="esim_round_to" class="{{ $field }}">
+                            @foreach(['0.01' => 'No rounding', '0.5' => '50 laari', '1' => 'MVR 1', '5' => 'MVR 5', '10' => 'MVR 10'] as $value => $label)
+                                <option value="{{ $value }}" @selected((float) old('esim_round_to', $roundTo) === (float) $value)>{{ $label }}</option>
+                            @endforeach
+                        </select></div>
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div><label for="esim_margins" class="block font-medium text-gray-700">A different margin for some destinations</label>
+                        <textarea id="esim_margins" name="esim_margins" rows="3" dir="ltr" placeholder="IN 30&#10;SA 20" class="{{ $field }}">{{ old('esim_margins', $margins) }}</textarea>
+                        <p class="mt-1 text-xs text-gray-500">One per line: the destination's code and the margin. Leave empty to use one margin everywhere.</p></div>
+                    <div><label for="esim_featured" class="block font-medium text-gray-700">Destinations shown first</label>
+                        <input id="esim_featured" name="esim_featured" value="{{ old('esim_featured', $featured) }}" dir="ltr" class="{{ $field }}">
+                        <p class="mt-1 text-xs text-gray-500">Codes in the order to show them, separated by commas.</p></div>
+                </div>
+                <label class="flex items-start gap-2"><input type="hidden" name="esim_enabled" value="0"><input type="checkbox" name="esim_enabled" value="1" @checked(old('esim_enabled', $enabled)) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                    <span><span class="font-medium text-gray-900">Sell eSIMs to customers</span><span class="block text-xs text-gray-500">Leave off until the customer pages are ready and you have tested a purchase.</span></span></label>
+                <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save</button>
+            </form>
+        </x-admin.fold>
+
+        <x-admin.fold title="Plans" flush :open="true" id="esim-plans">
+            <div class="flex flex-wrap items-end justify-between gap-3 px-4 py-3 sm:px-6">
+                <form method="GET" action="{{ route('admin.esim') }}" class="flex items-end gap-2">
+                    <div><label for="destination" class="block text-xs font-medium text-gray-700">Destination</label>
+                        <select id="destination" name="destination" class="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                            @foreach($locations as $location)
+                                <option value="{{ $location->code }}" @selected($current && $current->code === $location->code)>{{ $location->name }} ({{ $location->code }})</option>
+                            @endforeach
+                        </select></div>
+                    <button class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Show</button>
+                </form>
+                <div class="text-end">
+                    @if($configured)<form method="POST" action="{{ route('admin.esim.sync') }}">@csrf<button class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Refresh plans</button></form>@endif
+                    <p class="mt-1 text-xs text-gray-500">{{ $syncedAt ? 'Read from eSIM Access '.$syncedAt->diffForHumans() : 'Not read yet' }}</p>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500"><tr><th class="px-4 py-2">Plan</th><th class="px-4 py-2">Data</th><th class="px-4 py-2">Days</th><th class="px-4 py-2">Cost</th><th class="px-4 py-2">Price</th><th class="px-4 py-2">Profit</th><th class="px-4 py-2">On sale</th></tr></thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @forelse($packages as $package)
+                            <tr data-esim-package="{{ $package->package_code }}">
+                                <td class="px-4 py-2 text-gray-900">{{ $package->name }}<span class="block text-xs text-gray-500" dir="ltr">{{ $package->slug ?: $package->package_code }}@if($package->canTopUp()) · top-up @endif @if($package->speed) · {{ $package->speed }}@endif</span></td>
+                                <td class="px-4 py-2 text-gray-700">{{ $package->dataLabel() }}{{ $package->isDaily() ? ' a day' : '' }}</td>
+                                <td class="px-4 py-2 text-gray-700">{{ $package->isDaily() ? 'per day' : $package->duration }}</td>
+                                <td class="px-4 py-2 text-gray-700">USD {{ number_format($package->costUsd(), 2) }}<span class="block text-xs text-gray-500">MVR {{ number_format($pricing->cost($package), 2) }}</span></td>
+                                <td class="px-4 py-2 font-semibold text-gray-900">MVR {{ number_format($pricing->price($package), 2) }}</td>
+                                <td class="px-4 py-2 text-green-700">MVR {{ number_format($pricing->profit($package), 2) }}</td>
+                                <td class="px-4 py-2">
+                                    <form method="POST" action="{{ route('admin.esim.packages.toggle', $package) }}">@csrf @method('PUT')<input type="hidden" name="enabled" value="{{ $package->enabled ? 0 : 1 }}">
+                                        <button class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $package->enabled ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $package->enabled ? 'On' : 'Off' }}</button></form>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">{{ ! $configured ? 'Save the eSIM Access keys first.' : ($counts['packages'] ? 'No plans for this destination.' : 'No plans yet: press "Refresh plans".') }}</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <p class="px-4 py-3 text-xs text-gray-500 sm:px-6">Cost is eSIM Access's wholesale price at your exchange rate. Profit is before BML's card fee, and GST is inside the price.</p>
+        </x-admin.fold>
+    </div>
+</div>
+@endsection

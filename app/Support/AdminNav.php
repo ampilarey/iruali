@@ -43,6 +43,7 @@ class AdminNav
                 ['admin.settlements', 'Settlements', 'bank'],
                 ['admin.exports', 'Exports', 'list'],
                 ['admin.gift-cards', 'Gift cards', 'gift'],
+                ['admin.esim', 'eSIM', 'phone'],
             ],
             'Shops & products' => [
                 ['admin.sellers', 'Sellers', 'store'],

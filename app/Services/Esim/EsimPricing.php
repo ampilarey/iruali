@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Services\Esim;
+
+use App\Models\EsimPackage;
+use App\Models\Setting;
+
+/**
+ * What a customer pays for a plan, in MVR: the wholesale price in US dollars, at the exchange rate
+ * and with the margin the owner set (Admin → eSIM), rounded up. One margin for everything, or a
+ * different one for a destination ("IN 30", one per line). GST, when iruali is registered, is
+ * inside this price like every price on the site.
+ */
+class EsimPricing
+{
+    public static function usdRate(): float
+    {
+        $rate = (float) Setting::get('esim_usd_rate');
+
+        return $rate > 0 ? $rate : (float) config('esim.defaults.usd_rate');
+    }
+
+    public static function marginPercent(?string $locationCode = null): float
+    {
+        if ($locationCode !== null && array_key_exists(strtoupper($locationCode), $margins = self::marginsByLocation())) {
+            return $margins[strtoupper($locationCode)];
+        }
+        $saved = Setting::get('esim_margin_percent');
+
+        return $saved === null || $saved === '' ? (float) config('esim.defaults.margin_percent') : max(0, (float) $saved);
+    }
+
+    /** Prices are rounded up to a multiple of this many MVR (1, 5, 10...). */
+    public static function roundTo(): float
+    {
+        $round = (float) Setting::get('esim_round_to');
+
+        return $round > 0 ? $round : (float) config('esim.defaults.round_to');
+    }
+
+    /**
+     * @return array<string, float> destination code => margin %
+     */
+    public static function marginsByLocation(): array
+    {
+        $out = [];
+        foreach (preg_split('/\R/', (string) Setting::get('esim_margins')) ?: [] as $line) {
+            if (preg_match('/^\s*([A-Za-z0-9!-]{2,30})\s*[=:\s]\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*$/', $line, $m)) {
+                $out[strtoupper($m[1])] = (float) $m[2];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The wholesale cost in MVR at today's rate, for $days of a daily plan. */
+    public function cost(EsimPackage $package, int $days = 1): float
+    {
+        return round($package->costUsd() * max(1, $package->isDaily() ? $days : 1) * self::usdRate(), 2);
+    }
+
+    /** The selling price in MVR. */
+    public function price(EsimPackage $package, int $days = 1): float
+    {
+        $raw = $this->cost($package, $days) * (1 + self::marginPercent($package->location_code) / 100);
+        $step = self::roundTo();
+
+        return round(ceil(round($raw / $step, 6)) * $step, 2);
+    }
+
+    public function profit(EsimPackage $package, int $days = 1): float
+    {
+        return round($this->price($package, $days) - $this->cost($package, $days), 2);
+    }
+}

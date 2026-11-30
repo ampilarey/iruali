@@ -96,6 +96,7 @@ class AnonymiseTest extends TestCase
     protected const NOT_PERSONAL = [
         // Shop and catalogue text that is public anyway
         'brands.name', 'brands.name_dv', 'campaigns.name', 'categories.name', 'islands.name', 'multibuy_offers.name',
+        'esim_locations.name', 'esim_packages.name', // countries and travel eSIM plans from eSIM Access
         'products.name', 'products.name_dv', 'product_variants.name', 'order_items.variant_name', 'quote_requests.product_name',
         'quote_requests.variant_name', 'product_reviews.comment', 'users.business_name', 'users.business_description',
         'users.holiday_message', 'users.delivery_notes', 'users.payout_bank_name', 'seller_delivery_settings.pickup_address',

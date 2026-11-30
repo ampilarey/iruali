@@ -143,6 +143,14 @@ class Setting extends Model
         'points_expire_months' => 0,
         // New shop applications: open, paused or hidden, an optional reopening day (Y-m-d) and the
         // message would-be sellers see meanwhile (Admin → Sellers → New shop applications)
+        // Travel eSIMs (Admin → eSIM; App\Services\Esim): selling switched on, the USD rate, the margin %,
+        // rounding, margins for single destinations ("IN 30" a line) and the destinations shown first
+        'esim_enabled' => 0,
+        'esim_usd_rate' => '',
+        'esim_margin_percent' => '',
+        'esim_round_to' => '',
+        'esim_margins' => '',
+        'esim_featured' => '',
         // iruali's own shop (App\Support\OwnShop): the id of the shop that is iruali itself, or '' for none
         'own_shop_id' => '',
         'seller_applications' => 'open',

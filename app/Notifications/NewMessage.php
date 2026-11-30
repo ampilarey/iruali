@@ -34,7 +34,7 @@ class NewMessage extends Notification implements ShouldQueue
             return $notifiable->notificationChannels('order_updates');
         }
 
-        return ['mail'];
+        return $this->roleOf($notifiable) === 'seller' ? \App\Notifications\Channels\TelegramChannel::with(['mail'], $notifiable, 'shop') : ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -76,5 +76,19 @@ class NewMessage extends Notification implements ShouldQueue
     protected function roleOf(object $notifiable): string
     {
         return $notifiable instanceof User ? ($this->message->conversation?->roleOf($notifiable) ?? 'customer') : 'customer';
+    }
+
+    /** To a shop's chats: who wrote and about what, never the words (they stay on the site). */
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        $conversation = $this->message->conversation;
+        if (! $conversation || $this->roleOf($notifiable) !== 'seller') {
+            return null;
+        }
+        $about = $conversation->kind === Conversation::ORDER && $conversation->order
+            ? 'order '.$conversation->order->order_number
+            : '"'.Str::limit($conversation->title(), 60).'"';
+
+        return \App\Services\Telegram\TelegramText::shop('message', 'New message from '.$this->message->senderName('seller').' about '.$about.'.', $conversation->urlFor('seller'));
     }
 }

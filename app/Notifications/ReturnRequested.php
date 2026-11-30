@@ -26,11 +26,10 @@ class ReturnRequested extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        if (method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('return')) {
-            return [];
-        }
+        $mail = method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('return') ? [] : ['mail'];
 
-        return ['mail'];
+        // The shop's chats; iruali's own staff get this email too, and are not a shop
+        return $this->isShop($notifiable) ? \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop') : $mail;
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -58,5 +57,21 @@ class ReturnRequested extends Notification implements ShouldQueue
             ? $mail->line(__('iruali will review the request and let you know. Please keep the items aside if they are sent back to you.'))
                 ->action(__('View returns'), route('seller.returns'))
             : $mail->action(__('Review the return'), route('admin.returns.show', $request));
+    }
+
+    protected function isShop(object $notifiable): bool
+    {
+        return $notifiable instanceof \App\Models\User && $notifiable->id === $this->request->sellerOrder?->seller_id;
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        if (! $this->isShop($notifiable)) {
+            return null;
+        }
+        $units = (int) $this->request->items()->sum('quantity');
+
+        return \App\Services\Telegram\TelegramText::shop('return', 'Return asked for on order '.$this->request->order->order_number.': '.$units.' '.($units === 1 ? 'item' : 'items')
+            .' ('.$this->request->reasonLabel().'). iruali will review it; keep the items aside if they come back to you.', route('seller.returns'));
     }
 }

@@ -20,6 +20,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class OrderPartCancelled extends Notification implements ShouldQueue
 {
+    use \App\Notifications\Concerns\TellsCustomerOnTelegram;
     use Queueable, SerializesModels;
 
     public function __construct(public Order $order, public SellerOrder $part)
@@ -30,7 +31,7 @@ class OrderPartCancelled extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? $notifiable->notificationChannels('order_updates') : ['mail'];
+        return $notifiable instanceof User ? \App\Notifications\Channels\TelegramChannel::with($notifiable->notificationChannels('order_updates'), $notifiable, 'customer') : ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -53,5 +54,10 @@ class OrderPartCancelled extends Notification implements ShouldQueue
     public function toSms(object $notifiable): SmsText
     {
         return SmsTypes::render('order_part_cancelled', ['number' => $this->order->order_number, 'shop' => $this->part->shopName(), 'amount' => Money::format($this->part->cancelled_refund)]);
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->customerTelegram($notifiable, 'order_updates', $this->order->customerUrl());
     }
 }

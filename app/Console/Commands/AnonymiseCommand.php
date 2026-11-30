@@ -36,6 +36,7 @@ class AnonymiseCommand extends Command
         'users.banned_reason', 'users.remember_token', 'users.avatar',
         'personal_access_tokens.*', 'sessions.*', 'password_reset_tokens.*', 'otps.*',
         'push_subscriptions.*', 'social_accounts.*',
+        'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', // a staging copy must never message real chats
         'orders.shipping_address', 'orders.shipping_city', 'orders.shipping_phone', 'orders.shipping_zip',
         'orders.guest_email', 'orders.guest_name', 'orders.gift_receiver_name', 'orders.gift_receiver_phone', 'orders.gift_message',
         'orders.buyer_business_name', 'orders.buyer_tin', 'orders.buyer_business_address',
@@ -225,6 +226,9 @@ class AnonymiseCommand extends Command
         DB::table('sessions')->delete();
         DB::table('password_reset_tokens')->delete();
         DB::table('push_subscriptions')->whereNotIn('user_id', $staffIds)->delete();
+        foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_links'] as $table) {
+            DB::table($table)->delete();
+        }
         DB::table('social_accounts')->whereNotIn('user_id', $staffIds)->delete();
         DB::table('audit_logs')->update(['ip' => null]);
         DB::table('seller_terms_agreements')->update(['ip' => null]);

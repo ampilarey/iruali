@@ -29,11 +29,10 @@ class NewSellerOrder extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        if (method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('new_order')) {
-            return [];
-        }
+        // The email can be switched off (Seller Centre → Settings → Notifications); Telegram has its own switches
+        $mail = method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('new_order') ? [] : ['mail'];
 
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -61,5 +60,21 @@ class NewSellerOrder extends Notification implements ShouldQueue
 
         return $mail->line(__('Deliver to: :place', ['place' => trim($this->order->shipping_city.', '.$this->order->shipping_state, ', ')]))
             ->action(__('Open in Seller Centre'), route('seller.orders.show', $this->order));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        $order = $this->order;
+        $units = (int) $this->items->sum('quantity');
+        $place = trim($order->shipping_city.', '.$order->shipping_state, ', ');
+        $lines = ['New order '.$order->order_number.': '.$units.' '.($units === 1 ? 'item' : 'items').', '.Money::format($this->items->sum(fn ($i) => $i->price * $i->quantity)).($place !== '' ? ', to '.$place : '').'.'];
+        foreach ($this->items->take(8) as $item) {
+            $lines[] = '• '.$item->displayName().' × '.$item->quantity;
+        }
+        if ($note = \App\Services\ManualPaymentService::shopNote($order)) {
+            $lines[] = $note;
+        }
+
+        return \App\Services\Telegram\TelegramText::shop('new_order', implode("\n", $lines), route('seller.orders.show', $order));
     }
 }

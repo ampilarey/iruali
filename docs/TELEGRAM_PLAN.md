@@ -1,7 +1,13 @@
 # Telegram for shops and for iruali's team: plan
 
-Status: **plan, waiting for the owner's go-ahead** (written 2026-11-30, revised the same day after a review).
-Nothing here is built yet. **iruali.mv only:** test.iruali.mv gets no bot (owner's decision).
+Status (2026-12-01): **step 1a is built** (shops connect and get their order messages; customers can
+connect too; Admin → Telegram shows connections and the log). It does nothing until the bot token is
+on the server (see "Switching it on"). Step 1b and Phase 2 are not built yet.
+**iruali.mv only:** test.iruali.mv gets no bot (owner's decision).
+
+Decided by the owner on 2026-11-30: build to best practice (the recommendations below), shops use
+Telegram to run their business, and **customers can connect Telegram too**. Most customers use Viber
+and WhatsApp: see "Viber and WhatsApp" at the end.
 
 ## Why
 
@@ -195,12 +201,28 @@ website, so it gets its own plan and security review.
 
 Only iruali.mv gets a bot. test.iruali.mv stays without one (a bot can serve one site only).
 
+## Customers (built in step 1a)
+
+My Account → Notifications has a **Connect Telegram** button (shown once the bot is set up). A
+connected customer gets their order and delivery updates on Telegram as well as by the email or
+SMS they chose: order received and paid, status changes, a shop's part sent or cancelled, refunds.
+The words are the SMS wording (Admin → SMS → Messages) with a link to the order. Pickup codes and
+sign-in codes are never sent to Telegram.
+
+## Viber and WhatsApp (not built)
+
+Most customers use Viber and WhatsApp, which today are share buttons on product pages only.
+Sending order updates through them is a paid service: WhatsApp Business charges per message
+through Meta or a provider, and needs a verified business and approved message templates; Viber
+Business Messages are sold through partners with a monthly minimum. Worth doing once order volume
+justifies the cost. SMS already reaches every customer in the meantime.
+
 ## Decisions (owner)
 
-- [ ] Customer details in shop messages: first name and island only (recommended), or full details.
-- [ ] Daily summary for management: yes or no, and at what time.
-- [ ] "Shop cancels often": 3 cancellations in 7 days, or another number.
-- [ ] Start Phase 1a now, 1b after it, buttons (Phase 2) later.
+- [x] Customer details in shop messages: the island only; no name, phone or address (built).
+- [x] Daily summary for management: yes, at 21:00 (step 1b).
+- [x] "Shop cancels often": 3 cancellations in 7 days (step 1b).
+- [x] Phase 1a first (built), 1b after it, buttons (Phase 2) later.
 - [x] No bot for test.iruali.mv (2026-11-30).
 - [x] A manager role for iruali's team (2026-11-30); what it may open is listed above: confirm or change.
-- [ ] Do the shops use Telegram, or mostly Viber? (Not checked. Viber's business bots work differently and may cost money.)
+- [x] Shops use Telegram for their business (owner, 2026-11-30).

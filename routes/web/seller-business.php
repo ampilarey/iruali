@@ -16,6 +16,13 @@ Route::middleware(['auth', 'role:seller'])->prefix('seller')->name('seller.')->g
     Route::put('/settings/bank', [SettingsController::class, 'updateBank'])->name('settings.bank.update')->middleware('throttle:10,1,settings.bank.update');
     Route::get('/settings/notifications', [SettingsController::class, 'notifications'])->name('settings.notifications');
     Route::put('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.update');
+    // Settings → Telegram: the shop's notifications on Telegram (owner, the shop's group, staff: their own chat)
+    Route::get('/settings/telegram', [\App\Http\Controllers\Seller\TelegramController::class, 'index'])->name('settings.telegram');
+    Route::post('/settings/telegram/connect', [\App\Http\Controllers\Seller\TelegramController::class, 'connect'])->name('settings.telegram.connect')->middleware('throttle:10,1,seller.telegram.connect');
+    Route::post('/settings/telegram/status', [\App\Http\Controllers\Seller\TelegramController::class, 'status'])->name('settings.telegram.status')->middleware('throttle:40,1,seller.telegram.status');
+    Route::put('/settings/telegram/{link}', [\App\Http\Controllers\Seller\TelegramController::class, 'update'])->name('settings.telegram.update');
+    Route::post('/settings/telegram/{link}/test', [\App\Http\Controllers\Seller\TelegramController::class, 'test'])->name('settings.telegram.test')->middleware('throttle:10,1,seller.telegram.test');
+    Route::delete('/settings/telegram/{link}', [\App\Http\Controllers\Seller\TelegramController::class, 'destroy'])->name('settings.telegram.destroy');
     Route::get('/help', [HelpController::class, 'index'])->name('help');
     Route::get('/help/{guide}', [HelpController::class, 'show'])->name('help.show');
     Route::get('/performance', [SellerController::class, 'performance'])->name('performance');

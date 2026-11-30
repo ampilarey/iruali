@@ -62,6 +62,34 @@
                         <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Save settings') }}</button>
                     </form>
                 </section>
+
+                @if($telegramOn)
+                    <section class="bg-white rounded-lg shadow-sm border border-gray-100 p-6 space-y-4" id="telegram">
+                        <div>
+                            <h2 class="text-xl font-semibold text-dark mb-1">{{ __('Telegram') }}</h2>
+                            <p class="text-sm text-gray-600">{{ __('Get your order and delivery updates on Telegram too. It is free, and your email and text messages carry on as you chose above.') }}</p>
+                        </div>
+                        @if($telegramLink)
+                            <p class="text-sm text-gray-800">{{ __('Connected: :name', ['name' => $telegramLink->chat_title ?: __('your Telegram')]) }}</p>
+                            <form method="POST" action="{{ route('account.telegram.destroy') }}">@csrf @method('DELETE')
+                                <button class="min-h-11 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ __('Disconnect Telegram') }}</button></form>
+                        @else
+                            @if($telegramPending)
+                                @include('partials.telegram-connect', [
+                                    'pending' => $telegramPending, 'statusUrl' => route('account.telegram.status'),
+                                    'steps' => __('Open Telegram and press Start. The link works once, for 15 minutes.'),
+                                    'open' => __('Open Telegram'),
+                                    'waiting' => __('Waiting for Telegram… this page updates by itself once you are connected.'),
+                                    'check' => __('I have done it: check now'),
+                                ])
+                            @else
+                                <form method="POST" action="{{ route('account.telegram.connect') }}">@csrf
+                                    <button class="min-h-11 rounded-lg bg-[#229ED9] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">{{ __('Connect Telegram') }}</button></form>
+                            @endif
+                            <p class="text-xs text-gray-500">{{ __('The only real iruali bot is the one this button opens. We never ask for a code or password on Telegram.') }}</p>
+                        @endif
+                    </section>
+                @endif
                 <p class="text-xs text-gray-500">{{ __('Verification codes and messages about your account security are always sent, whatever you choose here.') }}</p>
             </div>
         </div>

@@ -17,12 +17,14 @@ class Telegram
     }
 
     /**
-     * @return array{ok: bool, error: ?string}
+     * $silent: delivered without a sound (night-time messages that can wait).
+     *
+     * @return array{ok: bool, error: ?string, gone: bool} gone: the chat blocked the bot or no longer exists
      */
-    public function send(string $chatId, string $text): array
+    public function send(string $chatId, string $text, bool $silent = false): array
     {
         if (! self::configured() || trim($chatId) === '') {
-            return ['ok' => false, 'error' => 'Telegram is not set up'];
+            return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false];
         }
 
         try {
@@ -30,41 +32,74 @@ class Telegram
                 'chat_id' => trim($chatId),
                 'text' => mb_substr($text, 0, 4000),
                 'disable_web_page_preview' => true,
+                'disable_notification' => $silent,
             ]);
             $ok = $response->successful() && ($response->json('ok') === true);
+            $error = $ok ? null : (string) ($response->json('description') ?? 'HTTP '.$response->status());
+            // 403: blocked by the user, or the bot was removed from the group. 400 "chat not found": deleted
+            $gone = ! $ok && ($response->status() === 403 || ($response->status() === 400 && str_contains(strtolower((string) $error), 'chat not found')));
 
-            return ['ok' => $ok, 'error' => $ok ? null : (string) ($response->json('description') ?? 'HTTP '.$response->status())];
+            return ['ok' => $ok, 'error' => $error, 'gone' => $gone];
         } catch (Throwable $e) {
-            return ['ok' => false, 'error' => mb_substr($e->getMessage(), 0, 300)];
+            return ['ok' => false, 'error' => mb_substr($e->getMessage(), 0, 300), 'gone' => false];
         }
     }
 
     /**
-     * Chats that sent the bot something lately (for finding the group's chat id).
+     * What people sent the bot since $offset (getUpdates; the site asks, Telegram never calls it).
      *
-     * @return list<array{id: string, title: string}>
+     * @return list<array<string, mixed>>
      */
-    public function recentChats(): array
+    public function updates(?int $offset = null): array
     {
         if (! self::configured()) {
             return [];
         }
 
         try {
-            $updates = (array) Http::timeout(10)->acceptJson()->get($this->url('getUpdates'))->json('result');
+            $result = Http::timeout(10)->acceptJson()->get($this->url('getUpdates'), array_filter([
+                'offset' => $offset, 'timeout' => 0, 'limit' => 100,
+                'allowed_updates' => json_encode(['message', 'my_chat_member', 'channel_post']),
+            ], fn ($v) => $v !== null))->json('result');
         } catch (Throwable) {
             return [];
         }
 
-        $chats = [];
-        foreach ($updates as $update) {
-            $chat = $update['message']['chat'] ?? $update['my_chat_member']['chat'] ?? $update['channel_post']['chat'] ?? null;
-            if (is_array($chat) && isset($chat['id'])) {
-                $chats[(string) $chat['id']] = ['id' => (string) $chat['id'], 'title' => (string) ($chat['title'] ?? trim(($chat['first_name'] ?? '').' '.($chat['last_name'] ?? '')) ?: $chat['id'])];
+        return array_values(array_filter((array) $result, 'is_array'));
+    }
+
+    /** The bot's @username (without the @), for the "Connect Telegram" links; null when it can't be read. */
+    public function botUsername(): ?string
+    {
+        if (! self::configured()) {
+            return null;
+        }
+        $name = \Illuminate\Support\Facades\Cache::get('telegram.bot_username');
+        if (! is_string($name) || $name === '') {
+            try {
+                $name = (string) Http::timeout(10)->acceptJson()->get($this->url('getMe'))->json('result.username');
+            } catch (Throwable) {
+                $name = '';
+            }
+            if ($name !== '') {
+                \Illuminate\Support\Facades\Cache::put('telegram.bot_username', $name, now()->addDay());
             }
         }
 
-        return array_values($chats);
+        return $name !== '' ? $name : null;
+    }
+
+    /**
+     * Groups and channels that wrote to the bot lately (for finding the team group's chat id): kept
+     * by TelegramInbox as it reads the updates.
+     *
+     * @return list<array{id: string, title: string}>
+     */
+    public function recentChats(): array
+    {
+        app(\App\Services\Telegram\TelegramInbox::class)->poll();
+
+        return array_values((array) \Illuminate\Support\Facades\Cache::get('telegram.recent_chats', []));
     }
 
     protected function url(string $method): string

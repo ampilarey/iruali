@@ -18,6 +18,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class SellerOrderShipped extends Notification implements ShouldQueue
 {
+    use \App\Notifications\Concerns\TellsCustomerOnTelegram;
     use Queueable, SerializesModels;
 
     public function __construct(public SellerOrder $part)
@@ -33,7 +34,7 @@ class SellerOrderShipped extends Notification implements ShouldQueue
             $channels[] = WebPushChannel::class;
         }
 
-        return $channels;
+        return \App\Notifications\Channels\TelegramChannel::with($channels, $notifiable, 'customer');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -101,5 +102,10 @@ class SellerOrderShipped extends Notification implements ShouldQueue
             'icon' => asset('images/icons/icon-192.png'),
             'tag' => 'order-'.$order->id,
         ];
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->customerTelegram($notifiable, 'delivery_updates', $this->part->order->customerUrl());
     }
 }

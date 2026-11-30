@@ -299,6 +299,19 @@ arriving the site goes back to asking every minute (`telegram:poll`, from the sc
 Admin → Telegram shows which is in use and can switch it. Shops get a **Start preparing** button
 under new orders and the commands `/orders`, `/today`, `/help`.
 
+## Travel eSIMs (eSIM Access)
+
+`ESIM_PLAN.md` has the whole plan. Set up so far, in **Admin → eSIM** (admins only):
+
+- **Connection:** paste the AccessCode and SecretKey from the eSIM Access console (Developer). They are
+  checked by asking for the balance, kept encrypted, and never shown again.
+- **Prices:** MVR for one US dollar, the margin (one for everything, or `IN 30` lines for single
+  destinations), rounding, and the destinations shown first.
+- **Plans:** read from eSIM Access every 6 hours (`esim:sync`) and with "Refresh plans"; each shows its
+  cost, price and profit and can be switched off.
+- Selling stays off until the customer pages exist (steps 2 and 3) and needs iruali's own shop chosen in
+  Admin → Settings → Payments.
+
 ## Staff roles, 2FA and the audit log
 
 - Roles: **admin** (everything), **manager** (oversees every shop: all that support, finance and

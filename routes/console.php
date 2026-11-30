@@ -84,6 +84,10 @@ Schedule::command('sms:prune')->dailyAt('03:15')->timezone('Indian/Maldives');
 Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Telegram::configured());
 Schedule::command('telegram:poll --prune')->dailyAt('03:20')->timezone('Indian/Maldives');
 
+// Travel eSIMs (docs/ESIM_PLAN.md): the plans and wholesale prices are read from eSIM Access a few times a day
+Schedule::command('esim:sync')->cron('17 */'.max(1, (int) config('esim.sync_hours', 6)).' * * *')->withoutOverlapping(30)
+    ->when(fn () => \App\Services\Esim\EsimAccessClient::configured());
+
 // Overseeing the shops (team alerts): shops with many cancellations and popular products out of stock
 // each morning; the day's summary each evening
 Schedule::command('iruali:oversight')->dailyAt('09:00')->timezone('Indian/Maldives')->withoutOverlapping(60);

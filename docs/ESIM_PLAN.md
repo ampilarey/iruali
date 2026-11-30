@@ -1,7 +1,8 @@
 # Travel eSIMs on iruali: plan
 
 Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Step 0 (iruali's own
-shop) is built.** Steps 1 to 3 (the eSIM section itself) are not built yet.
+shop) and step 1 (the connection, the plan list and pricing: Admin → eSIM) are built.** Steps 2 and 3
+(what customers see and buy) are not built yet, so nothing is on sale.
 
 The owner has a reseller account at **eSIM Access** and wants to sell travel eSIMs to Maldivians going
 abroad, starting with Saudi Arabia, India, Malaysia and Sri Lanka. The margin is set in Admin later.

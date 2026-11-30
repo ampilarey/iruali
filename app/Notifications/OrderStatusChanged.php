@@ -15,6 +15,7 @@ use Illuminate\Queue\SerializesModels;
 
 class OrderStatusChanged extends Notification implements ShouldQueue
 {
+    use \App\Notifications\Concerns\TellsCustomerOnTelegram;
     use Queueable, SerializesModels;
 
     /** The status this message is about, as it was when it was queued (the order is read again when sent). */
@@ -43,7 +44,7 @@ class OrderStatusChanged extends Notification implements ShouldQueue
             $channels[] = WebPushChannel::class;
         }
 
-        return $channels;
+        return \App\Notifications\Channels\TelegramChannel::with($channels, $notifiable, 'customer');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -136,5 +137,10 @@ class OrderStatusChanged extends Notification implements ShouldQueue
     protected function status(): string
     {
         return $this->status ?? (string) $this->order->status;
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->customerTelegram($notifiable, in_array($this->status(), ['shipped', 'out_for_delivery', 'delivered'], true) ? 'delivery_updates' : 'order_updates', $this->order->customerUrl());
     }
 }

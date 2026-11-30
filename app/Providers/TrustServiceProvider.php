@@ -25,6 +25,7 @@ class TrustServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Notification::extend('sms', fn ($app) => new SmsChannel($app->make(SmsManager::class)));
+        Notification::extend('telegram', fn ($app) => $app->make(\App\Notifications\Channels\TelegramChannel::class));
 
         // Unread message badges for the customer menu, the seller tabs and the admin dashboard
         View::composer(['layouts.app', 'seller.partials.header', 'admin.dashboard'], function ($view) {

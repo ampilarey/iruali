@@ -5,6 +5,7 @@
     if (\Illuminate\Support\Facades\Route::has('seller.settings.notifications')) {
         $settingsTabs['seller.settings.notifications'] = __('Notifications');
     }
+    $settingsTabs['seller.settings.telegram'] = 'Telegram';
     if (\Illuminate\Support\Facades\Route::has('seller.settings.delivery')) {
         $settingsTabs['seller.settings.delivery'] = __('Delivery & pickup');
     }

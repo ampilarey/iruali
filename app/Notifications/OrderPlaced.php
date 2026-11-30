@@ -15,6 +15,7 @@ use Illuminate\Queue\SerializesModels;
 
 class OrderPlaced extends Notification implements ShouldQueue
 {
+    use \App\Notifications\Concerns\TellsCustomerOnTelegram;
     use Queueable, SerializesModels;
 
     public function __construct(public Order $order)
@@ -25,7 +26,7 @@ class OrderPlaced extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? $notifiable->notificationChannels('order_updates') : ['mail'];
+        return $notifiable instanceof User ? \App\Notifications\Channels\TelegramChannel::with($notifiable->notificationChannels('order_updates'), $notifiable, 'customer') : ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -65,5 +66,10 @@ class OrderPlaced extends Notification implements ShouldQueue
             'number' => $this->order->order_number,
             'amount' => Money::format($this->order->total_amount),
         ]);
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->customerTelegram($notifiable, 'order_updates', $this->order->customerUrl());
     }
 }

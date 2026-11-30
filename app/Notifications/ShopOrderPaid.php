@@ -27,11 +27,10 @@ class ShopOrderPaid extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        if (method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('new_order')) {
-            return [];
-        }
+        // The email can be switched off (Seller Centre → Settings → Notifications); Telegram has its own switches
+        $mail = method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('new_order') ? [] : ['mail'];
 
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -54,5 +53,18 @@ class ShopOrderPaid extends Notification implements ShouldQueue
         };
 
         return $mail->action(__('Open in Seller Centre'), route('seller.orders.show', $this->order));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        $number = $this->order->order_number;
+        $text = match ($this->part) {
+            'deposit' => 'Booking fee paid for pre-order '.$number.': you can order the item now.',
+            'balance' => 'Pre-order '.$number.' is paid in full: pack and send it now.',
+            'confirmed' => 'Pre-order '.$number.' is paid: you can order the item now.',
+            default => 'Order '.$number.' is paid: pack and send your part now.',
+        };
+
+        return \App\Services\Telegram\TelegramText::shop('new_order', $text, route('seller.orders.show', $this->order));
     }
 }

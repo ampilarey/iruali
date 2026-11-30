@@ -79,6 +79,11 @@ Schedule::command('payments:reconcile-bml')->everyFiveMinutes()->withoutOverlapp
 Schedule::command('sms:release-held')->everyMinute()->withoutOverlapping(5)->name('sms-release-held');
 Schedule::command('sms:prune')->dailyAt('03:15')->timezone('Indian/Maldives');
 
+// Telegram (docs/TELEGRAM_PLAN.md): what people sent the bot (connect codes, /stop, the bot removed
+// from a group) is read every minute; the site asks Telegram, there is no webhook. The log is pruned daily.
+Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Telegram::configured());
+Schedule::command('telegram:poll --prune')->dailyAt('03:20')->timezone('Indian/Maldives');
+
 // The ready check (php artisan iruali:ready, admin dashboard) uses this to prove the cron is running
 Schedule::call(fn () => \Illuminate\Support\Facades\Cache::forever('scheduler.heartbeat', now()->toIso8601String()))->everyMinute()->name('heartbeat');
 

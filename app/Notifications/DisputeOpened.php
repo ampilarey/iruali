@@ -22,7 +22,7 @@ class DisputeOpened extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->isShop($notifiable) ? \App\Notifications\Channels\TelegramChannel::with(['mail'], $notifiable, 'shop') : ['mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -51,5 +51,20 @@ class DisputeOpened extends Notification implements ShouldQueue
         }
 
         return $mail->action(__('Review the dispute'), route('admin.disputes.show', $dispute));
+    }
+
+    protected function isShop(object $notifiable): bool
+    {
+        return $notifiable instanceof User && $this->dispute->seller_id && $notifiable->id === $this->dispute->seller_id;
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        if (! $this->isShop($notifiable)) {
+            return null;
+        }
+
+        return \App\Services\Telegram\TelegramText::shop('dispute', 'A dispute ('.$this->dispute->typeLabel().') was opened on order '.$this->dispute->order->order_number
+            .'. Please reply in the order conversation within 2 business days.', route('seller.orders.show', $this->dispute->order));
     }
 }

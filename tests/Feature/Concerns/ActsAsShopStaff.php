@@ -146,6 +146,8 @@ trait ActsAsShopStaff
                 'quote' => $this->quoteRequestFor($shop, $productFor()),
                 // A customer's question about one of the shop's items (Seller Centre → Messages)
                 'conversation' => \App\Models\Conversation::create(['kind' => 'product', 'product_id' => $productFor()->id, 'seller_id' => $shop->id, 'customer_id' => User::factory()->create()->id, 'status' => 'open', 'last_message_at' => now()]),
+                // The owner's own Telegram chat (Seller Centre → Settings → Telegram): staff may open the pages but only change their own chat (404 on this one)
+                'link' => tap(new \App\Models\TelegramLink, fn ($link) => $link->forceFill(['user_id' => $shop->id, 'shop_id' => $shop->id, 'scope' => 'shop_owner', 'chat_id' => '501', 'chat_type' => 'private', 'active' => true])->save()),
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

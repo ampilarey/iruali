@@ -26,7 +26,7 @@ class ShopOrderCancelled extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with(['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -40,5 +40,14 @@ class ShopOrderCancelled extends Notification implements ShouldQueue
                 ? __('iruali has cancelled your part of order :number. Please do not pack or send its items. The other shops in the order carry on.', ['number' => $number])
                 : __('Order :number has been cancelled. Please do not pack or send it. If it has already left your shop, tell iruali straight away.', ['number' => $number]))
             ->action(__('View the order'), route('seller.orders.show', $this->order));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        $number = $this->order->order_number;
+
+        return \App\Services\Telegram\TelegramText::shop('order_cancelled', $this->partOnly
+            ? 'Your part of order '.$number.' is cancelled. Do not pack or send its items.'
+            : 'Order '.$number.' is cancelled. Do not pack or send it. If it already left your shop, tell iruali straight away.', route('seller.orders.show', $this->order));
     }
 }

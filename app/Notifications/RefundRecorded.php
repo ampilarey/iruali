@@ -15,6 +15,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class RefundRecorded extends Notification implements ShouldQueue
 {
+    use \App\Notifications\Concerns\TellsCustomerOnTelegram;
     use Queueable, SerializesModels;
 
     public function __construct(public Order $order)
@@ -26,7 +27,7 @@ class RefundRecorded extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         // By SMS too (or instead) for a customer who chose it, or who has only a mobile number
-        return $notifiable instanceof \App\Models\User ? $notifiable->notificationChannels('order_updates') : ['mail'];
+        return $notifiable instanceof \App\Models\User ? \App\Notifications\Channels\TelegramChannel::with($notifiable->notificationChannels('order_updates'), $notifiable, 'customer') : ['mail'];
     }
 
     public function toSms(object $notifiable): \App\Services\Sms\SmsText
@@ -45,5 +46,10 @@ class RefundRecorded extends Notification implements ShouldQueue
             ->line(__('Reference: :ref', ['ref' => $order->refund_reference]))
             ->line(__('Refunds usually reach you within 5–7 business days, depending on your bank.'))
             ->action(__('View your order'), $order->customerUrl());
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->customerTelegram($notifiable, 'order_updates', $this->order->customerUrl());
     }
 }

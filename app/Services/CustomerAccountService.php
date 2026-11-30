@@ -88,6 +88,7 @@ class CustomerAccountService
             ])->save();
             DB::table('carts')->where('user_id', $duplicate->id)->delete();
             DB::table('push_subscriptions')->where('user_id', $duplicate->id)->delete();
+            DB::table('telegram_links')->where('user_id', $duplicate->id)->where('scope', 'customer')->delete(); // the kept account connects its own
             DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $duplicate->id)->delete();
             DB::table('sessions')->where('user_id', $duplicate->id)->delete(); // a browser still signed in to it is signed out
 
@@ -169,7 +170,9 @@ class CustomerAccountService
 
         DB::transaction(function () use ($user, $by, $reason, $email, $phones, $requestProducts) {
             $erasedEmail = 'erased-'.$user->id.'@iruali.invalid';
-            foreach (['addresses', 'social_accounts', 'push_subscriptions', 'business_profiles', 'customer_notes', 'carts'] as $table) {
+            // Their Telegram chat and what was sent to it
+            DB::table('telegram_messages')->whereIn('telegram_link_id', DB::table('telegram_links')->where('user_id', $user->id)->select('id'))->delete();
+            foreach (['addresses', 'social_accounts', 'push_subscriptions', 'business_profiles', 'customer_notes', 'carts', 'telegram_links', 'telegram_connect_codes'] as $table) {
                 DB::table($table)->where('user_id', $user->id)->delete();
             }
             foreach (self::OWNED_UNIQUE as [$table, $column]) {

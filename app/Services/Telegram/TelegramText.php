@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Services\Telegram;
+
+/**
+ * What a notification says on Telegram (its toTelegram()): the event it belongs to (config/telegram.php),
+ * the text, and the page it opens. $audience: "shop" (the notifiable is the shop's owner account; the
+ * message goes to the shop's connected chats) or "customer" (the notifiable's own chat).
+ */
+class TelegramText
+{
+    public function __construct(
+        public string $audience,
+        public string $event,
+        public string $text,
+        public ?string $url = null,
+    ) {}
+
+    public static function shop(string $event, string $text, ?string $url = null): self
+    {
+        return new self('shop', $event, $text, $url);
+    }
+
+    public static function customer(string $event, string $text, ?string $url = null): self
+    {
+        return new self('customer', $event, $text, $url);
+    }
+
+    public function body(): string
+    {
+        return trim($this->text.($this->url ? "\n".$this->url : ''));
+    }
+}

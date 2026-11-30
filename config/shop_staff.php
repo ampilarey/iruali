@@ -39,6 +39,7 @@ return [
             'seller.profile', 'seller.profile.*', // the shop's details; the owner's own name, phone and bank details stay hidden
             'seller.settings.notifications', 'seller.settings.notifications.*',
             'seller.settings.delivery', 'seller.settings.delivery.*',
+            'seller.settings.telegram', 'seller.settings.telegram.*', // their own Telegram chat for the shop's notifications
             'seller.help', 'seller.help.*',
             'seller.messages', 'seller.messages.*', // customers' item questions and the shop's thread with iruali
             'seller.terms.show', // the Seller Terms page; only the owner agrees (owner_only)
@@ -58,6 +59,7 @@ return [
             'seller.stock', 'seller.stock.update',
             'seller.preorders', 'seller.preorders.arrived', // booking in stock that came; moving a promised date is for managers
             'seller.questions',
+            'seller.settings.telegram', 'seller.settings.telegram.*', // their own Telegram chat: orders to pack
             'seller.help', 'seller.help.*',
             'seller.terms.show',
         ],

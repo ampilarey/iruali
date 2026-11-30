@@ -27,6 +27,9 @@ class NotificationPreferencesController extends Controller
                 ->merge(collect(User::OPTIONAL_EMAIL_TYPES)->mapWithKeys(fn ($t) => [$t => $user->emailPreference($t)])),
             'smsAvailable' => $user->isPhoneVerified(),
             'smsLive' => $sms->isLive(),
+            'telegramOn' => \App\Services\Telegram::configured(),
+            'telegramLink' => \App\Models\TelegramLink::active()->where('user_id', $user->id)->where('scope', \App\Models\TelegramLink::CUSTOMER)->first(),
+            'telegramPending' => TelegramController::pending($request),
         ]);
     }
 

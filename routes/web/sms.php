@@ -12,6 +12,11 @@ Route::middleware('auth')->group(function () {
     // My Account → Notifications: email, SMS or both per kind of message
     Route::get('/account/notifications', [NotificationPreferencesController::class, 'edit'])->name('account.notifications');
     Route::put('/account/notifications', [NotificationPreferencesController::class, 'update'])->name('account.notifications.update');
+
+    // My Account → Notifications → Telegram: order and delivery updates on the customer's own Telegram
+    Route::post('/account/telegram/connect', [\App\Http\Controllers\Customer\TelegramController::class, 'connect'])->name('account.telegram.connect')->middleware('throttle:10,1,account.telegram.connect');
+    Route::post('/account/telegram/status', [\App\Http\Controllers\Customer\TelegramController::class, 'status'])->name('account.telegram.status')->middleware('throttle:40,1,account.telegram.status');
+    Route::delete('/account/telegram', [\App\Http\Controllers\Customer\TelegramController::class, 'destroy'])->name('account.telegram.destroy');
 });
 
 // Admin → SMS: the control centre (all SMS on/off, monthly limit, quiet hours, each message's
@@ -20,6 +25,8 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     Route::get('/sms', [SmsController::class, 'index'])->name('sms');
 
     // Admin → Team alerts: events to the Telegram group and to staff phones (admins only)
+    // Admin → Telegram: which shops and customers are connected, and the log of what was sent (admins only)
+    Route::get('/telegram', [\App\Http\Controllers\Admin\TelegramController::class, 'index'])->name('telegram');
     Route::get('/alerts', [\App\Http\Controllers\Admin\TeamAlertsController::class, 'index'])->name('alerts');
     Route::put('/alerts', [\App\Http\Controllers\Admin\TeamAlertsController::class, 'update'])->name('alerts.update');
     Route::post('/alerts/test', [\App\Http\Controllers\Admin\TeamAlertsController::class, 'test'])->name('alerts.test')->middleware('throttle:10,1,alerts.test');

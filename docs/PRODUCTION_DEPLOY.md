@@ -273,6 +273,26 @@ Telegram: message **@BotFather**, `/newbot`, copy the token into `.env` as
 `TELEGRAM_BOT_TOKEN=...`, `php artisan config:cache`, add the bot to the team group, send any
 message in the group, then Admin → Team alerts → **Find my group** → save → **Send a test**.
 
+### Telegram for shops and customers
+
+The same bot also sends each shop its own notifications and customers their order updates
+(`TELEGRAM_PLAN.md`). Once the token is set (iruali.mv only):
+
+- Shops: Seller Centre → Settings → **Telegram** → Connect my Telegram / Add to a group. Staff
+  (manager, packer) connect their own chat from the same page.
+- Customers: My Account → Notifications → **Connect Telegram**.
+- Admin → **Telegram**: which shops are connected, the last message to each, and the log (90 days).
+
+Put the token on the server without typing it into a command: in cPanel → Terminal, in
+`/home/iruali/iruali`, define `setenv` (SERVERS.md), then paste
+
+```bash
+tgkey() { read -s -p "Telegram bot token: " k; echo; setenv TELEGRAM_BOT_TOKEN "$k"; unset k; php artisan config:cache; }
+```
+
+and type `tgkey` on its own line. The site asks Telegram for new messages every minute
+(`telegram:poll`, from the scheduler); there is no webhook to set.
+
 ## Staff roles, 2FA and the audit log
 
 - Roles: **admin** (everything), **support** (dashboard, inbox, orders, returns, moderation,

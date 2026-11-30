@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\TelegramConnectCode;
+use App\Models\TelegramMessage;
+use App\Services\Telegram\TelegramInbox;
+use Illuminate\Console\Command;
+
+/**
+ * Reads what people sent the iruali Telegram bot (TelegramInbox). With --prune, drops the old log
+ * and the spent connect codes instead.
+ */
+class TelegramPoll extends Command
+{
+    protected $signature = 'telegram:poll {--prune : Delete the old log and used or expired connect codes}';
+
+    protected $description = 'Read new messages to the iruali Telegram bot (connect codes, /stop), or prune its log';
+
+    public function handle(TelegramInbox $inbox): int
+    {
+        if ($this->option('prune')) {
+            $messages = TelegramMessage::where('created_at', '<', now()->subDays((int) config('telegram.log_days', 90)))->delete();
+            $codes = TelegramConnectCode::where('expires_at', '<', now()->subDay())->delete();
+            $this->info("Pruned {$messages} log lines and {$codes} connect codes.");
+
+            return self::SUCCESS;
+        }
+
+        $this->info($inbox->poll().' updates read.');
+
+        return self::SUCCESS;
+    }
+}

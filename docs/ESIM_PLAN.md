@@ -1,6 +1,7 @@
 # Travel eSIMs on iruali: plan
 
-Status: **plan, waiting for the owner's go-ahead** (written 2026-12-01). Nothing here is built yet.
+Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Step 0 (iruali's own
+shop) is built.** Steps 1 to 3 (the eSIM section itself) are not built yet.
 
 The owner has a reseller account at **eSIM Access** and wants to sell travel eSIMs to Maldivians going
 abroad, starting with Saudi Arabia, India, Malaysia and Sri Lanka. The margin is set in Admin later.
@@ -144,9 +145,9 @@ Each step is a pull request with tests, checked at phone width.
 
 ## Decisions (owner)
 
-- [ ] Add the "iruali's own shop" setting (step 0), or keep the Iruali shop as an ordinary shop and only
+- [x] Add the "iruali's own shop" setting (step 0, built), or keep the Iruali shop as an ordinary shop and only
       point eSIMs at it.
-- [ ] Guests can buy an eSIM without an account (recommended: yes, as dhas.mv does).
-- [ ] Customers can cancel an unused eSIM themselves for a refund (recommended: yes), or only the team.
-- [ ] Loyalty points and vouchers apply to eSIMs (recommended: points yes; vouchers only those marked
+- [x] Guests can buy an eSIM without an account (recommended: yes, as dhas.mv does).
+- [x] Customers can cancel an unused eSIM themselves for a refund (recommended: yes), or only the team.
+- [x] Loyalty points and vouchers apply to eSIMs (recommended: points yes; vouchers only those marked
       for eSIMs, since margins are thin).

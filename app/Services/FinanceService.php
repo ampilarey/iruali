@@ -28,6 +28,10 @@ class FinanceService
             'delivery' => round($report['iruali']['delivery']['net'] - $report['iruali']['delivery']['net_gst'], 2),
         ];
 
+        // iruali's own shop (OwnShop): what it sold is iruali's income too (net of refunds, without GST)
+        $own = \App\Support\OwnShop::id();
+        $income['own_shop'] = $own === null ? 0.0 : app(GstReportService::class)->shopIncome($own, $from, $to);
+
         // Card payments only (BML's fee is on those): wallet-paid amounts are not card money
         $cardTotal = round((float) PaymentTransaction::where('gateway', 'bml')->where('state', 'CONFIRMED')->whereBetween('confirmed_at', [$from, $to])->sum('amount') / 100, 2);
         $expenses = Expense::whereBetween('spent_on', [$from->toDateString(), $to->toDateString()])->orderBy('spent_on')->get();

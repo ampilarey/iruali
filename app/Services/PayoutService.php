@@ -33,6 +33,10 @@ class PayoutService
     public function balances(User $seller): array
     {
         $parts = SellerOrder::where('seller_id', $seller->id)->where('status', '!=', 'cancelled');
+        // iruali's own shop is owed nothing (its sales are iruali's income)
+        if (\App\Support\OwnShop::is($seller)) {
+            return ['available' => 0.0, 'pending' => 0.0, 'adjustments' => 0.0, 'paid' => 0.0, 'processing' => 0.0, 'commission' => 0.0];
+        }
 
         $payable = (float) (clone $parts)->payable()->sum('seller_earnings');
         $unpaid = (float) (clone $parts)->whereNull('payout_id')->sum('seller_earnings');
@@ -68,7 +72,11 @@ class PayoutService
         $processing = SellerPayout::where('status', 'pending')->groupBy('seller_id')->selectRaw('seller_id, SUM(amount) AS total')->pluck('total', 'seller_id');
 
         $out = [];
+        $own = \App\Support\OwnShop::id(); // not owed anything: left off the payouts page and out of batches
         foreach (array_unique(array_merge($parts->keys()->all(), $adjustments->keys()->all(), $paid->keys()->all())) as $sellerId) {
+            if ($own !== null && (int) $sellerId === $own) {
+                continue;
+            }
             $p = $parts[$sellerId] ?? null;
             $adj = round((float) ($adjustments[$sellerId] ?? 0), 2);
             $out[$sellerId] = [
@@ -103,6 +111,10 @@ class PayoutService
      */
     public function payoutBlockedReason(User $seller): ?string
     {
+        // iruali's own shop: its sales are iruali's own income, there is nobody to pay
+        if (\App\Support\OwnShop::is($seller)) {
+            return __('This is iruali\'s own shop: its sales are iruali\'s income, so there is nothing to pay out.');
+        }
         if (! $seller->bankAccount) {
             return __('This shop has not added a bank account yet, so it cannot be paid out.');
         }

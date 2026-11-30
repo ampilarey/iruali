@@ -33,6 +33,9 @@
         <table class="w-full text-sm">
             <tbody class="divide-y divide-gray-100">
                 <tr><td class="p-3">Commission (net of refunds, without GST)</td><td class="p-3 text-end">{{ $money($pnl['income']['commission']) }}</td></tr>
+                @if(\App\Support\OwnShop::get())
+                    <tr><td class="p-3">Sales by iruali's own shop, {{ \App\Support\OwnShop::get()->shopName() }} (net of refunds, without GST; what the goods cost is entered under expenses)</td><td class="p-3 text-end">{{ $money($pnl['income']['own_shop']) }}</td></tr>
+                @endif
                 <tr><td class="p-3">Delivery and small-order fees (net, without GST)</td><td class="p-3 text-end">{{ $money($pnl['income']['delivery']) }}</td></tr>
                 <tr class="font-semibold"><td class="p-3">Income</td><td class="p-3 text-end">{{ $money($pnl['income_total']) }}</td></tr>
                 @if($pnl['promotions'] > 0)<tr><td class="p-3">Vouchers and points (iruali's: the shops are paid the full price)</td><td class="p-3 text-end">−{{ $money($pnl['promotions']) }}</td></tr>@endif

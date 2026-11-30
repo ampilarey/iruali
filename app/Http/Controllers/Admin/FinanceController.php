@@ -85,6 +85,7 @@ class FinanceController extends Controller
         return $this->csv('iruali-profit-and-loss-'.$month.'.csv', function ($out) use ($pnl) {
             fputcsv($out, ['line', 'amount_mvr']);
             fputcsv($out, ['Commission (net of refunds, without GST)', $pnl['income']['commission']]);
+            fputcsv($out, ['Sales by iruali\'s own shop (net, without GST)', $pnl['income']['own_shop']]);
             fputcsv($out, ['Delivery and small-order fees (net, without GST)', $pnl['income']['delivery']]);
             fputcsv($out, ['Income', $pnl['income_total']]);
             if ($pnl['promotions'] > 0) {

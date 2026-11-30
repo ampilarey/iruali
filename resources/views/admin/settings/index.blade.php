@@ -382,6 +382,16 @@
                     <input id="default_commission_rate" name="default_commission_rate" type="number" step="0.01" min="0" max="100" class="{{ $field }}" value="{{ old('default_commission_rate', $settings['default_commission_rate']) }}">
                     <p class="mt-1 text-xs text-gray-500">What iruali keeps from each shop's item sales. Set a different rate per shop under Shop payouts. Changes apply to new orders.</p>
                 </div>
+                <div class="mt-4 max-w-md" data-own-shop>
+                    <label for="own_shop_id" class="block text-sm font-medium text-gray-700">iruali's own shop</label>
+                    <select id="own_shop_id" name="own_shop_id" class="{{ $field }}">
+                        <option value="">None: iruali does not sell itself</option>
+                        @foreach(\App\Models\User::where('is_seller', true)->where('seller_approved', true)->orderByRaw('COALESCE(business_name, name)')->get(['id', 'name', 'business_name']) as $shopOption)
+                            <option value="{{ $shopOption->id }}" @selected((int) old('own_shop_id', $settings['own_shop_id'] ?? 0) === $shopOption->id)>{{ $shopOption->shopName() }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-gray-500">The one shop that is iruali itself. It is run like any shop in the Seller Centre, but no commission is taken from it, nothing is paid out to it (its sales are iruali's income, shown in Finance), its invoices carry the company details and GST number from this page, and customers see it marked as iruali's own. Travel eSIMs and gift cards are sold by it. Changes apply to new orders.</p>
+                </div>
             </x-admin.fold>
 
             <x-admin.fold :title="__('Marketplace / seller terms')">

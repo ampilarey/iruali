@@ -3601,5 +3601,8 @@
     "Telegram notifications stopped for :chat": ":chat އަށް ޓެލެގްރާމް ނޮޓިފިކޭޝަން ހުއްޓިއްޖެ",
     "iruali can no longer send Telegram messages to \":chat\": the iruali bot was blocked there or removed from the group.": "iruali އަށް \":chat\" އަށް ޓެލެގްރާމް މެސެޖު ނުފޮނުވޭ: iruali ބޮޓު ބްލޮކްކޮށްފައި ނުވަތަ ގްރޫޕުން ވަކިކޮށްފައި.",
     "Your emails from iruali carry on as before. To get Telegram messages again, connect it again in the Seller Centre.": "iruali ގެ އީމެއިލްތައް ކުރިން ވެސް އޮތް ގޮތަށް ލިބޭނެ. ޓެލެގްރާމް މެސެޖު އަލުން ލިބުމަށް، ސެލަރ ސެންޓަރުން އަލުން ގުޅާ.",
-    "Open Telegram settings": "ޓެލެގްރާމް ސެޓިންގްސް ހުޅުވާ"
+    "Open Telegram settings": "ޓެލެގްރާމް ސެޓިންގްސް ހުޅުވާ",
+    "This shop is run by iruali itself.": "މި ފިހާރަ ހިންގަނީ iruali އިން އަމިއްލައަށް.",
+    "iruali's own shop": "iruali ގެ އަމިއްލަ ފިހާރަ",
+    "This is iruali's own shop: its sales are iruali's income, so there is nothing to pay out.": "މިއީ iruali ގެ އަމިއްލަ ފިހާރަ: މީގެ ވިޔަފާރިއަކީ iruali ގެ އާމްދަނީ، އެހެންކަމުން ދައްކަންޖެހޭ ފައިސާއެއް ނެތް."
 }

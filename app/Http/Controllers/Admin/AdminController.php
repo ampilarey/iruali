@@ -343,6 +343,8 @@ class AdminController extends Controller
             'delivery_fee_islands' => 'sometimes|required|numeric|min:0|max:100000',
             'free_delivery_over' => 'sometimes|required|numeric|min:0|max:1000000',
             'default_commission_rate' => 'sometimes|required|numeric|min:0|max:100',
+            // iruali's own shop (App\Support\OwnShop): an approved shop, or none
+            'own_shop_id' => ['sometimes', 'nullable', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('is_seller', true)->where('seller_approved', true)],
             'payout_schedule' => 'sometimes|required|in:weekly,fortnightly,monthly',
             'payout_day' => 'sometimes|nullable|string|max:30',
             'late_shipment_days' => 'sometimes|required|integer|min:0|max:60',
@@ -411,8 +413,17 @@ class AdminController extends Controller
 
         $dhivehiBefore = \App\Services\LocalizationService::dhivehiEnabled();
         $twoFactorBefore = filter_var(Setting::get('staff_require_two_factor', 1), FILTER_VALIDATE_BOOLEAN);
+        $ownShopBefore = (int) Setting::get('own_shop_id');
         Setting::set($validated);
         \App\Support\Audit::record('settings.saved', null, ['keys' => array_keys($validated)]);
+        if (array_key_exists('own_shop_id', $validated) && (int) $validated['own_shop_id'] !== $ownShopBefore) {
+            \App\Support\OwnShop::flush();
+            \App\Support\Audit::record('settings.own_shop', null, ['from' => $ownShopBefore ?: null, 'to' => (int) $validated['own_shop_id'] ?: null]);
+            // Gift cards are sold by iruali's own shop
+            if ($shop = \App\Support\OwnShop::get()) {
+                \App\Models\Product::withTrashed()->where('slug', 'gift-card')->update(['seller_id' => $shop->id]);
+            }
+        }
         if (array_key_exists('dhivehi_enabled', $validated) && (bool) $validated['dhivehi_enabled'] !== $dhivehiBefore) {
             \App\Support\Audit::record('settings.dhivehi', null, ['enabled' => (bool) $validated['dhivehi_enabled']]);
             \Illuminate\Support\Facades\Cache::forget('sitemap.xml'); // the Dhivehi pages come off (or back on) the sitemap

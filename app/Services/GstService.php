@@ -349,7 +349,8 @@ class GstService
      */
     protected function shopDetails(SellerOrder $part): array
     {
-        if (! $part->seller_id) {
+        // No shop, or iruali's own shop: the company's details and GST number from Admin → Settings
+        if (! $part->seller_id || \App\Support\OwnShop::is($part->seller_id)) {
             $tin = $this->platformRegistered() ? $this->platformTin() : null;
 
             return [

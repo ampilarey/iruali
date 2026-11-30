@@ -1,0 +1,153 @@
+# Travel eSIMs on iruali: plan
+
+Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Step 0 (iruali's own
+shop) is built.** Steps 1 to 3 (the eSIM section itself) are not built yet.
+
+The owner has a reseller account at **eSIM Access** and wants to sell travel eSIMs to Maldivians going
+abroad, starting with Saudi Arabia, India, Malaysia and Sri Lanka. The margin is set in Admin later.
+The model looked at is dhas.mv's eSIM section (its own page; pick a country, a network, total or daily
+data, an amount; pay through BML; the QR by email; "My eSIMs" and "Top up").
+
+## Where it lives
+
+- **Its own section on the main website:** `iruali.mv/esim`, with a link in the menu. Not ordinary
+  products in a shop: an eSIM has no stock, no delivery and no packing, and the plans (200+
+  countries, prices that change) come live from eSIM Access.
+- **Sold by iruali's own shop.** Every eSIM sale is an ordinary iruali order whose seller is iruali's
+  shop, so receipts, GST invoices, finance reports, refunds, vouchers, the wallet and loyalty points
+  all work as they do for any order.
+
+### iruali's own shop (step 0)
+
+Today "Iruali" is an ordinary shop that happens to belong to the admin account: the website does
+not know it is iruali's own. That causes small problems now and a real one for eSIMs (which shop
+sells them?):
+
+- The company's details are typed twice: Admin → Settings (shown on policies and receipts) and the
+  shop's own profile, bank and GST pages.
+- The shop is treated like a vendor for earnings and payouts, although it is iruali's own money (to
+  be checked in the code when this step is built: how its commission and payouts behave today).
+- Nothing tells customers that this shop is iruali itself.
+
+Plan: **Admin → Settings → "iruali's own shop"**: choose which shop is iruali's (one setting). For
+that shop:
+
+- commission is 0 and it is left out of payouts and payout batches (its sales are iruali's income,
+  reported as such in Finance);
+- its invoices use the company details and GST number from Admin → Settings, so they are entered once;
+- its page and its products say "Sold by iruali" with an official mark;
+- eSIM orders belong to it (gift cards already hang on the first admin account, which is the same idea
+  done informally; they move to this setting too).
+
+Everything else stays as for any shop (product approval, Seller Centre, orders, returns), so iruali
+plays by its own marketplace rules. If no shop is chosen, eSIMs cannot be switched on.
+
+## What the customer sees
+
+1. **`/esim`**: the owner's featured destinations first (Saudi Arabia, India, Malaysia, Sri Lanka;
+   chosen in Admin), then regional and global plans, then every country with a search box.
+2. **A destination page** (`/esim/in`): the plans for that country as simple choices: total data
+   or a daily amount, how much, how many days; a network choice only where eSIM Access offers
+   more than one. The price in MVR, GST included. Before paying: "Does my phone work?" (dial
+   `*#06#`, look for an EID; the phone must be unlocked), what the plan covers, data only or with
+   SMS, and when to install it.
+3. **Pay**: a short checkout with no delivery step (name, email, mobile; signed-in customers have
+   these already). Card through BML, or the wallet. A tick box: "an installed eSIM cannot be
+   refunded".
+4. **Straight after payment**: the QR code, the manual codes and the install steps on the order
+   page, by email, and a link by SMS or Telegram for those who use them.
+5. **My Account → My eSIMs**: each eSIM with its status, data left and days left (refreshed from
+   eSIM Access), the QR again, and **Top up**. Signed-in only: on dhas.mv anyone who knows an email
+   address can look up that person's eSIMs. A guest uses the private link in their email.
+6. **Reminders**: when 100 MB or one day is left, a message with a top-up link.
+
+Dhivehi and phone layout as everywhere on the site.
+
+## What the owner sees (Admin → eSIM)
+
+- **Connection**: the eSIM Access access code and secret key, pasted here, kept encrypted and never
+  shown again (as with the Telegram token). A "Test connection" button shows the balance.
+- **Balance** in US dollars, with a team alert when it is low (eSIM Access also sends one at 25% and
+  10%), and selling stops by itself for a plan the balance cannot cover.
+- **Pricing**: the USD exchange rate, the margin (one percentage, with an optional different one per
+  country), and rounding (for example up to the next MVR). Shows wholesale cost, selling price and
+  profit for each plan.
+- **Destinations**: which are featured and in what order; switch a country or a single plan off.
+- **Orders and eSIMs**: every eSIM sold with its status and usage; cancel an unused one (the cost
+  goes back to the eSIM Access balance and the customer is refunded); see failures.
+- **Reports**: sales, cost and profit by day and by country.
+
+## How eSIM Access works (from its API reference, read 2026-12-01)
+
+- `https://api.esimaccess.com`, every call a POST with the access code in a header, signed with the
+  secret key (HMAC-SHA256). 8 requests a second at most.
+- **There is no test environment.** Testing is done live: buy an eSIM and cancel it unused (the
+  cost returns to the balance), or ask eSIM Access for test funds.
+- **Prices** are in 1/10,000 of a US dollar (10000 = USD 1.00); data in bytes; times in UTC.
+- **Plans** (`package/list`): by country, region (`!RG`) or global (`!GL`); fixed-data plans and
+  "day pass" plans (a daily amount for 1 to 365 days, cheaper per day for longer trips). Each has a
+  code, name, price, data, days, countries and networks covered, speed, whether it takes SMS, whether
+  it can be topped up, and whether its days start at install or at first connection.
+- **Ordering** (`esim/order`): a unique reference from iruali (sent again, it is the same order, so
+  a retry never buys twice), the plan code and the expected price (refused if the price changed).
+  The eSIM is prepared in the background, usually within 30 seconds; a notification says when it is
+  ready, then `esim/query` gives the QR code, activation code and ICCID.
+- **Top up** (`esim/topup`), **cancel** an unused eSIM for a refund to the balance (`esim/cancel`),
+  suspend, revoke, **usage** (updated every 2 to 3 hours, not live), **balance**.
+- **Notifications to iruali** (a webhook): eSIM ready, status changes (in use, used up, expired,
+  cancelled), data thresholds, one day of validity left, balance low. They carry no signature, only
+  a list of sender IP addresses, so iruali treats one as a hint and always asks the API for the
+  truth before acting (as it does with BML).
+- Errors that matter: 200007 not enough balance, 200005/200006 the price changed, 200011 no profiles
+  left for the plan, 200010 not ready yet.
+
+## Money and failure cases
+
+- **Price shown = price charged.** The plan list is cached (refreshed every few hours and on
+  demand); the selling price is worked out from the wholesale price, the exchange rate and the
+  margin. At payment the wholesale price is checked again: if it rose past the margin, the order is
+  not placed and the customer is refunded and told.
+- **Paid but no eSIM** (balance empty, plan gone, eSIM Access down): tried again for a short while,
+  then refunded automatically to the card or wallet, the customer is told, and the team gets an alert.
+  Nobody pays and waits in silence.
+- **Never bought twice.** One reference per order line, so a retry or a double webhook cannot order
+  a second eSIM.
+- **Refunds:** an unused eSIM can be cancelled and refunded (by the customer from My eSIMs, or by
+  the team). An installed one cannot. The refund policy and the checkout tick box say so.
+- **Wholesale cost** of each eSIM is stored on the order line, so profit is exact whatever the
+  exchange rate does later.
+- **GST** as for any sale by iruali's shop.
+
+## Building it, in steps
+
+1. **Step 0: iruali's own shop** (the setting and what follows from it, above).
+2. **Step 1: connection and catalogue.** The eSIM Access client (signed calls, errors, rate
+   limit), the keys in Admin, the balance, the plan list cached in the database, pricing settings,
+   Admin → eSIM. Nothing is sold yet.
+3. **Step 2: the shop.** `/esim`, destination pages, the plan picker, checkout through BML, ordering
+   after payment, the QR on the order page and by email, automatic refund on failure. One real test
+   purchase (cancelled unused).
+4. **Step 3: after the sale.** My eSIMs with usage, top-ups, the webhook, low-data and expiry
+   reminders, cancel-and-refund, low-balance alerts, reports.
+5. **Later:** a second wholesaler for more network choices (the code is written so one can be
+   added), eSIMs with a phone number, an install link that opens the phone's eSIM settings directly.
+
+Each step is a pull request with tests, checked at phone width.
+
+## Before selling (owner)
+
+- [ ] Tell BML that iruali will sell travel eSIMs (a digital product delivered at once), and update the
+      refund policy (this plan adds the wording).
+- [ ] Put money in the eSIM Access balance (by card, PayPal or wire transfer, in US dollars).
+- [ ] In the eSIM Access console, under Developer, copy the access code and secret key into Admin → eSIM
+      (step 1). Never into a chat or a command.
+- [ ] Choose the margin and the exchange rate in Admin → eSIM.
+
+## Decisions (owner)
+
+- [x] Add the "iruali's own shop" setting (step 0, built), or keep the Iruali shop as an ordinary shop and only
+      point eSIMs at it.
+- [x] Guests can buy an eSIM without an account (recommended: yes, as dhas.mv does).
+- [x] Customers can cancel an unused eSIM themselves for a refund (recommended: yes), or only the team.
+- [x] Loyalty points and vouchers apply to eSIMs (recommended: points yes; vouchers only those marked
+      for eSIMs, since margins are thin).

@@ -78,6 +78,21 @@ class GstReportService
     }
 
     /**
+     * One shop's sales in the period, net of refunds and without GST, whether or not it was
+     * GST-registered: what iruali's own shop (OwnShop) brought in, for the profit and loss.
+     */
+    public function shopIncome(int $sellerId, Carbon $from, Carbon $to): float
+    {
+        $sales = $this->paidIn(DB::table('seller_orders')->join('orders', 'orders.id', '=', 'seller_orders.order_id'), $from, $to)
+            ->where('seller_orders.seller_id', $sellerId)
+            ->selectRaw('COALESCE(SUM(COALESCE(seller_orders.gst_taxable, seller_orders.subtotal)), 0) AS sales, COALESCE(SUM(seller_orders.gst_amount), 0) AS gst')
+            ->first();
+        $refunds = $this->refunds($from, $to)->filter(fn (array $refund) => (int) ($refund['part']->seller_id ?? 0) === $sellerId);
+
+        return round((float) ($sales->sales ?? 0) - (float) ($sales->gst ?? 0) - ((float) $refunds->sum('goods') - (float) $refunds->sum('goods_gst')), 2);
+    }
+
+    /**
      * @param  Collection<int, array<string, mixed>>  $refunds
      * @return array{shops: Collection<int, ShopLine>, shop_totals: array<string, float>}
      */

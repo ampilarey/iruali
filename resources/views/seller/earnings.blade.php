@@ -7,6 +7,9 @@
     @include('seller.partials.header', ['title' => 'Earnings'])
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        @if(\App\Support\OwnShop::is($user))
+            <div class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900" data-own-shop-note>This is iruali's own shop: no commission is taken and nothing is paid out. What it sells is iruali's income, shown in Admin → Finance.</div>
+        @endif
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div class="rounded-lg bg-white p-5 shadow">
                 <p class="text-sm text-gray-500">Ready for payout</p>

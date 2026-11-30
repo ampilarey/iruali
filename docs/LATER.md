@@ -32,6 +32,9 @@ Things agreed on 2026-10-19 but not started (updated 2026-10-24; booking-fee pre
    and mobile); approve it in Admin → Sellers and set its commission to 0% there; give it iruali's bank
    and GST details in its Seller Centre. Then switch with "Switch to Seller Centre" (admin menu) and
    "Switch to Admin" (Seller Centre). Support, finance and catalogue accounts can't sell.
+   Then choose it in Admin → Settings → Payments → **iruali's own shop**: no commission, no payouts (its
+   sales are iruali's income in Finance), its invoices use the company details and GST number from
+   Settings, and customers see it marked. Its own bank and GST pages in the Seller Centre are not needed.
 10. **Pre-order imports:** in Admin → Settings → "Pre-order imports", enter the exchange rates (one per
     line, e.g. `USD 15.42`), shipping per kg (MVR) and the margin %. Without them, "Import from a
     link" still fills in the product but suggests no MVR price. Then allow pre-orders for the shops

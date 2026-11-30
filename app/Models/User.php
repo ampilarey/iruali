@@ -209,6 +209,11 @@ class User extends Authenticatable implements HasLocalePreference
      */
     public function effectiveCommissionRate(): float
     {
+        // iruali's own shop pays itself no commission (OwnShop)
+        if (\App\Support\OwnShop::is($this)) {
+            return 0.0;
+        }
+
         return (float) ($this->commission_rate ?? Setting::get('default_commission_rate'));
     }
 

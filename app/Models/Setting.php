@@ -143,6 +143,8 @@ class Setting extends Model
         'points_expire_months' => 0,
         // New shop applications: open, paused or hidden, an optional reopening day (Y-m-d) and the
         // message would-be sellers see meanwhile (Admin → Sellers → New shop applications)
+        // iruali's own shop (App\Support\OwnShop): the id of the shop that is iruali itself, or '' for none
+        'own_shop_id' => '',
         'seller_applications' => 'open',
         'seller_applications_until' => '',
         'seller_applications_message_en' => '',

@@ -175,7 +175,8 @@ class GiftCardService
         }
 
         $category = Category::firstOrCreate(['slug' => 'gift-cards'], ['name' => ['en' => 'Gift cards', 'dv' => 'ގިފްޓް ކާޑު'], 'status' => 'inactive']);
-        $owner = User::whereHas('roles', fn ($q) => $q->where('name', 'admin'))->orderBy('id')->first() ?? User::orderBy('id')->firstOrFail();
+        // Sold by iruali's own shop when one is chosen (Admin → Settings), else the first admin account
+        $owner = \App\Support\OwnShop::get() ?? User::whereHas('roles', fn ($q) => $q->where('name', 'admin'))->orderBy('id')->first() ?? User::orderBy('id')->firstOrFail();
 
         return Product::create([
             'name' => ['en' => 'Gift card', 'dv' => 'ގިފްޓް ކާޑު'],

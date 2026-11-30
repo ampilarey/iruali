@@ -65,6 +65,12 @@ class ShopOrderPaid extends Notification implements ShouldQueue
             default => 'Order '.$number.' is paid: pack and send your part now.',
         };
 
-        return \App\Services\Telegram\TelegramText::shop('new_order', $text, route('seller.orders.show', $this->order));
+        $message = \App\Services\Telegram\TelegramText::shop('new_order', $text, route('seller.orders.show', $this->order));
+        $part = $notifiable instanceof \App\Models\User ? app(\App\Services\FulfilmentService::class)->partFor($this->order, $notifiable) : null;
+        if ($part && $part->status === 'pending' && in_array($this->part, [null, 'balance'], true) && in_array('processing', app(\App\Services\FulfilmentService::class)->nextStatuses($part), true)) {
+            $message->button('Start preparing', 'prep:'.$part->id);
+        }
+
+        return $message;
     }
 }

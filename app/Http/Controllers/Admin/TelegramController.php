@@ -28,6 +28,7 @@ class TelegramController extends Controller
         return view('admin.telegram.index', [
             'configured' => Telegram::configured(),
             'savedInAdmin' => Telegram::savedInAdmin(),
+            'mode' => Telegram::mode(),
             'botUsername' => app(Telegram::class)->botUsername(),
             'shops' => $shops,
             'connectedShops' => $shops->filter(fn ($row) => $row['links']->isNotEmpty())->count(),
@@ -55,18 +56,49 @@ class TelegramController extends Controller
         Setting::set(['telegram_bot_token' => Crypt::encryptString($data['bot_token']), 'telegram_update_offset' => '']);
         Cache::put('telegram.bot_username', $check['username'], now()->addDay());
         Cache::forget('telegram.recent_chats');
-        Audit::record('settings.telegram_bot', null, ['bot' => '@'.$check['username'], 'action' => 'saved']);
+        // Instant delivery when Telegram can call the site; otherwise the site asks every minute
+        Setting::set(['telegram_mode' => 'poll', 'telegram_webhook_secret' => '']);
+        $instant = $telegram->useWebhook();
+        $telegram->call('setMyCommands', ['commands' => [
+            ['command' => 'orders', 'description' => 'Orders waiting to be packed or sent'],
+            ['command' => 'today', 'description' => 'Today\'s orders and sales'],
+            ['command' => 'help', 'description' => 'What this bot can do'],
+            ['command' => 'stop', 'description' => 'Stop messages in this chat'],
+        ]]);
+        Audit::record('settings.telegram_bot', null, ['bot' => '@'.$check['username'], 'action' => 'saved', 'delivery' => $instant ? 'webhook' : 'poll']);
 
         return redirect()->route('admin.telegram')->with('success', 'Connected to @'.$check['username'].'. Shops and customers can now connect their Telegram.');
     }
 
     /** Remove the token saved here (the .env one, if any, is used again). Connected chats stay listed. */
-    public function removeBot()
+    public function removeBot(Telegram $telegram)
     {
+        $telegram->usePolling(); // Telegram stops calling the site
         Setting::set(['telegram_bot_token' => '', 'telegram_update_offset' => '']);
         Cache::forget('telegram.bot_username');
         Audit::record('settings.telegram_bot', null, ['action' => 'removed']);
 
         return redirect()->route('admin.telegram')->with('success', 'The bot token was removed.');
+    }
+
+    /**
+     * How the bot's messages and button presses reach the site: "instant" (Telegram calls the site)
+     * or "every minute" (the site asks; works on any host).
+     */
+    public function delivery(Request $request, Telegram $telegram)
+    {
+        $data = $request->validate(['mode' => ['required', 'in:webhook,poll']]);
+        abort_unless(Telegram::configured(), 404);
+        if ($data['mode'] === 'webhook') {
+            if (! $telegram->useWebhook()) {
+                return back()->with('error', 'Telegram could not be told to call this site. It stays on checking every minute.');
+            }
+        } else {
+            $telegram->usePolling();
+        }
+        Cache::forget('telegram.webhook_checked');
+        Audit::record('settings.telegram_bot', null, ['action' => 'delivery', 'delivery' => $data['mode']]);
+
+        return redirect()->route('admin.telegram')->with('success', $data['mode'] === 'webhook' ? 'Instant delivery is on.' : 'The site now checks Telegram every minute.');
     }
 }

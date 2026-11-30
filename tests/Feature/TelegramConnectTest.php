@@ -57,7 +57,7 @@ class TelegramConnectTest extends TestCase
 
                 return Http::response(['ok' => true, 'result' => array_values(array_filter($this->updates, fn ($u) => $u['update_id'] >= $offset))]);
             }
-            $status = $this->sendStatus[(string) $request['chat_id']] ?? 200;
+            $status = $this->sendStatus[(string) ($request->data()['chat_id'] ?? '')] ?? 200;
 
             return Http::response($status === 200 ? ['ok' => true] : ['ok' => false, 'description' => 'Forbidden: bot was blocked by the user'], $status);
         });

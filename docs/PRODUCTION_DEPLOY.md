@@ -293,8 +293,11 @@ Switching it on: message **@BotFather**, `/newbot`, then paste the token it give
 **Admin → Telegram → The iruali bot** and save. The site checks it with Telegram, keeps it encrypted
 (with `APP_KEY`), never shows it again and leaves it out of the audit log; a staging copy made with
 `iruali:anonymise` has it blanked. (`TELEGRAM_BOT_TOKEN` in `.env` still works when nothing is saved
-in Admin.) The site asks Telegram for new messages every minute (`telegram:poll`, from the
-scheduler); there is no webhook to set.
+in Admin.) Saving the token switches on **instant delivery**: Telegram calls
+`/api/telegram/webhook` (checked with a secret) for messages and button presses. If its calls stop
+arriving the site goes back to asking every minute (`telegram:poll`, from the scheduler) by itself;
+Admin → Telegram shows which is in use and can switch it. Shops get a **Start preparing** button
+under new orders and the commands `/orders`, `/today`, `/help`.
 
 ## Staff roles, 2FA and the audit log
 

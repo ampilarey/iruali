@@ -14,7 +14,17 @@ class TelegramText
         public string $event,
         public string $text,
         public ?string $url = null,
+        /** @var list<list<array{text: string, data?: string, url?: string}>> rows of buttons under the message */
+        public array $buttons = [],
     ) {}
+
+    /** A button that does something when pressed (TelegramActions); $data is at most 64 bytes. */
+    public function button(string $text, string $data): self
+    {
+        $this->buttons[] = [['text' => $text, 'data' => $data]];
+
+        return $this;
+    }
 
     public static function shop(string $event, string $text, ?string $url = null): self
     {

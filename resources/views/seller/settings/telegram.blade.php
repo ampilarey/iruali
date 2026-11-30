@@ -77,6 +77,14 @@
             </div>
         @endforeach
 
+        @if($links->isNotEmpty())
+            <div class="rounded-lg bg-white p-6 shadow text-sm text-gray-700 space-y-1">
+                <h3 class="font-semibold text-gray-900">What you can do in Telegram</h3>
+                <p><strong>Start preparing</strong> under a new order marks it as being prepared, as in the Seller Centre. In a group, it works for people who connected their own Telegram here.</p>
+                <p><code>/orders</code> lists the orders waiting to be packed or sent. <code>/today</code> shows today's orders and sales (owner and managers). <code>/help</code> lists these.</p>
+            </div>
+        @endif
+
         @if($isOwner)
             <p class="text-xs text-gray-500">Your staff (Seller Centre → Staff) can each connect their own Telegram from this page when they sign in: a manager gets everything here, a packer the orders to pack. Messages show the order number, the items and the island; the customer's name, phone and address stay in the Seller Centre.</p>
         @endif

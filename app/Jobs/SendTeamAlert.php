@@ -35,8 +35,18 @@ class SendTeamAlert implements ShouldQueue
             }
         }
 
-        if (($chat = TeamAlerts::telegramChatId()) && in_array($this->event, TeamAlerts::telegramEvents(), true)) {
-            $telegram->send($chat, $this->text.($this->url ? "\n".$this->url : ''));
+        $body = $this->text.($this->url ? "\n".$this->url : '');
+        $group = TeamAlerts::telegramChatId();
+        if ($group && in_array($this->event, TeamAlerts::telegramEvents(), true)) {
+            $telegram->send($group, $body);
+        }
+        // Each staff member's own chat (Admin → My alerts), by role
+        foreach (TeamAlerts::telegramRecipients($this->event) as $link) {
+            try {
+                app(\App\Services\Telegram\TelegramSender::class)->deliver($link, $this->event, $body);
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
     }
 }

@@ -25,6 +25,13 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     Route::get('/sms', [SmsController::class, 'index'])->name('sms');
 
     // Admin → Team alerts: events to the Telegram group and to staff phones (admins only)
+    // Admin → My alerts (every staff role): their own Telegram for the team alerts their role gets
+    Route::get('/my-alerts', [\App\Http\Controllers\Admin\MyAlertsController::class, 'index'])->name('my-alerts');
+    Route::post('/my-alerts/connect', [\App\Http\Controllers\Admin\MyAlertsController::class, 'connect'])->name('my-alerts.connect')->middleware('throttle:10,1,admin.my-alerts.connect');
+    Route::post('/my-alerts/status', [\App\Http\Controllers\Admin\MyAlertsController::class, 'status'])->name('my-alerts.status')->middleware('throttle:40,1,admin.my-alerts.status');
+    Route::put('/my-alerts', [\App\Http\Controllers\Admin\MyAlertsController::class, 'update'])->name('my-alerts.update');
+    Route::post('/my-alerts/test', [\App\Http\Controllers\Admin\MyAlertsController::class, 'test'])->name('my-alerts.test')->middleware('throttle:10,1,admin.my-alerts.test');
+    Route::delete('/my-alerts', [\App\Http\Controllers\Admin\MyAlertsController::class, 'destroy'])->name('my-alerts.destroy');
     // Admin → Telegram: which shops and customers are connected, and the log of what was sent (admins only)
     Route::get('/telegram', [\App\Http\Controllers\Admin\TelegramController::class, 'index'])->name('telegram');
     Route::put('/telegram/bot', [\App\Http\Controllers\Admin\TelegramController::class, 'saveBot'])->name('telegram.bot')->middleware('throttle:10,1,admin.telegram.bot');

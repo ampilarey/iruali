@@ -45,7 +45,7 @@ class TelegramSender
 
     public function deliver(TelegramLink $link, string $event, string $text): bool
     {
-        $urgent = (bool) config('telegram.shop_events.'.$event.'.urgent', false);
+        $urgent = (bool) config('telegram.shop_events.'.$event.'.urgent', false) || ($link->scope === TelegramLink::TEAM && in_array($event, (array) config('telegram.team_urgent'), true));
         $silent = ! $urgent && SmsManager::quietUntil() !== null;
         $result = $this->telegram->send($link->chat_id, $text, $silent);
 
@@ -74,7 +74,7 @@ class TelegramSender
             return;
         }
         $link->stop($reason);
-        if ($link->scope === TelegramLink::CUSTOMER) {
+        if (! in_array($link->scope, TelegramLink::SHOP_SCOPES, true)) {
             return;
         }
         try {

@@ -21,7 +21,7 @@ class BusinessVerificationReviewed extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with(['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -42,5 +42,12 @@ class BusinessVerificationReviewed extends Notification implements ShouldQueue
             ->line(__('Reason: :reason', ['reason' => (string) $this->reason]))
             ->line(__('Please send corrected documents and we will check them again. Your shop keeps selling as before.'))
             ->action(__('Send documents'), route('seller.settings.verification'));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        return $this->approved
+            ? \App\Services\Telegram\TelegramText::shop('verification', 'Your business is verified on iruali.', route('seller.settings.verification'))
+            : \App\Services\Telegram\TelegramText::shop('verification', 'We could not verify your business. Open the page to see why and send documents again.', route('seller.settings.verification'));
     }
 }

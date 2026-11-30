@@ -84,6 +84,11 @@ Schedule::command('sms:prune')->dailyAt('03:15')->timezone('Indian/Maldives');
 Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Telegram::configured());
 Schedule::command('telegram:poll --prune')->dailyAt('03:20')->timezone('Indian/Maldives');
 
+// Overseeing the shops (team alerts): shops with many cancellations and popular products out of stock
+// each morning; the day's summary each evening
+Schedule::command('iruali:oversight')->dailyAt('09:00')->timezone('Indian/Maldives')->withoutOverlapping(60);
+Schedule::command('iruali:oversight --summary')->dailyAt('21:00')->timezone('Indian/Maldives')->withoutOverlapping(60);
+
 // The ready check (php artisan iruali:ready, admin dashboard) uses this to prove the cron is running
 Schedule::call(fn () => \Illuminate\Support\Facades\Cache::forever('scheduler.heartbeat', now()->toIso8601String()))->everyMinute()->name('heartbeat');
 

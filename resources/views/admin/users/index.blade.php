@@ -84,6 +84,7 @@
                                             @php $staffRole = \App\Support\StaffAccess::staffRoles($user)[0] ?? 'none'; @endphp
                                             <select name="role" class="min-h-11 rounded-lg border-gray-300 text-sm" aria-label="Staff role for {{ $user->name }}">
                                                 <option value="none" @selected($staffRole === 'none')>Not staff</option>
+                                                <option value="manager" @selected($staffRole === 'manager')>Manager</option>
                                                 <option value="support" @selected($staffRole === 'support')>Support</option>
                                                 <option value="finance" @selected($staffRole === 'finance')>Finance</option>
                                                 <option value="catalogue" @selected($staffRole === 'catalogue')>Catalogue</option>

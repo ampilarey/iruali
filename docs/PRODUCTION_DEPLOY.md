@@ -281,6 +281,13 @@ The same bot also sends each shop its own notifications and customers their orde
   (manager, packer) connect their own chat from the same page.
 - Customers: My Account → Notifications → **Connect Telegram**.
 - Admin → **Telegram**: which shops are connected, the last message to each, and the log (90 days).
+- iruali's staff: Admin → **My alerts** → Connect my Telegram. Each role gets its own team alerts
+  (`config/telegram.php` `team_events`): finance the money ones, support complaints, disputes, returns
+  and messages, catalogue products and shop applications, a manager all of those plus the shop
+  oversight alerts and the evening summary, an admin everything.
+- `iruali:oversight` (09:00): shops with 3 or more paid orders cancelled in 7 days, and products that
+  sold 5 or more units in 30 days and are out of stock. `iruali:oversight --summary` (21:00): the day's
+  paid orders, sales, cancellations, returns and disputes, with each shop's share.
 
 Switching it on: message **@BotFather**, `/newbot`, then paste the token it gives on
 **Admin → Telegram → The iruali bot** and save. The site checks it with Telegram, keeps it encrypted
@@ -291,7 +298,9 @@ scheduler); there is no webhook to set.
 
 ## Staff roles, 2FA and the audit log
 
-- Roles: **admin** (everything), **support** (dashboard, inbox, orders, returns, moderation,
+- Roles: **admin** (everything), **manager** (oversees every shop: all that support, finance and
+  catalogue may open together, plus the shops and the Telegram log; not settings, staff roles, legal
+  pages or the bot's token), **support** (dashboard, inbox, orders, returns, moderation,
   disputes, messages, SMS, users read-only), **finance** (dashboard, inbox, payouts, refunds,
   analytics, errors read-only, audit log, rewards, gift cards) and **catalogue** (dashboard,
   inbox, brand pages, product approvals, campaigns). Refunding to a customer's wallet stays

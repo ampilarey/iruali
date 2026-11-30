@@ -38,7 +38,14 @@ class TeamAlerts
         'backup_failed' => ['Backup failed', 'The nightly backup did not complete.'],
         'sms_limit' => ['SMS limit reached', 'The monthly SMS limit stops order updates.'],
         'staff_locked' => ['Staff account locked', 'A staff account is locked after repeated wrong passwords or codes.'],
+        // Overseeing the shops (iruali:oversight)
+        'shop_cancels' => ['Shop with many cancellations', 'A shop has several paid orders cancelled within 7 days (daily check).'],
+        'bestseller_out' => ['Popular product out of stock', 'A product that has been selling is out of stock (daily check).'],
+        'daily_summary' => ['Daily summary', 'Each evening: the day\'s orders, sales, cancellations, returns and disputes, with each shop\'s share. Telegram only.'],
     ];
+
+    /** Too long for a text message: Telegram only */
+    public const TELEGRAM_ONLY = ['daily_summary'];
 
     /**
      * Tell the team. $url is opened from the Telegram message (and added to SMS when short).
@@ -52,7 +59,7 @@ class TeamAlerts
         try {
             $byTelegram = self::telegramChatId() !== null && in_array($event, self::telegramEvents(), true);
             $bySms = self::smsRecipients($event)->isNotEmpty();
-            if (! $byTelegram && ! $bySms) {
+            if (! $byTelegram && ! $bySms && self::telegramRecipients($event)->isEmpty()) {
                 return;
             }
 
@@ -99,7 +106,27 @@ class TeamAlerts
      */
     public static function smsRecipients(string $event): Collection
     {
+        if (in_array($event, self::TELEGRAM_ONLY, true)) {
+            return new Collection;
+        }
+
         return self::staff()->filter(fn (User $u) => filled($u->phone) && in_array($event, (array) ($u->team_alerts ?? []), true))->values();
+    }
+
+    /**
+     * Staff who connected their own Telegram (Admin → My alerts) and get this event there: their role
+     * allows it and they left it switched on.
+     *
+     * @return Collection<int, \App\Models\TelegramLink>
+     */
+    public static function telegramRecipients(string $event): Collection
+    {
+        if (! Telegram::configured()) {
+            return new Collection;
+        }
+
+        return \App\Models\TelegramLink::active()->where('scope', \App\Models\TelegramLink::TEAM)->with('user.roles')->get()
+            ->filter(fn (\App\Models\TelegramLink $link) => $link->wants($event))->values();
     }
 
     /**

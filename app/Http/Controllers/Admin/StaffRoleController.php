@@ -11,13 +11,13 @@ use App\Support\StaffLockout;
 use Illuminate\Http\Request;
 
 /**
- * Admin → Users: give a user the support, finance or catalogue role (or take it away). Admins only.
+ * Admin → Users: give a user the manager, support, finance or catalogue role (or take it away). Admins only.
  * Shop accounts (owners and their staff) are never iruali staff: someone approving products or
  * campaign entries must not be approving their own shop's.
  */
 class StaffRoleController extends Controller
 {
-    public const ASSIGNABLE = ['support', 'finance', 'catalogue'];
+    public const ASSIGNABLE = ['manager', 'support', 'finance', 'catalogue'];
 
     public function update(Request $request, User $user)
     {

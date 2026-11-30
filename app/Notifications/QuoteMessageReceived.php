@@ -36,7 +36,9 @@ class QuoteMessageReceived extends Notification implements ShouldQueue
             return $notifiable->notificationChannels('order_updates');
         }
 
-        return $notifiable->wantsNotification('quotes') ? ['mail'] : [];
+        $mail = $notifiable->wantsNotification('quotes') ? ['mail'] : [];
+
+        return $this->isShop($notifiable) ? \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop') : $mail;
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -73,5 +75,20 @@ class QuoteMessageReceived extends Notification implements ShouldQueue
         return $notifiable instanceof User && $this->isCustomer($notifiable)
             ? route('quotes.show', $quote).'#messages'
             : route('seller.quotes.show', $quote).'#messages';
+    }
+
+    protected function isShop(object $notifiable): bool
+    {
+        return $notifiable instanceof User && (int) $notifiable->id === (int) $this->message->quoteRequest?->seller_id;
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        $quote = $this->message->quoteRequest;
+        if (! $quote || ! $this->isShop($notifiable)) {
+            return null;
+        }
+
+        return \App\Services\Telegram\TelegramText::shop('quotes', 'New message about '.$quote->label().' ('.$quote->displayName().').', route('seller.quotes.show', $quote).'#messages');
     }
 }

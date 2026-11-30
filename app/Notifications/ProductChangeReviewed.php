@@ -22,7 +22,7 @@ class ProductChangeReviewed extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with(['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -43,5 +43,15 @@ class ProductChangeReviewed extends Notification implements ShouldQueue
             ->line(__('Reason: :reason', ['reason' => (string) $this->change->rejection_reason]))
             ->line(__('You can edit the product again and save it to send new changes for review.'))
             ->action(__('Edit the product'), $product ? route('seller.products.edit', $product) : route('seller.products.index'));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        $product = $this->change->product;
+        $name = $product ? (string) $product->getTranslation('name', 'en', false) : 'your product';
+
+        return $this->change->status === ProductChangeRequest::APPROVED
+            ? \App\Services\Telegram\TelegramText::shop('product', 'Your changes to '.$name.' are approved and live.', route('seller.products.index'))
+            : \App\Services\Telegram\TelegramText::shop('product', 'Your changes to '.$name.' were not approved. Reason: '.\Illuminate\Support\Str::limit((string) $this->change->rejection_reason, 200), $product ? route('seller.products.edit', $product) : route('seller.products.index'));
     }
 }

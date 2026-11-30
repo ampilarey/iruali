@@ -26,7 +26,37 @@ return [
         'return' => ['label' => 'Returns', 'hint' => 'A customer asks to return items.', 'roles' => ['manager']],
         'dispute' => ['label' => 'Disputes', 'hint' => 'A customer opens a dispute on one of your orders.', 'roles' => ['manager']],
         'message' => ['label' => 'Messages', 'hint' => 'A customer or iruali writes to your shop.', 'roles' => ['manager']],
+        'product' => ['label' => 'Product reviews', 'hint' => 'iruali approved or did not approve a product change.', 'roles' => ['manager']],
+        'low_stock' => ['label' => 'Low stock', 'hint' => 'Once a day, the items that are running low.', 'roles' => ['manager', 'packer']],
+        'quotes' => ['label' => 'Bulk quotes', 'hint' => 'A new bulk quote request, a reply, or a customer\'s answer.', 'roles' => ['manager']],
+        'payout' => ['label' => 'Payouts', 'hint' => 'iruali sent a payout to your bank account.', 'roles' => [], 'owner_only' => true],
+        'verification' => ['label' => 'Business verification', 'hint' => 'Your business documents were reviewed.', 'roles' => [], 'owner_only' => true],
     ],
 
     'customer_events' => ['order_updates', 'delivery_updates'],
+
+    /*
+    | iruali's own team (Admin → My alerts): the team alerts (App\Support\TeamAlerts::EVENTS) each staff
+    | role may get on their own Telegram. An admin may get every one; a manager everything about the
+    | business (the three roles together, and the shop oversight alerts).
+    */
+    'team_events' => [
+        'finance' => ['new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue'],
+        'support' => ['complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order'],
+        'catalogue' => ['product_review', 'shop_application', 'item_request'],
+        'manager' => [
+            'new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue',
+            'complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order',
+            'product_review', 'shop_application', 'item_request',
+            'shop_cancels', 'bestseller_out', 'daily_summary',
+        ],
+    ],
+
+    // Team alerts that ring at night too (the rest arrive silently during the SMS quiet hours)
+    'team_urgent' => ['payment_error', 'backup_failed', 'ops_problem'],
+
+    // Shop oversight (iruali:oversight): a shop with this many paid orders cancelled in 7 days, and a
+    // product with this many units sold in 30 days that is now out of stock
+    'shop_cancels' => 3,
+    'bestseller_units' => 5,
 ];

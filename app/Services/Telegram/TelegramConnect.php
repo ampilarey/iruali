@@ -64,6 +64,10 @@ class TelegramConnect
             return 'You are no longer staff of this shop on iruali.';
         }
 
+        if ($code->scope === TelegramLink::TEAM && ! $code->user->isStaff()) {
+            return 'You are no longer on the iruali team.';
+        }
+
         // Claimed once, whatever arrives twice
         if (TelegramConnectCode::whereKey($code->id)->whereNull('used_at')->update(['used_at' => now()]) === 0) {
             return 'This link was already used.';
@@ -86,6 +90,10 @@ class TelegramConnect
         }
 
         $what = implode(', ', array_map('mb_strtolower', array_values($link->allowedEvents())));
+
+        if ($code->scope === TelegramLink::TEAM) {
+            return 'Connected to the iruali team alerts. You will get: '.$what.'. Change this in Admin → My alerts, or send /stop to stop.';
+        }
 
         return $code->scope === TelegramLink::CUSTOMER
             ? 'Connected to your iruali account. You will get your order and delivery updates here. Send /stop to stop.'

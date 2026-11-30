@@ -1,9 +1,15 @@
 # Telegram for shops and for iruali's team: plan
 
-Status (2026-12-01): **step 1a is built** (shops connect and get their order messages; customers can
-connect too; Admin → Telegram shows connections and the log). It does nothing until the bot token is
-on the server (see "Switching it on"). Step 1b and Phase 2 are not built yet.
+Status (2026-12-01): **steps 1a and 1b are built.** Shops connect and get their business messages
+(orders, cancellations, late orders, returns, disputes, messages, product reviews, low stock, bulk
+quotes; payouts and verification to the owner only). Customers can connect too. iruali's team has a
+**manager** role, each staff member's own alerts by role (Admin → My alerts), the shop oversight
+alerts and the evening summary. Admin → Telegram holds the bot's token, the connections and the log.
+Nothing runs until the token is saved there. Phase 2 (buttons in Telegram) is not built.
 **iruali.mv only:** test.iruali.mv gets no bot (owner's decision).
+
+Built differently from the first plan: "shop slow to accept" is the existing **Late orders** team
+alert; there is no separate pre-order event for shops (late pre-orders are in Late orders).
 
 Decided by the owner on 2026-11-30: build to best practice (the recommendations below), shops use
 Telegram to run their business, and **customers can connect Telegram too**. Most customers use Viber

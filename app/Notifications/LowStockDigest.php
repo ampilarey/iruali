@@ -25,11 +25,10 @@ class LowStockDigest extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        if (method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('low_stock')) {
-            return [];
-        }
+        // The email can be switched off; Telegram has its own switches (Seller Centre → Settings → Telegram)
+        $mail = method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('low_stock') ? [] : ['mail'];
 
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -45,5 +44,18 @@ class LowStockDigest extends Notification implements ShouldQueue
 
         return $mail->line(__('You can change the low-stock level of each product when you edit it, or turn this email off under Settings → Notifications.'))
             ->action(__('Open your products'), route('seller.products.index'));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        $lines = [count($this->lines).' '.(count($this->lines) === 1 ? 'item is' : 'items are').' running low:'];
+        foreach (array_slice($this->lines, 0, 10) as $line) {
+            $lines[] = '• '.$line['name'].': '.$line['stock'].' left';
+        }
+        if (count($this->lines) > 10) {
+            $lines[] = '…and '.(count($this->lines) - 10).' more.';
+        }
+
+        return \App\Services\Telegram\TelegramText::shop('low_stock', implode("\n", $lines), route('seller.stock'));
     }
 }

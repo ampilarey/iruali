@@ -264,7 +264,7 @@ class TelegramConnectTest extends TestCase
         $packer = $this->staffOf($shop, 'packer');
         $ownerLink = $this->connect($shop, TelegramLink::SHOP_OWNER, $shop, ['id' => 501, 'type' => 'private', 'first_name' => 'Owner Chat']);
         $packerLink = $this->connect($packer, TelegramLink::SHOP_STAFF, $shop, ['id' => 601, 'type' => 'private', 'first_name' => 'Packer Chat']);
-        $this->assertSame(['new_order', 'order_cancelled', 'late_order'], array_keys($packerLink->allowedEvents()));
+        $this->assertSame(['new_order', 'order_cancelled', 'late_order', 'low_stock'], array_keys($packerLink->allowedEvents()));
 
         $this->actingAs($packer)->get(route('seller.settings.telegram'))->assertOk()->assertSee('Packer Chat')->assertDontSee('Owner Chat')->assertDontSee('Add to a group');
         $this->post(route('seller.settings.telegram.connect'), ['to' => 'group'])->assertForbidden();

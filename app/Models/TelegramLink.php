@@ -20,6 +20,9 @@ class TelegramLink extends Model
 
     public const SHOP_STAFF = 'shop_staff';
 
+    /** One of iruali's own staff: the team alerts their role gets (Admin → My alerts) */
+    public const TEAM = 'team';
+
     public const SHOP_SCOPES = [self::SHOP_OWNER, self::SHOP_GROUP, self::SHOP_STAFF];
 
     protected $fillable = ['events'];
@@ -58,6 +61,9 @@ class TelegramLink extends Model
         if ($this->scope === self::CUSTOMER) {
             return ['order_updates' => 'Order updates', 'delivery_updates' => 'Delivery updates'];
         }
+        if ($this->scope === self::TEAM) {
+            return self::teamEventsFor($this->user);
+        }
         $role = $this->scope === self::SHOP_STAFF ? $this->staffRole() : null;
 
         return collect((array) config('telegram.shop_events'))
@@ -72,6 +78,27 @@ class TelegramLink extends Model
                 return $this->scope === self::SHOP_GROUP || in_array($role, (array) ($event['roles'] ?? []), true);
             })
             ->map(fn (array $event) => (string) $event['label'])->all();
+    }
+
+    /**
+     * The team alerts a staff member may get on Telegram, by their staff roles (config/telegram.php).
+     * Nothing for someone who is not staff (any more).
+     *
+     * @return array<string, string>
+     */
+    public static function teamEventsFor(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+        $roles = \App\Support\StaffAccess::staffRoles($user);
+        $all = collect(\App\Support\TeamAlerts::EVENTS)->map(fn (array $event) => $event[0]);
+        if (in_array('admin', $roles, true)) {
+            return $all->all();
+        }
+        $allowed = collect($roles)->flatMap(fn (string $role) => (array) config('telegram.team_events.'.$role, []))->unique();
+
+        return $all->only($allowed->all())->all();
     }
 
     /** Allowed, and not switched off for this chat. */
@@ -98,6 +125,7 @@ class TelegramLink extends Model
             self::SHOP_OWNER => 'Owner',
             self::SHOP_GROUP => 'Group',
             self::SHOP_STAFF => 'Staff',
+            self::TEAM => 'iruali team',
             default => 'Customer',
         };
     }

@@ -77,7 +77,7 @@
                                 @endif
                             </div>
                             <div class="mt-2 grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                                @foreach($events as $key => [$label])
+                                @foreach(collect($events)->except(\App\Support\TeamAlerts::TELEGRAM_ONLY) as $key => [$label])
                                     <label class="flex items-center gap-2">
                                         <input type="checkbox" name="sms[{{ $member->id }}][]" value="{{ $key }}" @checked(in_array($key, $chosen, true)) @disabled(! $member->phone) class="rounded text-primary-600 focus:ring-primary-500">
                                         <span class="text-gray-800">{{ $label }}</span>

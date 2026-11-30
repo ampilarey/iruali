@@ -26,7 +26,7 @@ class QuoteWithdrawn extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -52,5 +52,10 @@ class QuoteWithdrawn extends Notification implements ShouldQueue
         }
 
         return $mail->action(__('Open the request'), route('seller.quotes.show', $quote));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        return \App\Services\Telegram\TelegramText::shop('quotes', $this->quote->label().' for '.$this->quote->displayName().' was '.($this->quote->declined_by === 'admin' ? 'closed by iruali.' : 'declined by the customer.'), route('seller.quotes.show', $this->quote));
     }
 }

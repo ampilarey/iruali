@@ -27,7 +27,7 @@ class QuoteRequested extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -48,5 +48,10 @@ class QuoteRequested extends Notification implements ShouldQueue
 
         return $mail->action(__('Reply in Seller Centre'), route('seller.quotes.show', $quote))
             ->line(__('Send a unit price for the quantity you can supply and how long it holds, ask in the messages, or decline. Please reply within :days days.', ['days' => QuoteService::WAITING_DAYS]));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        return \App\Services\Telegram\TelegramText::shop('quotes', 'New bulk quote request: '.$this->quote->quantity.' × '.$this->quote->displayName().'.', route('seller.quotes.show', $this->quote));
     }
 }

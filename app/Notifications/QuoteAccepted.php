@@ -25,7 +25,7 @@ class QuoteAccepted extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($notifiable instanceof User && ! $notifiable->wantsNotification('quotes') ? [] : ['mail'], $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -38,5 +38,10 @@ class QuoteAccepted extends Notification implements ShouldQueue
             ->line(__(':business accepted your quote for :product: :line.', ['business' => $quote->business_name, 'product' => $quote->displayName(), 'line' => QuoteService::priceLine($quote)]))
             ->line(__('It is in their cart now. Stock is not held for it, so keep enough on hand; you get the usual new-order email when they check out.'))
             ->action(__('Open the request'), route('seller.quotes.show', $quote));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        return \App\Services\Telegram\TelegramText::shop('quotes', $this->quote->label().' was accepted: '.$this->quote->displayName().'.', route('seller.quotes.show', $this->quote));
     }
 }

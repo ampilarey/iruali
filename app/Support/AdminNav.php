@@ -23,6 +23,7 @@ class AdminNav
             '' => [
                 ['admin.dashboard', 'Dashboard', 'home'],
                 ['admin.inbox', 'Inbox', 'bell'],
+                ['admin.my-alerts', 'My alerts', 'chat'],
             ],
             'Sales' => [
                 ['admin.orders', 'Orders', 'box'],

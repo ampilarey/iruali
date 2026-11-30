@@ -21,11 +21,10 @@ class PayoutPaid extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        if (method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('payout')) {
-            return [];
-        }
+        // The email can be switched off; Telegram has its own switches (Seller Centre → Settings → Telegram)
+        $mail = method_exists($notifiable, 'wantsNotification') && ! $notifiable->wantsNotification('payout') ? [] : ['mail'];
 
-        return ['mail'];
+        return \App\Notifications\Channels\TelegramChannel::with($mail, $notifiable, 'shop');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -54,5 +53,10 @@ class PayoutPaid extends Notification implements ShouldQueue
         return $mail->line(__('Date: :date', ['date' => $payout->paid_at?->translatedFormat('j F Y')]))
             ->line(__('It can take a working day to show in your account, depending on your bank.'))
             ->action(__('View your earnings'), route('seller.earnings'));
+    }
+
+    public function toTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        return \App\Services\Telegram\TelegramText::shop('payout', 'Payout of '.Money::format($this->payout->amount).' sent to your bank account.', route('seller.earnings'));
     }
 }

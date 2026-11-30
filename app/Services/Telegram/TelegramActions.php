@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Services\Telegram;
+
+use App\Console\Commands\Oversight;
+use App\Models\Order;
+use App\Models\SellerOrder;
+use App\Models\ShopStaff;
+use App\Models\TelegramLink;
+use App\Models\User;
+use App\Services\FulfilmentService;
+use App\Support\Audit;
+use App\Support\Money;
+use App\Support\ShopStaffAccess;
+use Illuminate\Support\Collection;
+
+/**
+ * What people can do from Telegram (docs/TELEGRAM_PLAN.md, phase 2): the "Start preparing" button
+ * under a shop's new order, and the commands /orders, /today and /help. Every action is checked
+ * against what the person may do on the website at the moment it runs, and is in the audit log.
+ */
+class TelegramActions
+{
+    public function __construct(protected FulfilmentService $fulfilment) {}
+
+    /**
+     * A button was pressed. $telegramUserId: who pressed it (in a group, not the group itself).
+     * Returns [the short answer shown to them, whether the button is now done and can go].
+     *
+     * @return array{0: string, 1: bool}
+     */
+    public function press(string $data, string $telegramUserId): array
+    {
+        if (! preg_match('/^prep:(\d+)$/', $data, $m)) {
+            return ['This button no longer works.', true];
+        }
+        $part = SellerOrder::with('order')->find((int) $m[1]);
+        if (! $part || ! $part->order || ! $part->seller_id) {
+            return ['This order is no longer there.', true];
+        }
+        $actor = $this->shopActor($telegramUserId, (int) $part->seller_id, 'seller.orders.status');
+        if (! $actor) {
+            return ['Connect your own Telegram in the Seller Centre (Settings → Telegram) to use this button.', false];
+        }
+        if ($part->status !== 'pending') {
+            return ['This order is already '.str_replace('_', ' ', (string) $part->status).'.', true];
+        }
+        if (! $this->fulfilment->advance($part, 'processing')) {
+            return [$part->order->mayBeFulfilled() ? 'This order cannot be started right now. Open it in the Seller Centre.' : 'This order is not paid yet.', false];
+        }
+        // In the audit log as the person who pressed it (nobody is signed in on a call from Telegram)
+        Audit::record('order.part_status', $part->order, ['status' => 'processing', 'source' => 'telegram', 'order_number' => $part->order->order_number])
+            ?->forceFill(['user_id' => $actor->id, 'ip' => null, 'user_agent' => 'Telegram'])->save();
+
+        return ['Order '.$part->order->order_number.' is now being prepared.', true];
+    }
+
+    /**
+     * A command typed in a connected chat. Null: not a command this chat can use.
+     *
+     * @param  Collection<int, TelegramLink>  $links  the chat's active connections
+     */
+    public function command(string $command, Collection $links): ?string
+    {
+        $shopLinks = $links->filter(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true) && $this->stillOfShop($l));
+        $team = $links->first(fn (TelegramLink $l) => $l->scope === TelegramLink::TEAM && $l->allowedEvents() !== []);
+
+        return match ($command) {
+            'orders' => $shopLinks->isEmpty() ? null : $shopLinks->unique('shop_id')->map(fn (TelegramLink $l) => $this->openOrders($l))->implode("\n\n"),
+            'today' => $team && $team->wants('daily_summary')
+                ? app(Oversight::class)->summary()
+                : ($shopLinks->isEmpty() ? null : $shopLinks->unique('shop_id')->map(fn (TelegramLink $l) => $this->shopToday($l))->implode("\n\n")),
+            'help' => $this->help($shopLinks->isNotEmpty(), $team !== null),
+            default => null,
+        };
+    }
+
+    /** The shop's paid orders still to pack or send, oldest first. */
+    protected function openOrders(TelegramLink $link): string
+    {
+        $parts = SellerOrder::where('seller_id', $link->shop_id)->whereIn('status', ['pending', 'processing'])
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'cancelled')->shownToShops())
+            ->with('order')->orderBy('id')->limit(40)->get()
+            ->filter(fn (SellerOrder $part) => $part->order->mayBeFulfilled())->take(15);
+        if ($parts->isEmpty()) {
+            return 'No orders waiting. Well done.';
+        }
+        $lines = ['Orders to pack or send ('.$parts->count().'):'];
+        foreach ($parts as $part) {
+            $lines[] = '• '.$part->order->order_number.': '.($part->status === 'pending' ? 'new' : 'being prepared')
+                .($part->order->shipping_city ? ', to '.$part->order->shipping_city : '').', '.$part->created_at->diffForHumans();
+        }
+        $lines[] = route('seller.orders');
+
+        return implode("\n", $lines);
+    }
+
+    /** Today's paid orders and sales for the shop: the owner, the group and managers (not packers). */
+    protected function shopToday(TelegramLink $link): string
+    {
+        if ($link->scope === TelegramLink::SHOP_STAFF && ! ShopStaffAccess::allows((string) $link->staffRole(), 'seller.analytics')) {
+            return 'Sales figures are for the shop\'s owner and managers.';
+        }
+        $from = now('Indian/Maldives')->startOfDay()->utc();
+        $parts = SellerOrder::where('seller_id', $link->shop_id)->where('status', '!=', 'cancelled')
+            ->whereHas('order', fn ($q) => $q->where('paid_at', '>=', $from))->get();
+        $waiting = SellerOrder::where('seller_id', $link->shop_id)->where('status', 'pending')
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'cancelled')->whereNotNull('paid_at'))->count();
+
+        return ($link->shop?->shopName() ?? 'Your shop').' today ('.now('Indian/Maldives')->format('j M').'): '
+            .$parts->count().' paid '.($parts->count() === 1 ? 'order' : 'orders').', '.Money::format((float) $parts->sum('subtotal'))
+            .'. Waiting to start: '.$waiting.'.';
+    }
+
+    protected function help(bool $shop, bool $team): string
+    {
+        $lines = ['iruali on Telegram:'];
+        if ($shop) {
+            $lines[] = '/orders - orders waiting to be packed or sent';
+            $lines[] = '/today - today\'s orders and sales';
+            $lines[] = 'Under a new order, "Start preparing" marks it as being prepared.';
+        }
+        if ($team) {
+            $lines[] = '/today - the day so far across all shops (managers and admins)';
+        }
+        $lines[] = '/stop - stop messages in this chat';
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * The person behind a Telegram account, if they may open this Seller Centre page for this shop:
+     * they connected their own chat (a group's button works for its members who did), and are the
+     * owner or still staff with a role the page is open to.
+     */
+    protected function shopActor(string $telegramUserId, int $shopId, string $routeName): ?User
+    {
+        $links = TelegramLink::active()->where('chat_id', $telegramUserId)->where('shop_id', $shopId)
+            ->whereIn('scope', [TelegramLink::SHOP_OWNER, TelegramLink::SHOP_STAFF])->with('user')->get();
+        foreach ($links as $link) {
+            if ($link->scope === TelegramLink::SHOP_OWNER && (int) $link->user_id === $shopId) {
+                return $link->user;
+            }
+            $role = $link->scope === TelegramLink::SHOP_STAFF ? $link->staffRole() : null;
+            if ($role !== null && ShopStaffAccess::allows($role, $routeName)) {
+                return $link->user;
+            }
+        }
+
+        return null;
+    }
+
+    protected function stillOfShop(TelegramLink $link): bool
+    {
+        return $link->scope !== TelegramLink::SHOP_STAFF || ShopStaff::where('shop_id', $link->shop_id)->where('user_id', $link->user_id)->exists();
+    }
+}

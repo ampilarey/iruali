@@ -5,7 +5,7 @@ Status (2026-12-01): **steps 1a and 1b are built.** Shops connect and get their 
 quotes; payouts and verification to the owner only). Customers can connect too. iruali's team has a
 **manager** role, each staff member's own alerts by role (Admin → My alerts), the shop oversight
 alerts and the evening summary. Admin → Telegram holds the bot's token, the connections and the log.
-Nothing runs until the token is saved there. Phase 2 (buttons in Telegram) is not built.
+Nothing runs until the token is saved there. **Phase 2, first part, is built too** (see "Phase 2" below).
 **iruali.mv only:** test.iruali.mv gets no bot (owner's decision).
 
 Built differently from the first plan: "shop slow to accept" is the existing **Late orders** team
@@ -161,7 +161,26 @@ cancelled, late, return, dispute, customer message. The log and the shop connect
 **Phase 1b: the rest.** The other shop events, the manager role, staff personal alerts by role,
 the oversight alerts and the daily summary.
 
-**Phase 2 (later, after Phase 1 has run for a while): buttons inside Telegram.** For example
+**Phase 2, first part (built 2026-12-01):**
+
+- **Start preparing** under a shop's new-order message moves the shop's part to "being prepared",
+  exactly as the Seller Centre button does (`FulfilmentService::advance()`). It works for the person
+  who pressed it only if they connected their own Telegram for that shop and may do it on the
+  website (owner, manager, packer); in a group that means members who connected their own. Shown only
+  on an order that can be started (paid, not waiting for stock rules that forbid it). In the audit
+  log as that person, source Telegram.
+- **Commands:** `/orders` (the shop's orders to pack or send), `/today` (the shop's paid orders and
+  sales today: owner, group and managers; for iruali's managers and admins, the whole day's summary),
+  `/help`, `/stop`.
+- **Instant delivery:** saving the token asks Telegram to call the site (`/api/telegram/webhook`,
+  checked with a secret) so buttons answer at once. Every ten minutes the site asks Telegram whether
+  its calls arrive; if they fail (a host that blocks them) it switches back to asking every minute by
+  itself. Admin → Telegram shows which is in use and has the switch.
+
+Not built: approving products, confirming payments or refunds from Telegram. Those need the page in
+front of the person (what changed, the slip, the amount), so they stay on the website.
+
+**Phase 2, more (later): buttons inside Telegram.** For example
 **Start preparing** under a shop's new order, **Approve / Reject** under a product to review, or
 **Mark payment received** for a bank slip. Each button needs the same permission checks as the
 website, so it gets its own plan and security review.

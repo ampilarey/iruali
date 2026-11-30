@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Telegram: messages and button presses for the iruali bot, when instant delivery is on (the secret
+// the site gave Telegram is checked in the controller)
+Route::post('/telegram/webhook', [\App\Http\Controllers\TelegramWebhookController::class, 'handle'])
+    ->name('telegram.webhook')
+    ->middleware('throttle:300,1,api.telegram-webhook')
+    ->withoutMiddleware('throttle:api'); // its own limit: Telegram's few addresses are not one visitor
+
 // BML Connect payment webhooks (signed by BML, checked in the controller)
 Route::post('/payments/bml/webhook', [\App\Http\Controllers\Customer\BmlPaymentController::class, 'webhook'])
     ->name('payments.bml.webhook')

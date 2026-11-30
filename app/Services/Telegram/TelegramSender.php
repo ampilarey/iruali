@@ -37,17 +37,18 @@ class TelegramSender
     {
         $sent = 0;
         foreach ($this->recipients($notifiable, $message) as $link) {
-            $sent += $this->deliver($link, $message->event, $message->body()) ? 1 : 0;
+            $sent += $this->deliver($link, $message->event, $message->body(), $message->buttons) ? 1 : 0;
         }
 
         return $sent;
     }
 
-    public function deliver(TelegramLink $link, string $event, string $text): bool
+    /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
+    public function deliver(TelegramLink $link, string $event, string $text, array $buttons = []): bool
     {
         $urgent = (bool) config('telegram.shop_events.'.$event.'.urgent', false) || ($link->scope === TelegramLink::TEAM && in_array($event, (array) config('telegram.team_urgent'), true));
         $silent = ! $urgent && SmsManager::quietUntil() !== null;
-        $result = $this->telegram->send($link->chat_id, $text, $silent);
+        $result = $this->telegram->send($link->chat_id, $text, $silent, $buttons);
 
         $log = new TelegramMessage;
         $log->forceFill([

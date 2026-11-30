@@ -10,6 +10,7 @@
         <p class="text-sm text-gray-600">Shops and customers connect their own Telegram and get their notifications there (shops: Seller Centre → Settings → Telegram; customers: My Account → Notifications). The team's own group is on <a href="{{ route('admin.alerts') }}" class="text-primary-700 hover:underline">Team alerts</a>.</p>
 
         @if(session('success'))<div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('success') }}</div>@endif
+        @if(session('error'))<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>@endif
         @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
 
         <x-admin.fold title="The iruali bot" body="space-y-3 text-sm" :open="! $configured" id="telegram-bot">
@@ -33,6 +34,15 @@
             @if($savedInAdmin)
                 <form method="POST" action="{{ route('admin.telegram.bot.remove') }}">@csrf @method('DELETE')
                     <button class="text-xs font-semibold text-red-700 underline">Remove the token</button></form>
+            @endif
+            @if($configured)
+                <div class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 space-y-2" data-telegram-delivery="{{ $mode }}">
+                    <p class="text-gray-700"><strong>{{ $mode === 'webhook' ? 'Instant delivery is on.' : 'The site checks Telegram every minute.' }}</strong>
+                        {{ $mode === 'webhook' ? 'Telegram calls the site the moment someone presses a button or sends a command. If its calls stop arriving, the site goes back to checking every minute by itself.' : 'Buttons and commands are answered within about a minute. Instant delivery answers at once, when the host lets Telegram call the site.' }}</p>
+                    <form method="POST" action="{{ route('admin.telegram.delivery') }}">@csrf @method('PUT')
+                        <input type="hidden" name="mode" value="{{ $mode === 'webhook' ? 'poll' : 'webhook' }}">
+                        <button class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">{{ $mode === 'webhook' ? 'Switch to checking every minute' : 'Switch on instant delivery' }}</button></form>
+                </div>
             @endif
             <p class="text-xs text-gray-500">Anyone with the token can send messages as the bot. If it ever leaks, send <code>/revoke</code> to @BotFather and save the new token here. A new bot means shops and customers connect again.</p>
         </x-admin.fold>

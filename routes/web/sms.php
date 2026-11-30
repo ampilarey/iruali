@@ -35,6 +35,7 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     // Admin → Telegram: which shops and customers are connected, and the log of what was sent (admins only)
     Route::get('/telegram', [\App\Http\Controllers\Admin\TelegramController::class, 'index'])->name('telegram');
     Route::put('/telegram/bot', [\App\Http\Controllers\Admin\TelegramController::class, 'saveBot'])->name('telegram.bot')->middleware('throttle:10,1,admin.telegram.bot');
+    Route::put('/telegram/delivery', [\App\Http\Controllers\Admin\TelegramController::class, 'delivery'])->name('telegram.delivery')->middleware('throttle:10,1,admin.telegram.delivery');
     Route::delete('/telegram/bot', [\App\Http\Controllers\Admin\TelegramController::class, 'removeBot'])->name('telegram.bot.remove');
     Route::get('/alerts', [\App\Http\Controllers\Admin\TeamAlertsController::class, 'index'])->name('alerts');
     Route::put('/alerts', [\App\Http\Controllers\Admin\TeamAlertsController::class, 'update'])->name('alerts.update');

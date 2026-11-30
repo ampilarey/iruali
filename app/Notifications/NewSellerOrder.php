@@ -75,6 +75,13 @@ class NewSellerOrder extends Notification implements ShouldQueue
             $lines[] = $note;
         }
 
-        return \App\Services\Telegram\TelegramText::shop('new_order', implode("\n", $lines), route('seller.orders.show', $order));
+        $message = \App\Services\Telegram\TelegramText::shop('new_order', implode("\n", $lines), route('seller.orders.show', $order));
+        // "Start preparing" under the message, for an order that can be started now
+        $part = $notifiable instanceof \App\Models\User ? app(\App\Services\FulfilmentService::class)->partFor($order, $notifiable) : null;
+        if ($part && $part->status === 'pending' && in_array('processing', app(\App\Services\FulfilmentService::class)->nextStatuses($part), true)) {
+            $message->button('Start preparing', 'prep:'.$part->id);
+        }
+
+        return $message;
     }
 }

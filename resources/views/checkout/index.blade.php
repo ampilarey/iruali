@@ -152,7 +152,7 @@
                             unset($paymentMethods[\App\Services\ManualPaymentService::COD], $paymentMethods[\App\Services\CreditService::METHOD]);
                         }
                         $paymentHelp = [
-                            'bml' => __('Pay now with Visa, Mastercard, American Express or Maestro on Bank of Maldives\' secure payment page.'),
+                            'bml' => __('Pay now with Visa, Mastercard, American Express, Maestro or UnionPay on Bank of Maldives\' secure payment page.'),
                             \App\Services\ManualPaymentService::TRANSFER => __('Transfer to our bank account after placing the order, then upload the transfer slip. The shops send your order once the payment is confirmed.'),
                             \App\Services\ManualPaymentService::COD => __('Pay in cash when your order arrives. For orders from one shop.'),
                             \App\Services\CreditService::METHOD => __('Your business pays the invoice later, within your terms. Credit left: :amount.', ['amount' => \App\Support\Money::format(app(\App\Services\CreditService::class)->available(auth()->user() ?? new \App\Models\User))]),
@@ -169,7 +169,7 @@
                                 <input type="radio" name="payment_method" value="{{ $method }}" @checked(old('payment_method', array_key_first($paymentMethods)) === $method) class="mt-0.5 h-4 w-4 text-primary-600 focus:ring-primary-500">
                                 <span>
                                     <span class="flex items-center gap-2 text-sm font-medium text-gray-900">{{ $label }}
-                                        @if($method === 'bml')<img src="/images/card-brands.png" alt="{{ __('We accept American Express, Visa, Mastercard and Maestro') }}" width="147" height="30" class="h-8 w-auto">@endif
+                                        @if($method === 'bml')<img src="/images/card-brands.png?v=2" alt="{{ __('We accept American Express, Visa, Mastercard, Maestro and UnionPay') }}" width="147" height="30" class="h-8 w-auto">@endif
                                     </span>
                                     <span class="block text-sm text-gray-600">{{ $paymentHelp[$method] ?? '' }}</span>
                                 </span>

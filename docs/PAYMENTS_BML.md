@@ -1,6 +1,6 @@
 # Card payments with BML Connect
 
-iruali takes card payments (Visa, Mastercard, American Express) through **BML Connect**, the Bank of Maldives
+iruali takes card payments (Visa, Mastercard, American Express, Maestro, UnionPay) through **BML Connect**, the Bank of Maldives
 payment gateway, using its redirect method: the customer places the order, pays on BML's secure page, and comes
 back to their order page. iruali never sees card details.
 

@@ -7,8 +7,8 @@
 @section('policy_subtitle', __('How your card details are protected when you pay.'))
 
 @section('policy')
-<p class="flex items-center gap-4 flex-wrap"><img src="/images/card-brands.png" alt="American Express, Visa, Mastercard and Maestro" width="368" height="75" class="h-9 w-auto"></p>
-<p>Card payments on {{ $name }} are processed by <strong>Bank of Maldives (BML)</strong> through BML Connect. We accept <strong>Visa, Mastercard, American Express and Maestro</strong>. The transaction currency is <strong>{{ Company::currency() }}</strong> and the merchant outlet country is the <strong>{{ Company::country() }}</strong>.</p>
+<p class="flex items-center gap-4 flex-wrap"><img src="/images/card-brands.png?v=2" alt="American Express, Visa, Mastercard, Maestro and UnionPay" width="368" height="75" class="h-9 w-auto"></p>
+<p>Card payments on {{ $name }} are processed by <strong>Bank of Maldives (BML)</strong> through BML Connect. We accept <strong>Visa, Mastercard, American Express, Maestro and UnionPay</strong>. The transaction currency is <strong>{{ Company::currency() }}</strong> and the merchant outlet country is the <strong>{{ Company::country() }}</strong>.</p>
 
 <h2>1. How your card details are protected</h2>
 <ul>

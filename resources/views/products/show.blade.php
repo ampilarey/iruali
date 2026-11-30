@@ -140,7 +140,7 @@
 
                 <div class="mt-4 rounded-lg bg-gray-50 p-3 text-sm space-y-2">
                     @include('products._delivery_box')
-                    <div class="flex gap-2"><x-icon name="bank" class="w-5 h-5 shrink-0 text-primary" /><div><img src="/images/card-brands.png" alt="{{ __('We accept American Express, Visa, Mastercard and Maestro') }}" width="147" height="30" class="h-8 w-auto -ms-1"><span class="block mt-1 text-xs text-gray-500">{{ __('Prices in MVR') }}</span></div></div>
+                    <div class="flex gap-2"><x-icon name="bank" class="w-5 h-5 shrink-0 text-primary" /><div><img src="/images/card-brands.png?v=2" alt="{{ __('We accept American Express, Visa, Mastercard, Maestro and UnionPay') }}" width="147" height="30" class="h-8 w-auto -ms-1"><span class="block mt-1 text-xs text-gray-500">{{ __('Prices in MVR') }}</span></div></div>
                 </div>
 
                 @if(! $comingSoon && ($stock > 0 || $preorder))

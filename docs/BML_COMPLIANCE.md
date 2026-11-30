@@ -11,7 +11,7 @@ lists anything BML will still ask for.
 
 | # | BML requirement | Where it is on iruali |
 |---|---|---|
-| 1 | All card brand marks, full colour, equal prominence | Amex, Visa, Mastercard and Maestro marks (`/images/card-brands.png`) at checkout (payment method and payment box), on every product's buy box, in the footer of every page, and on [Payment Security](https://iruali.mv/payment-security). 3-D Secure is described on the same page. |
+| 1 | All card brand marks, full colour, equal prominence | Amex, Visa, Mastercard, Maestro and UnionPay marks (the exact file BML sent on 2026-11-30) (`/images/card-brands.png`) at checkout (payment method and payment box), on every product's buy box, in the footer of every page, and on [Payment Security](https://iruali.mv/payment-security). 3-D Secure is described on the same page. |
 | 2 | Complete description of goods or services | Every product page (`/products/{product}`): overview, key features, specs table (brand, model, SKU, weight, dimensions, department), seller, price, stock. |
 | 3 | Corporate information: trading name, full address of permanent establishment, postal address, email, phone with country code, customer service contact | A business details box at the **top of every policy page** (as on Bake & Grill's Terms page): registered and trading name, registration no., address, postal address, phone, email, customer service channels and hours. Also [About & Contact](https://iruali.mv/about) and the footer of every page. |
 | 4 | Transaction currency | "Transaction currency: MVR (Maldivian Rufiyaa)" at checkout next to the payment options; "Prices in MVR" in the footer and buy box; stated in Terms §2 and on Payment Security. |
@@ -52,7 +52,7 @@ Both sites take BML card payments with this approach, and iruali now follows it:
 
 | | Bake & Grill | Akuru | iruali |
 |---|---|---|---|
-| Card marks image (Amex, Visa, Mastercard, Maestro) | yes | yes (`card-brands.png`) | yes (same image) |
+| Card marks image (Amex, Visa, Mastercard, Maestro; iruali also UnionPay, BML's own file) | yes | yes (`card-brands.png`) | yes (same image) |
 | Currency + outlet country at payment | yes | yes (payment trust bar) | yes (checkout payment box, footer) |
 | Terms, Refund, Privacy pages | `/terms`, `/refund`, `/privacy` | Terms, Refund & Cancellation, Privacy | Terms, Returns/Refunds/Cancellations, Delivery, Privacy, Payment Security, About & Contact |
 | Acceptance checkbox at checkout | yes | yes | yes |

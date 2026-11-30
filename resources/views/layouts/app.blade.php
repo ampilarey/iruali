@@ -363,7 +363,7 @@
             </div>
             <div class="flex items-center gap-3">
                 <span class="w-10 h-10 shrink-0 rounded-full bg-primary-50 text-primary flex items-center justify-center"><x-icon name="bank" /></span>
-                <span><span class="block font-semibold">{{ __('Secure card payment') }}</span><span class="text-gray-500 text-xs">{{ __('Visa, Mastercard, Amex and Maestro via Bank of Maldives') }}</span></span>
+                <span><span class="block font-semibold">{{ __('Secure card payment') }}</span><span class="text-gray-500 text-xs">{{ __('Visa, Mastercard, Amex, Maestro and UnionPay via Bank of Maldives') }}</span></span>
             </div>
             <div class="flex items-center gap-3">
                 <span class="w-10 h-10 shrink-0 rounded-full bg-primary-50 text-primary flex items-center justify-center"><x-icon name="gift" /></span>
@@ -458,7 +458,7 @@
                     </p>
                 </div>
                 <div class="flex flex-col items-center md:items-end gap-1.5">
-                    <span class="rounded-md bg-white px-2 py-1"><img src="/images/card-brands.png" alt="{{ __('We accept American Express, Visa, Mastercard and Maestro') }}" width="196" height="40" class="h-9 w-auto"></span>
+                    <span class="rounded-md bg-white px-2 py-1"><img src="/images/card-brands.png?v=2" alt="{{ __('We accept American Express, Visa, Mastercard, Maestro and UnionPay') }}" width="196" height="40" class="h-9 w-auto"></span>
                     <p>{{ __('Prices in MVR') }} &middot; {{ __('Merchant outlet country') }}: {{ __('Maldives') }}</p>
                 </div>
             </div>

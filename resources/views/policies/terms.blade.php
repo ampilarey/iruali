@@ -26,7 +26,7 @@
 <h2>2. Payment and currency</h2>
 <ul>
     <li>All prices are shown and charged in <strong>{{ Company::currency() }}</strong>. The total, including delivery, is shown at checkout before you pay.</li>
-    <li>Card payments are processed securely by <strong>Bank of Maldives (BML)</strong> through BML Connect. We accept <strong>Visa, Mastercard, American Express and Maestro</strong>.</li>
+    <li>Card payments are processed securely by <strong>Bank of Maldives (BML)</strong> through BML Connect. We accept <strong>Visa, Mastercard, American Express, Maestro and UnionPay</strong>.</li>
     <li>The merchant outlet is located in the <strong>{{ Company::country() }}</strong>.</li>
     <li>Card details are entered only on BML's secure payment page. {{ $name }} does not store, view or process your card number, expiry date or security code.</li>
     @if(\App\Services\ManualPaymentService::transferEnabled() || \App\Services\ManualPaymentService::codEnabled())

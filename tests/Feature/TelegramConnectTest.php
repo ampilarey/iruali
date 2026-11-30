@@ -305,4 +305,39 @@ class TelegramConnectTest extends TestCase
         $this->actingAs($shop)->get(route('seller.settings.telegram'))->assertOk()->assertSee('not switched on')->assertDontSee('Connect my Telegram');
         $this->actingAs(User::factory()->create())->get(route('account.notifications'))->assertOk()->assertDontSee('Connect Telegram');
     }
+
+    public function test_an_admin_saves_the_bot_token_in_admin_and_it_is_kept_encrypted_and_never_shown(): void
+    {
+        config(['services.telegram.bot_token' => null]);
+        $this->assertFalse(\App\Services\Telegram::configured());
+        $admin = User::factory()->create(['two_factor_enabled' => true]);
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        $this->actingAs($admin)->withSession(['2fa_passed' => true]);
+        $token = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw_';
+
+        $this->get(route('admin.telegram'))->assertOk()->assertSee('Not set up')->assertSee('BotFather');
+        // Not a token at all: refused before Telegram is asked
+        $this->put(route('admin.telegram.bot'), ['bot_token' => 'hello'])->assertSessionHasErrors('bot_token');
+        Http::assertNothingSent();
+
+        $this->put(route('admin.telegram.bot'), ['bot_token' => $token])->assertRedirect(route('admin.telegram'))->assertSessionHas('success');
+        $stored = (string) \App\Models\Setting::get('telegram_bot_token');
+        $this->assertNotSame('', $stored);
+        $this->assertStringNotContainsString('AAHdqTcv', $stored, 'kept encrypted');
+        $this->assertSame($token, \App\Services\Telegram::token());
+        $this->assertTrue(\App\Services\Telegram::configured());
+        // Shown as set, with the bot's name; the token itself never comes back, nor is it in the audit log
+        $this->get(route('admin.telegram'))->assertOk()->assertSee('@iruali_bot')->assertDontSee('AAHdqTcv');
+        $this->assertStringNotContainsString('AAHdqTcv', (string) json_encode(\Illuminate\Support\Facades\DB::table('audit_logs')->get()));
+        // Messages now go out with it
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/bot'.$token.'/getMe'));
+
+        // Support staff cannot open or change it
+        $support = User::factory()->create(['two_factor_enabled' => true]);
+        $support->roles()->attach(Role::firstOrCreate(['name' => 'support'], ['display_name' => 'Support'])->id);
+        $this->actingAs($support)->withSession(['2fa_passed' => true])->put(route('admin.telegram.bot'), ['bot_token' => $token])->assertForbidden();
+
+        $this->actingAs($admin)->withSession(['2fa_passed' => true])->delete(route('admin.telegram.bot.remove'))->assertRedirect(route('admin.telegram'));
+        $this->assertFalse(\App\Services\Telegram::configured());
+    }
 }

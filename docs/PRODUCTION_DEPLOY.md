@@ -269,8 +269,7 @@ failed backup, SMS limit reached. Each staff member ticks what they want by SMS 
 their account); the events ticked for the Telegram group are posted there. The contact email keeps
 getting its emails as before.
 
-Telegram: message **@BotFather**, `/newbot`, copy the token into `.env` as
-`TELEGRAM_BOT_TOKEN=...`, `php artisan config:cache`, add the bot to the team group, send any
+Telegram: message **@BotFather**, `/newbot`, save the token on Admin → Telegram, add the bot to the team group, send any
 message in the group, then Admin → Team alerts → **Find my group** → save → **Send a test**.
 
 ### Telegram for shops and customers
@@ -283,15 +282,12 @@ The same bot also sends each shop its own notifications and customers their orde
 - Customers: My Account → Notifications → **Connect Telegram**.
 - Admin → **Telegram**: which shops are connected, the last message to each, and the log (90 days).
 
-Put the token on the server without typing it into a command: in cPanel → Terminal, in
-`/home/iruali/iruali`, define `setenv` (SERVERS.md), then paste
-
-```bash
-tgkey() { read -s -p "Telegram bot token: " k; echo; setenv TELEGRAM_BOT_TOKEN "$k"; unset k; php artisan config:cache; }
-```
-
-and type `tgkey` on its own line. The site asks Telegram for new messages every minute
-(`telegram:poll`, from the scheduler); there is no webhook to set.
+Switching it on: message **@BotFather**, `/newbot`, then paste the token it gives on
+**Admin → Telegram → The iruali bot** and save. The site checks it with Telegram, keeps it encrypted
+(with `APP_KEY`), never shows it again and leaves it out of the audit log; a staging copy made with
+`iruali:anonymise` has it blanked. (`TELEGRAM_BOT_TOKEN` in `.env` still works when nothing is saved
+in Admin.) The site asks Telegram for new messages every minute (`telegram:poll`, from the
+scheduler); there is no webhook to set.
 
 ## Staff roles, 2FA and the audit log
 

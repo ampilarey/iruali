@@ -190,14 +190,13 @@ website, so it gets its own plan and security review.
 9. **Docs**: `PRODUCTION_DEPLOY.md` (switching it on), the Seller Centre help page for shops,
    the privacy policy line.
 
-## Switching it on (the owner, once, at the end)
+## Switching it on (the owner, once)
 
 1. In Telegram, message **@BotFather**, `/newbot`, choose a name and a username (for example
    `iruali_bot`). Copy the token it gives.
-2. In cPanel → Terminal, put the token in `.env` with a `read -s` prompt (the exact commands will be
-   in `PRODUCTION_DEPLOY.md`; never paste the token into a command or a chat), then
-   `php artisan config:cache`.
-3. Admin → Team alerts → **Connect Telegram** for yourself, then tell shops about the new button.
+2. Admin → **Telegram** → The iruali bot: paste the token and save (as on Bake & Grill's
+   Admin → Telegram: kept encrypted, never shown again). No cPanel needed.
+3. Seller Centre → Settings → Telegram → **Connect my Telegram**, then tell shops about the button.
 
 Only iruali.mv gets a bot. test.iruali.mv stays without one (a bot can serve one site only).
 

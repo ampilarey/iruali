@@ -24,7 +24,7 @@
                         <p class="font-semibold">To set up</p>
                         <ol class="mt-1 list-decimal ps-5 space-y-1">
                             <li>In Telegram, message <strong>@BotFather</strong>, send <code>/newbot</code> and follow the steps. It gives you a token.</li>
-                            <li>On the server, put it in <code>.env</code> as <code>TELEGRAM_BOT_TOKEN=…</code> and run <code>php artisan config:cache</code>.</li>
+                            <li>Paste the token on <a href="{{ route('admin.telegram') }}" class="font-semibold underline">Admin → Telegram</a> and save.</li>
                             <li>Add the bot to your team's group and send any message there, then come back here and press "Find my group".</li>
                         </ol>
                     </div>

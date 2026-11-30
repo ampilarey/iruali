@@ -1,11 +1,13 @@
 # Telegram for shops and for iruali's team: plan
 
-Status: **plan, waiting for the owner's go-ahead** (written 2026-11-30). Nothing here is built yet.
+Status: **plan, waiting for the owner's go-ahead** (written 2026-11-30, revised the same day after a review).
+Nothing here is built yet. **iruali.mv only:** test.iruali.mv gets no bot (owner's decision).
 
 ## Why
 
 Most shops and staff live on their phones. Email gets missed, and SMS costs money for each message.
-Telegram is free, instant and already used in the Maldives. The plan has two parts:
+Telegram is free and quick (a message arrives within about a minute: the background worker runs once
+a minute). The plan has two parts:
 
 - **Every shop** gets its own business notifications on Telegram: its new orders, its returns, its
   messages and so on. A shop never sees another shop's business.
@@ -36,13 +38,28 @@ on the server. Shops and staff never handle tokens, servers or chat ids.
   bot with a one-time code (`t.me/iruali_bot?start=<code>`). The person taps **Start** and the bot
   replies "Connected to <shop name>". The code works once and expires after 15 minutes, so a
   forwarded link can't connect someone else.
-- A shop can also connect a **Telegram group** (for example the shop owner and the packers):
-  add the bot to the group, then send the code shown in the Seller Centre in the group.
+- A shop can also connect a **Telegram group** (for example the shop owner and the packers) with an
+  **Add to a group** button: Telegram asks which group, adds the bot and passes the code along
+  (`?startgroup=<code>`). (A bot cannot read ordinary messages in a group, so typing the code there
+  would not work.)
+- The site asks Telegram, Telegram does not call the site: after pressing the button the page checks
+  with Telegram every few seconds and shows "Connected" (and the scheduler checks once a minute for
+  `/stop` and removed groups). No public address for Telegram to call, so the host's browser check
+  cannot get in the way.
 - To disconnect: a button on the site, or `/stop` to the bot, or remove the bot from the group.
   A staff member removed from a shop, or from iruali's team, is disconnected automatically.
-  If someone blocks the bot, that connection is switched off by itself.
+  If someone blocks the bot or deletes the group, that connection is switched off and the shop's
+  owner is told by email that Telegram notifications stopped.
+- The site cannot take a person out of a Telegram group: when a shop removes a staff member, the
+  page reminds the owner to remove them from the shop's group too.
+- A group that Telegram turns into a "supergroup" gets a new id; the connection follows it.
+- The only real bot is the one the button opens. The page says so (anyone can make a bot with a
+  similar name).
 
 ### Shops
+
+Shops already add their own people: **Seller Centre → Staff** (the owner invites a **manager** or a
+**packer**, each with their own sign-in). Telegram follows those roles.
 
 Who can connect for a shop:
 
@@ -84,10 +101,19 @@ which grows a Telegram column next to the SMS one):
 
 | Role | Default events |
 |---|---|
-| Admin / manager | Everything |
+| Admin | Everything |
+| **Manager (new role)** | Everything about the business; not the site alerts unless ticked |
 | Finance | New orders, bank slips to check, payment errors, refunds due, payouts due, GST return due, pre-order balances overdue |
 | Support | Complaints and low ratings, disputes, returns, messages to iruali, reported messages, late orders |
 | Catalogue | Products to review, new shop applications, item requests |
+
+**The new manager role.** Today iruali's staff roles are admin, support, finance and catalogue. A
+**manager** oversees every shop: all that support, finance and catalogue can open together (orders,
+returns, disputes, complaints, messages, product approvals, shop applications, payouts, refunds,
+analytics, the audit log), plus the Telegram log. Not for a manager: site settings, payment and SMS
+settings, staff roles, sample data, legal pages, backups, and refunds to a customer's wallet (these
+stay with admins). Like all staff, a manager needs two-step sign-in. Admins give the role in
+Admin → Users.
 
 Plus the current site alerts (site problem, backup failed, SMS limit, staff account locked) for admins.
 
@@ -98,6 +124,7 @@ New events for overseeing the shops:
 | Shop slow to accept | A paid order not started by its shop within the set hours (today it only tells the shop) |
 | Shop cancels often | A shop cancels 3 or more orders in 7 days |
 | Popular product out of stock | A product with sales in the last 30 days hits zero stock |
+| Shop connections | A page for management: each shop, whether Telegram is connected, and when its last message was delivered |
 | Daily summary (optional) | At a set time: orders, sales, cancellations, returns and open problems, per shop, for the day |
 
 ### Privacy and safety
@@ -107,7 +134,8 @@ New events for overseeing the shops:
 - The privacy policy gets a line that shops and staff can choose Telegram notifications, and that
   these go through Telegram's servers.
 - The bot only talks to people who connected with a valid code. It ignores everyone else.
-- Telegram is told our webhook address with a secret; any call without the secret is refused.
+- At night (the SMS quiet hours) messages that can wait (low stock, summaries, product reviewed)
+  arrive silently; orders, payment errors and site problems still ring.
 - A shop staff member gets only what their shop role allows. A shop never gets another shop's data.
 - Everything that is sent is logged (who, what, when, delivered or failed), visible to admins, and
   pruned after 90 days like the SMS log.
@@ -115,7 +143,11 @@ New events for overseeing the shops:
 
 ## Phases
 
-**Phase 1 (this plan): notifications only.** Everything above.
+**Phase 1a: shops.** Connecting (owner, group, staff) and the order messages: new order,
+cancelled, late, return, dispute, customer message. The log and the shop connections page.
+
+**Phase 1b: the rest.** The other shop events, the manager role, staff personal alerts by role,
+the oversight alerts and the daily summary.
 
 **Phase 2 (later, after Phase 1 has run for a while): buttons inside Telegram.** For example
 **Start preparing** under a shop's new order, **Approve / Reject** under a product to review, or
@@ -128,10 +160,13 @@ website, so it gets its own plan and security review.
    `user_id` (who connected), `shop_id` (null for iruali staff), `scope` (owner, group, staff,
    team), `events` (json), `active`, `blocked_at`, timestamps. A table for the one-time
    connect codes (hashed, 15 minutes).
-2. **Webhook** `POST /api/telegram/webhook` with Telegram's `secret_token` header checked, named
-   throttle. Handles `/start <code>`, a code sent in a group, `/stop`, the bot being removed from a
-   group, and "blocked by the user" errors. `php artisan telegram:webhook` sets the webhook URL
-   (run once per site, by the deploy script if the token is set). "Find my group" moves to this too.
+2. **Reading from Telegram** (`getUpdates`, no webhook): `telegram:poll` from the scheduler every
+   minute, and the connect page's own check (named throttle) while someone is connecting. Handles
+   `/start <code>`, `startgroup` codes, `/stop`, the bot being removed from a group, a group's new id
+   (`migrate_to_chat_id`) and "blocked by the user" errors. The update offset is kept so nothing is
+   read twice. "Find my group" (team alerts) uses the same reader.
+2a. **Manager role**: `config/staff.php` (`roles` and its route list), Admin → Users, the admin nav,
+   `RoleAccessTest`-style tests that a manager cannot open the admin-only pages.
 3. **A Telegram notification channel** (`App\Notifications\Channels\TelegramChannel`) and a
    `toTelegram()` on each shop and team notification, so each message is written once and sent
    by email and Telegram from the same place. Sent from the queue, after the database commit.
@@ -155,14 +190,17 @@ website, so it gets its own plan and security review.
    `iruali_bot`). Copy the token it gives.
 2. In cPanel → Terminal, put the token in `.env` with a `read -s` prompt (the exact commands will be
    in `PRODUCTION_DEPLOY.md`; never paste the token into a command or a chat), then
-   `php artisan telegram:webhook`.
+   `php artisan config:cache`.
 3. Admin → Team alerts → **Connect Telegram** for yourself, then tell shops about the new button.
 
-The bot used today for team alerts can be the same bot, so nothing already set up is lost.
+Only iruali.mv gets a bot. test.iruali.mv stays without one (a bot can serve one site only).
 
 ## Decisions (owner)
 
 - [ ] Customer details in shop messages: first name and island only (recommended), or full details.
 - [ ] Daily summary for management: yes or no, and at what time.
 - [ ] "Shop cancels often": 3 cancellations in 7 days, or another number.
-- [ ] Start Phase 1 now, with buttons (Phase 2) later.
+- [ ] Start Phase 1a now, 1b after it, buttons (Phase 2) later.
+- [x] No bot for test.iruali.mv (2026-11-30).
+- [x] A manager role for iruali's team (2026-11-30); what it may open is listed above: confirm or change.
+- [ ] Do the shops use Telegram, or mostly Viber? (Not checked. Viber's business bots work differently and may cost money.)

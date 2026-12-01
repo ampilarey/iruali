@@ -292,12 +292,14 @@ class EsimPurchaseTest extends TestCase
     {
         // The plan: USD 2.00 at 16 = MVR 32 cost, 25% margin = MVR 40
         Setting::set(['esim_sale_percent' => 10]);
-        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-price="MVR 36.00" data-was="MVR 40.00"', false);
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-price="MVR 36.00" data-was="MVR 40.00" data-off="10% off"', false);
+        $this->get(route('esim'))->assertSee('data-esim-sale', false)->assertSee('Sale: up to 10% off every plan');
         Setting::set(['esim_sale_percent' => 90]); // deeper than the margin: the cost is the floor
         $pricing = app(\App\Services\Esim\EsimPricing::class);
         $this->assertSame([40.0, 32.0], [$pricing->listPrice($this->plan), $pricing->price($this->plan)]);
         Setting::set(['esim_sale_percent' => 0]);
-        $this->get(route('esim.show', 'in'))->assertSee('data-price="MVR 40.00" data-was=""', false);
+        $this->get(route('esim.show', 'in'))->assertSee('data-price="MVR 40.00" data-was="" data-off=""', false);
+        $this->get(route('esim'))->assertDontSee('data-esim-sale', false);
     }
 
     public function test_a_promo_code_marked_for_esims_comes_off_the_price_and_other_vouchers_do_not_work(): void

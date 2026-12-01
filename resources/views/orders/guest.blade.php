@@ -26,6 +26,8 @@
         <div class="mb-6 rounded-xl bg-sun-soft border border-sun px-4 py-3 text-sm text-sun-ink">{{ __('Keep this page: it is the link to your order. We also emailed it to :email.', ['email' => $order->guest_email]) }}</div>
     @endif
 
+    @include('orders._esim')
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div class="lg:col-span-2 space-y-6">
             <div class="bg-white rounded-lg shadow-md p-6">

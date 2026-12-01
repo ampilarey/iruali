@@ -88,6 +88,9 @@ Schedule::command('telegram:poll --prune')->dailyAt('03:20')->timezone('Indian/M
 Schedule::command('esim:sync')->cron('17 */'.max(1, (int) config('esim.sync_hours', 6)).' * * *')->withoutOverlapping(30)
     ->when(fn () => \App\Services\Esim\EsimAccessClient::configured());
 
+// Paid eSIMs not issued yet (normally done within seconds by the job and the order page)
+Schedule::command('esim:provision')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Esim\EsimAccessClient::configured());
+
 // Overseeing the shops (team alerts): shops with many cancellations and popular products out of stock
 // each morning; the day's summary each evening
 Schedule::command('iruali:oversight')->dailyAt('09:00')->timezone('Indian/Maldives')->withoutOverlapping(60);

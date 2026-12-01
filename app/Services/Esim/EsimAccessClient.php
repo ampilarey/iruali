@@ -67,6 +67,39 @@ class EsimAccessClient
         return array_values(array_filter((array) ($obj['packageList'] ?? []), 'is_array'));
     }
 
+    /**
+     * Buy one eSIM of a plan. $transactionId is ours: sent again, eSIM Access treats it as the same
+     * order, so a retry never buys twice. $price (1/10,000 USD) is checked by eSIM Access: a plan
+     * whose price changed is refused (EsimAccessException::PRICE_CHANGED). Returns its order number;
+     * the eSIM itself is prepared in the background (profiles()).
+     */
+    public function order(string $transactionId, string $packageCode, int $price): string
+    {
+        $obj = $this->post('/api/v1/open/esim/order', [
+            'transactionId' => $transactionId, 'amount' => $price,
+            'packageInfoList' => [['packageCode' => $packageCode, 'count' => 1, 'price' => $price]],
+        ]);
+        $orderNo = (string) ($obj['orderNo'] ?? '');
+        if ($orderNo === '') {
+            throw new EsimAccessException('eSIM Access did not return an order number.');
+        }
+
+        return $orderNo;
+    }
+
+    /**
+     * The eSIMs of an order. While they are still being prepared eSIM Access answers with
+     * EsimAccessException::NOT_READY.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function profiles(string $orderNo): array
+    {
+        $obj = $this->post('/api/v1/open/esim/query', ['orderNo' => $orderNo, 'iccid' => '', 'pager' => ['pageNum' => 1, 'pageSize' => 20]]);
+
+        return array_values(array_filter((array) ($obj['esimList'] ?? []), 'is_array'));
+    }
+
     /** @return list<array<string, mixed>> */
     public function locations(): array
     {

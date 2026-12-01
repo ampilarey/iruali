@@ -414,6 +414,7 @@
                     <li><a href="{{ route('deals') }}" class="hover:text-white">{{ __('Deals') }}</a></li>
                     <li><a href="{{ route('shop', ['sort' => 'newest']) }}" class="hover:text-white">{{ __('New arrivals') }}</a></li>
                     <li><a href="{{ route('gift-cards') }}" class="hover:text-white">{{ __('Gift cards') }}</a></li>
+                    @if(\App\Services\Esim\EsimOrderService::selling())<li><a href="{{ route('esim') }}" class="hover:text-white">{{ __('Travel eSIMs') }}</a></li>@endif
                     <li><a href="{{ route('item-requests.create') }}" class="hover:text-white" data-footer-request-item>{{ __('Request an item') }}</a></li>
                 </ul>
             </div>

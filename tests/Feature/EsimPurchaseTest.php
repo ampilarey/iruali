@@ -1,0 +1,267 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EsimLocation;
+use App\Models\EsimOrder;
+use App\Models\EsimPackage;
+use App\Models\Order;
+use App\Models\Role;
+use App\Models\SellerOrder;
+use App\Models\Setting;
+use App\Models\User;
+use App\Notifications\EsimFailed;
+use App\Notifications\EsimReady;
+use App\Notifications\NewSellerOrder;
+use App\Services\Esim\EsimProvisioner;
+use App\Services\PaymentService;
+use App\Services\ReturnService;
+use App\Support\OwnShop;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+/**
+ * Travel eSIMs, step 2 (docs/ESIM_PLAN.md): the /esim pages, buying a plan (as a guest or signed
+ * in), the eSIM bought from eSIM Access once the order is paid, the QR code on the order page, and
+ * what happens when it cannot be issued.
+ */
+class EsimPurchaseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $shop;
+
+    protected EsimPackage $plan;
+
+    /** What eSIM Access answers: the error code for an order (null: accepted), and for "is it ready?" */
+    protected ?string $orderError = null;
+
+    protected ?string $queryError = null;
+
+    protected int $currentPrice = 20000;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+        $this->enableBml();
+        Http::fake(function ($request) {
+            $url = $request->url();
+            if (! str_contains($url, 'api.esimaccess.com')) {
+                return null;
+            }
+            $error = fn (string $code) => Http::response(['success' => false, 'errorCode' => $code, 'errorMsg' => 'Error '.$code, 'obj' => null]);
+
+            return match (true) {
+                str_contains($url, '/esim/order') => $this->orderError ? $error($this->orderError) : Http::response(['success' => true, 'obj' => ['orderNo' => 'B26120100001', 'transactionId' => $request['transactionId']]]),
+                str_contains($url, '/esim/query') => $this->queryError ? $error($this->queryError) : Http::response(['success' => true, 'obj' => ['esimList' => [[
+                    'esimTranNo' => '26120100009', 'orderNo' => 'B26120100001', 'iccid' => '8943108170000775671', 'ac' => 'LPA:1$rsp-eu.redteamobile.com$43DE23C67EE747BCAD6B63E8B67B261F',
+                    'qrCodeUrl' => 'https://p.qrsim.net/abc.png', 'smdpStatus' => 'RELEASED', 'esimStatus' => 'GOT_RESOURCE', 'expiredTime' => '2027-05-29T18:34:17+0000', 'totalVolume' => 1073741824,
+                ]]]]),
+                str_contains($url, '/package/list') => Http::response(['success' => true, 'obj' => ['packageList' => [['packageCode' => 'IN1', 'slug' => 'IN_1_7', 'price' => $this->currentPrice, 'currencyCode' => 'USD']]]]),
+                default => $error('000001'),
+            };
+        });
+
+        $this->shop = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'iruali Direct']);
+        $this->shop->roles()->attach(Role::firstOrCreate(['name' => 'seller'], ['display_name' => 'Seller'])->id);
+        Setting::set([
+            'own_shop_id' => $this->shop->id, 'esim_enabled' => 1, 'esim_usd_rate' => 16, 'esim_margin_percent' => 25, 'esim_round_to' => 1, 'esim_featured' => 'IN',
+            'esim_access_code' => Crypt::encryptString('ACCESS-CODE-1'), 'esim_secret_key' => Crypt::encryptString('SECRET-KEY-1'),
+        ]);
+        OwnShop::flush();
+
+        (new EsimLocation)->forceFill(['code' => 'IN', 'name' => 'India', 'type' => 1])->save();
+        $this->plan = $this->package('IN1', 'IN_1_7', 'India 1GB 7Days', 20000); // USD 2.00 → MVR 32 cost, MVR 40 price
+    }
+
+    protected function package(string $code, string $slug, string $name, int $price, array $extra = []): EsimPackage
+    {
+        $package = new EsimPackage;
+        $package->forceFill($extra + ['package_code' => $code, 'slug' => $slug, 'name' => $name, 'location_code' => 'IN', 'location' => 'IN', 'price' => $price, 'volume' => 1073741824, 'duration' => 7, 'data_type' => 1, 'active_type' => 2, 'support_topup_type' => 2, 'speed' => '4G/5G', 'networks' => [['country' => 'India', 'operators' => [['name' => 'Airtel', 'type' => '5G']]]]])->save();
+
+        return $package;
+    }
+
+    /** A guest buys the plan and BML confirms the payment. */
+    protected function paidEsim(?User $buyer = null): EsimOrder
+    {
+        $request = $buyer ? $this->actingAs($buyer) : $this;
+        $request->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])
+            ->assertRedirect('https://pay.bml.test/txn_test');
+        $esim = EsimOrder::latest('id')->first();
+        app(PaymentService::class)->confirm($esim->order);
+
+        return $esim->fresh();
+    }
+
+    public function test_the_esim_pages_are_closed_until_selling_is_switched_on_except_to_an_admin(): void
+    {
+        Setting::set(['esim_enabled' => 0]);
+        $this->get(route('esim'))->assertNotFound();
+        $this->get(route('esim.show', 'in'))->assertNotFound();
+        $this->get(route('home'))->assertOk()->assertDontSee(route('esim'), false);
+
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        $this->actingAs($admin)->get(route('esim'))->assertOk()->assertSee('Preview');
+        auth()->logout();
+
+        Setting::set(['esim_enabled' => 1]);
+        $this->package('IND', 'IN_1_Daily', 'India 1GB/Day', 10000, ['data_type' => 2]); // daily plans are not sold yet
+        $this->package('INOFF', 'IN_9_30', 'India 9GB 30Days', 90000, ['enabled' => false]);
+        $this->get(route('esim'))->assertOk()->assertSee('India')->assertSee(route('esim.show', 'in'), false)->assertDontSee('Preview');
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('eSIM for India')->assertSee('1 GB')->assertSee('MVR 40.00')->assertSee('Airtel')
+            ->assertDontSee('MVR 20.00')->assertDontSee('data-esim-plan="'.EsimPackage::where('package_code', 'INOFF')->value('id').'"', false);
+        $this->get(route('esim.show', 'zz'))->assertNotFound();
+        $this->get(route('home'))->assertSee(route('esim'), false);
+    }
+
+    public function test_a_guest_buys_a_plan_pays_and_gets_the_qr_code_on_the_order_page(): void
+    {
+        // Nothing is created without the tick box, a plan, or the guest's details
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa', 'email' => 'hawwa@example.mv', 'phone' => '7771234'])->assertSessionHasErrors('agree');
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'phone']);
+        $this->assertSame(0, Order::count());
+
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'Hawwa@Example.mv', 'phone' => '7771234', 'agree' => '1'])
+            ->assertRedirect('https://pay.bml.test/txn_test');
+        $esim = EsimOrder::sole();
+        $order = $esim->order;
+        $this->assertSame(['awaiting_payment', '40.00', 20000, '32.00', 'IN_1_7', 'India'], [$esim->status, (string) $esim->price, $esim->cost_units, (string) $esim->cost, $esim->slug, $esim->location_name]);
+        $this->assertSame([null, 'hawwa@example.mv', 'Hawwa Ali', 'bml', 40.0, 0.0], [$order->user_id, $order->guest_email, $order->guest_name, $order->payment_method, (float) $order->total_amount, (float) $order->shipping_amount]);
+        // The order's seller is iruali's own shop, with no commission
+        $part = SellerOrder::where('order_id', $order->id)->sole();
+        $this->assertSame([$this->shop->id, 0.0], [$part->seller_id, (float) $part->commission_amount]);
+        // Nothing is bought from eSIM Access before the payment
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'api.esimaccess.com'));
+
+        app(PaymentService::class)->confirm($order);
+        $esim->refresh();
+        $this->assertSame(['ready', 'B26120100001', '26120100009', '8943108170000775671'], [$esim->status, $esim->provider_order_no, $esim->esim_tran_no, $esim->iccid]);
+        $this->assertSame('LPA:1$rsp-eu.redteamobile.com$43DE23C67EE747BCAD6B63E8B67B261F', $esim->activation_code);
+        $this->assertStringNotContainsString('43DE23C67EE7', (string) \Illuminate\Support\Facades\DB::table('esim_orders')->value('activation_code'), 'kept encrypted');
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/esim/order') && $r['transactionId'] === $esim->transaction_id
+            && $r['packageInfoList'][0] === ['packageCode' => 'IN_1_7', 'count' => 1, 'price' => 20000] && $r['amount'] === 20000);
+
+        // The order is finished (nothing to pack), the guest is emailed, and no shop is asked to pack anything
+        $order->refresh();
+        $this->assertSame(['delivered', 'paid', 'delivered'], [$order->status, $order->payment_status, $part->fresh()->status]);
+        Notification::assertSentOnDemand(EsimReady::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'hawwa@example.mv');
+        Notification::assertNotSentTo($this->shop, NewSellerOrder::class);
+
+        // The guest's signed link shows the QR code and the codes to type in; nobody else's link does
+        $page = $this->get($order->guestUrl())->assertOk()->assertSee('data-esim="ready"', false)->assertSee('data-esim-qr', false)->assertSee('<svg', false)
+            ->assertSee('rsp-eu.redteamobile.com')->assertSee('43DE23C67EE747BCAD6B63E8B67B261F')->assertSee('8943108170000775671');
+        $this->assertStringNotContainsString('p.qrsim.net', $page->getContent(), 'the QR is drawn here, not loaded from another site');
+        $this->get(route('orders.show', $order))->assertRedirect(route('login'));
+
+        // A second confirmation (the webhook after the return) buys nothing more
+        app(PaymentService::class)->confirm($order->fresh());
+        app(EsimProvisioner::class)->advance($esim->fresh());
+        Http::assertSentCount(count(Http::recorded(fn ($r) => ! str_contains($r->url(), '/esim/order'))) + 1);
+        // It cannot be sent back, and the finished order cannot simply be cancelled
+        $this->assertFalse(app(\App\Services\OrderService::class)->canTransition($order->fresh(), 'cancelled'));
+    }
+
+    public function test_a_signed_in_customer_waits_on_the_order_page_while_the_esim_is_prepared(): void
+    {
+        $customer = User::factory()->create(['email' => 'ali@example.mv']);
+        $this->queryError = '200010'; // eSIM Access is still preparing it
+        $esim = $this->paidEsim($customer);
+        $order = $esim->order;
+        $this->assertSame(['ordering', 'B26120100001', null], [$esim->status, $esim->provider_order_no, $esim->activation_code]);
+        $this->assertSame($customer->id, $order->user_id);
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('data-esim="ordering"', false)->assertSee('data-esim-waiting', false)->assertDontSee('data-esim-qr', false);
+        $this->assertMatchesRegularExpression('/<script nonce="[^"]+">\s*\(function \(\) \{\s*var box = document.querySelector\(\'\[data-esim-waiting\]\'\)/', $this->get(route('orders.show', $order))->getContent()); // the inline script carries the page's nonce
+
+        // The page asks; still preparing
+        $this->postJson(route('esim.status', $order))->assertOk()->assertJson(['status' => 'ordering', 'done' => false]);
+        // Someone else cannot ask about this order
+        $this->actingAs(User::factory()->create())->postJson(route('esim.status', $order))->assertNotFound();
+
+        // Now it is ready: the page's next check fetches it, without ordering a second time
+        $this->queryError = null;
+        $this->actingAs($customer)->postJson(route('esim.status', $order))->assertOk()->assertJson(['status' => 'ready', 'done' => true]);
+        $this->assertSame(1, Http::recorded(fn ($r) => str_contains($r->url(), '/esim/order'))->count());
+        Notification::assertSentTo($customer, EsimReady::class);
+        $this->get(route('orders.show', $order))->assertSee('data-esim-qr', false)->assertDontSee('data-esim-waiting', false);
+
+        // A travel eSIM is not something that can be returned
+        $this->assertFalse(app(ReturnService::class)->canRequest(SellerOrder::where('order_id', $order->id)->sole(), $customer));
+    }
+
+    public function test_when_the_balance_is_empty_the_order_is_cancelled_the_refund_raised_and_everyone_told(): void
+    {
+        $this->orderError = '200007';
+        $esim = $this->paidEsim();
+        $order = $esim->order->fresh();
+
+        $this->assertSame('failed', $esim->status);
+        $this->assertStringContainsString('balance is too low', (string) $esim->failure);
+        $this->assertSame(['cancelled', 'due', 40.0], [$order->status, $order->refund_status, (float) $order->refund_amount]);
+        Notification::assertSentOnDemand(EsimFailed::class);
+        Notification::assertNotSentTo($this->shop, NewSellerOrder::class);
+        $this->get($order->guestUrl())->assertOk()->assertSee('data-esim="failed"', false)->assertDontSee('data-esim-qr', false);
+    }
+
+    public function test_a_plan_whose_wholesale_price_changed_is_bought_at_the_new_cost_only_if_it_is_still_covered(): void
+    {
+        // The price rose a little (USD 2.00 → 2.40 = MVR 38.40, still under the MVR 40 paid): bought at the new cost
+        $this->orderError = '200005';
+        $this->currentPrice = 24000;
+        $esim = $this->paidEsim();
+        $this->assertSame(['ordering', 24000, '38.40'], [$esim->status, $esim->cost_units, (string) $esim->cost]);
+        $this->orderError = null;
+        $esim = app(EsimProvisioner::class)->advance($esim);
+        $this->assertSame('ready', $esim->status);
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/esim/order') && $r['amount'] === 24000);
+        $this->assertSame(24000, $this->plan->fresh()->price);
+    }
+
+    public function test_a_plan_whose_wholesale_price_rose_past_what_the_customer_paid_is_not_bought(): void
+    {
+        // USD 2.00 → 3.00 = MVR 48, more than the MVR 40 paid: refunded, never sold at a loss
+        $this->orderError = '200005';
+        $this->currentPrice = 30000;
+        $esim = $this->paidEsim();
+        $this->assertSame('failed', $esim->status);
+        $this->assertStringContainsString('USD 3.00', (string) $esim->failure);
+        $this->assertSame(['cancelled', 'due'], [$esim->order->fresh()->status, $esim->order->fresh()->refund_status]);
+        $this->assertNull($esim->provider_order_no);
+    }
+
+    public function test_an_esim_that_never_arrives_is_given_up_and_refunded_after_half_an_hour(): void
+    {
+        $this->queryError = '200010';
+        $esim = $this->paidEsim();
+        $this->assertSame('ordering', $esim->status);
+
+        // The safety net keeps trying each minute
+        $this->travel(5)->minutes();
+        $this->artisan('esim:provision')->assertSuccessful();
+        $this->assertSame('ordering', $esim->fresh()->status);
+
+        $this->travel(31)->minutes();
+        $this->artisan('esim:provision')->assertSuccessful();
+        $esim->refresh();
+        $this->assertSame('failed', $esim->status);
+        $this->assertStringContainsString('B26120100001', (string) $esim->failure); // the team can chase it with eSIM Access
+        $this->assertSame('due', $esim->order->fresh()->refund_status);
+    }
+
+    public function test_an_order_left_unpaid_buys_nothing_and_its_esim_is_dropped_when_it_is_cancelled(): void
+    {
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1']);
+        $esim = EsimOrder::sole();
+        $this->get($esim->order->guestUrl())->assertOk()->assertDontSee('data-esim=', false);
+
+        $this->assertTrue(app(\App\Services\OrderService::class)->updateOrderStatus($esim->order, 'cancelled'));
+        $this->assertSame('cancelled', $esim->fresh()->status);
+        app(EsimProvisioner::class)->advance($esim->fresh());
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'api.esimaccess.com'));
+    }
+}

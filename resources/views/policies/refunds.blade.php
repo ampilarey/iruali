@@ -54,7 +54,12 @@
     <li>opened beauty, skincare and personal care products;</li>
     <li>underwear and swimwear;</li>
     <li>items made or altered to your order (custom or personalised items).</li>
+    <li>gift cards, and travel eSIMs that have been installed on a phone or used.</li>
 </ul>
+
+@if(\App\Services\Esim\EsimOrderService::selling())
+<p><strong>Travel eSIMs:</strong> an eSIM is delivered as a QR code as soon as your payment is confirmed. An eSIM that has <strong>not been installed</strong> can be cancelled and refunded: contact us before installing it (for example, if your phone turns out not to support eSIM or is locked to an operator). Once it is installed or has used data it cannot be refunded, and an eSIM that is not installed within the time shown on your order expires. If we cannot issue your eSIM after payment, the order is cancelled and the full amount is refunded.</p>
+@endif
 
 <h2>6. Refund process</h2>
 <ul>

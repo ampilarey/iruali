@@ -580,6 +580,12 @@ class OrderService
             return false;
         }
 
+        // An eSIM that was issued is with the customer: the order cannot simply be cancelled (an unused
+        // one is cancelled at eSIM Access first: Admin → eSIM)
+        if ($status === 'cancelled' && $order->isEsimOrder() && $order->esim?->status === \App\Models\EsimOrder::READY) {
+            return false;
+        }
+
         return in_array($status, $this->nextStatuses($order), true);
     }
 
@@ -736,6 +742,7 @@ class OrderService
         // Store credit the order took goes back to the wallet; a gift card that was never paid for is dropped
         app(WalletService::class)->reverseOrderPayment($order);
         app(GiftCardService::class)->orderCancelled($order);
+        app(\App\Services\Esim\EsimOrderService::class)->orderCancelled($order); // an eSIM never paid for (or one that could not be issued)
     }
 
     /**

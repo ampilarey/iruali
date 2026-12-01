@@ -463,6 +463,21 @@ class Order extends Model
         return $this->hasOne(GiftCard::class);
     }
 
+    /**
+     * The travel eSIM this order bought (EsimOrderService), if it is an eSIM order.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne<EsimOrder, $this>
+     */
+    public function esim(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(EsimOrder::class);
+    }
+
+    public function isEsimOrder(): bool
+    {
+        return $this->relationLoaded('esim') ? $this->esim !== null : $this->esim()->exists();
+    }
+
     public function isGiftCardOrder(): bool
     {
         return $this->relationLoaded('giftCard') ? $this->giftCard !== null : $this->giftCard()->exists();

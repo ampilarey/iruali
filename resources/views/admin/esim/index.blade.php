@@ -10,7 +10,7 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
 
-        <p class="text-sm text-gray-600">Travel eSIMs for customers going abroad, bought from eSIM Access when a customer pays and sold by iruali's own shop. The customer side is not built yet: this page sets up the connection, the prices and the plans.</p>
+        <p class="text-sm text-gray-600">Travel eSIMs for customers going abroad, bought from eSIM Access when a customer pays and sold by iruali's own shop. Customers buy at <a href="{{ route('esim') }}" class="text-primary-700 underline">/esim</a> once selling is switched on; until then only admins can open that page, to test a purchase.</p>
 
         <div class="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
             <div class="rounded-lg bg-white p-4 shadow"><p class="text-xl font-bold {{ $balance !== null && $balance < 10 ? 'text-red-700' : 'text-gray-900' }}" data-esim-balance>{{ $balance !== null ? 'USD '.number_format($balance, 2) : '—' }}</p><p class="text-xs text-gray-500">eSIM Access balance</p></div>
@@ -68,21 +68,21 @@
                         <p class="mt-1 text-xs text-gray-500">Codes in the order to show them, separated by commas.</p></div>
                 </div>
                 <label class="flex items-start gap-2"><input type="hidden" name="esim_enabled" value="0"><input type="checkbox" name="esim_enabled" value="1" @checked(old('esim_enabled', $enabled)) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
-                    <span><span class="font-medium text-gray-900">Sell eSIMs to customers</span><span class="block text-xs text-gray-500">Leave off until the customer pages are ready and you have tested a purchase.</span></span></label>
+                    <span><span class="font-medium text-gray-900">Sell eSIMs to customers</span><span class="block text-xs text-gray-500">Leave off until you have tested a purchase yourself at /esim.</span></span></label>
                 <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save</button>
             </form>
         </x-admin.fold>
 
         <x-admin.fold title="Plans" flush :open="true" id="esim-plans">
             <div class="flex flex-wrap items-end justify-between gap-3 px-4 py-3 sm:px-6">
-                <form method="GET" action="{{ route('admin.esim') }}" class="flex items-end gap-2">
-                    <div><label for="destination" class="block text-xs font-medium text-gray-700">Destination</label>
-                        <select id="destination" name="destination" class="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                <form method="GET" action="{{ route('admin.esim') }}" class="flex w-full min-w-0 items-end gap-2 sm:w-auto">
+                    <div class="min-w-0 flex-1"><label for="destination" class="block text-xs font-medium text-gray-700">Destination</label>
+                        <select id="destination" name="destination" class="mt-1 w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm">
                             @foreach($locations as $location)
                                 <option value="{{ $location->code }}" @selected($current && $current->code === $location->code)>{{ $location->name }} ({{ $location->code }})</option>
                             @endforeach
                         </select></div>
-                    <button class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Show</button>
+                    <button class="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Show</button>
                 </form>
                 <div class="text-end">
                     @if($configured)<form method="POST" action="{{ route('admin.esim.sync') }}">@csrf<button class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Refresh plans</button></form>@endif

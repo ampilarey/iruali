@@ -309,8 +309,16 @@ under new orders and the commands `/orders`, `/today`, `/help`.
   destinations), rounding, and the destinations shown first.
 - **Plans:** read from eSIM Access every 6 hours (`esim:sync`) and with "Refresh plans"; each shows its
   cost, price and profit and can be switched off.
-- Selling stays off until the customer pages exist (steps 2 and 3) and needs iruali's own shop chosen in
-  Admin → Settings → Payments.
+- **Selling:** off until "Sell eSIMs to customers" is ticked, which needs the keys and iruali's own shop
+  (Admin → Settings → Payments). While it is off, an admin can open `/esim` and make a real test purchase.
+- **A sale:** the customer picks a plan at `/esim/<country>`, pays by card (BML), and the eSIM is bought
+  from eSIM Access at once (`EsimProvisioner`: the order page, a queued job and `esim:provision` every
+  minute all push it along; the same reference is sent each time, so it is never bought twice). The QR
+  code shows on the order page and a link is emailed. If it cannot be issued within 30 minutes (no
+  balance, the plan gone, its cost above what was paid), the order is cancelled, the refund is raised
+  (Admin → Orders, sent in BML's portal as usual) and the team is alerted.
+- **Keep the eSIM Access balance topped up:** with no balance nothing can be issued and every sale
+  ends as a refund.
 
 ## Staff roles, 2FA and the audit log
 

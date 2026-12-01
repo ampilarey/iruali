@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Support\OwnShop;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -30,11 +31,41 @@ class EsimOrderService
     }
 
     /**
+     * A promo code on an eSIM of this price: the voucher (one marked "for travel eSIMs") and what it takes off.
+     * At least MVR 1 is always left to pay by card.
+     *
+     * @return array{voucher: Voucher, amount: float}
+     */
+    public function promo(string $code, float $price, ?User $buyer): array
+    {
+        $voucher = Voucher::where('code', strtoupper(trim($code)))->where('is_active', true)->where('for_esim', true)->first()
+            ?? Voucher::where('code', trim($code))->where('is_active', true)->where('for_esim', true)->first();
+        $problem = match (true) {
+            ! $voucher || ! $voucher->usableBy($buyer?->id) => __('This promo code is not valid for travel eSIMs.'),
+            $voucher->valid_from && now()->lt($voucher->valid_from) => __('Voucher not yet valid.'),
+            $voucher->valid_until && now()->gt($voucher->valid_until) => __('Voucher expired.'),
+            $voucher->max_uses && $voucher->used_count >= $voucher->max_uses => __('Voucher usage limit reached.'),
+            $voucher->min_order && $price < (float) $voucher->min_order => __('Order does not meet minimum amount for this voucher.'),
+            default => null,
+        };
+        if ($problem !== null) {
+            throw new RuntimeException($problem);
+        }
+        $amount = $voucher->type === 'percent' ? round($price * min(100, max(0, (float) $voucher->amount)) / 100, 2) : (float) $voucher->amount;
+        $amount = round(max(0, min($amount, $price - 1)), 2);
+        if ($amount <= 0) {
+            throw new RuntimeException(__('This promo code is not valid for travel eSIMs.'));
+        }
+
+        return ['voucher' => $voucher, 'amount' => $amount];
+    }
+
+    /**
      * Create the (unpaid) order for one eSIM of this plan. The caller sends the buyer to BML.
      *
      * @param  array{name?: ?string, email?: ?string, phone?: ?string}  $contact  a guest's details
      */
-    public function purchase(?User $buyer, EsimPackage $package, array $contact = [], bool $preview = false): EsimOrder
+    public function purchase(?User $buyer, EsimPackage $package, array $contact = [], bool $preview = false, ?string $promoCode = null): EsimOrder
     {
         // $preview: an admin's test purchase before selling is switched on
         if (! self::selling() && ! ($preview && EsimAccessClient::configured() && OwnShop::get() !== null)) {
@@ -55,7 +86,21 @@ class EsimOrderService
             throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
         }
 
-        return DB::transaction(function () use ($buyer, $package, $contact, $price) {
+        $list = $price;
+        $promo = filled($promoCode) ? $this->promo((string) $promoCode, $price, $buyer) : null;
+
+        return DB::transaction(function () use ($buyer, $package, $contact, $list, $promo) {
+            $discount = 0.0;
+            if ($promo) {
+                // Used up with the row locked, so the last use can't be taken twice
+                $voucher = Voucher::whereKey($promo['voucher']->id)->lockForUpdate()->first();
+                if (! $voucher || ! $voucher->is_active || ($voucher->max_uses && $voucher->used_count >= $voucher->max_uses)) {
+                    throw new RuntimeException(__('Voucher usage limit reached.'));
+                }
+                $voucher->increment('used_count');
+                $discount = $promo['amount'];
+            }
+            $price = round($list - $discount, 2);
             $order = Order::create([
                 'user_id' => $buyer?->id,
                 'guest_email' => $buyer ? null : mb_strtolower(trim((string) ($contact['email'] ?? ''))),
@@ -70,7 +115,8 @@ class EsimOrderService
                 'loyalty_points_earned' => 0,
                 'points_redeemed' => 0,
                 'points_redeemed_discount' => 0,
-                'voucher_discount' => 0,
+                'voucher_code' => $promo ? $promo['voucher']->code : null,
+                'voucher_discount' => $discount,
                 'shipping_address' => __('Travel eSIM (sent by email)'),
                 'shipping_city' => '-',
                 'shipping_state' => '-',
@@ -78,7 +124,7 @@ class EsimOrderService
                 'shipping_country' => 'Maldives',
                 'shipping_phone' => $buyer?->phone ?: ($contact['phone'] ?? null),
             ]);
-            $order->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'price' => $price, 'variant_name' => mb_substr($package->name, 0, 190)]);
+            $order->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'price' => $list, 'variant_name' => mb_substr($package->name, 0, 190)]);
 
             $esim = new EsimOrder;
             $esim->forceFill([

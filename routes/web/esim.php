@@ -12,6 +12,7 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     Route::put('/esim/keys', [EsimController::class, 'saveKeys'])->name('esim.keys')->middleware('throttle:10,1,admin.esim.keys');
     Route::delete('/esim/keys', [EsimController::class, 'removeKeys'])->name('esim.keys.remove');
     Route::put('/esim/settings', [EsimController::class, 'saveSettings'])->name('esim.settings');
+    Route::put('/esim/locations/{location}/note', [EsimController::class, 'saveNote'])->name('esim.locations.note');
     Route::post('/esim/sync', [EsimController::class, 'sync'])->name('esim.sync')->middleware('throttle:6,1,admin.esim.sync');
     Route::put('/esim/packages/{package}', [EsimController::class, 'togglePackage'])->name('esim.packages.toggle');
     Route::post('/esim/notifications', [EsimController::class, 'connectNotifications'])->name('esim.notifications')->middleware('throttle:6,1,admin.esim.notifications');
@@ -29,4 +30,5 @@ Route::get('/esim/topup/{order}/{token?}', [CustomerEsimController::class, 'topU
 Route::post('/esim/topup/{order}/{token?}', [CustomerEsimController::class, 'buyTopUp'])->name('esim.topup.buy')->middleware('throttle:10,1,esim.topup.buy');
 Route::post('/esim/cancel/{order}/{token?}', [CustomerEsimController::class, 'cancel'])->name('esim.cancel')->middleware('throttle:6,1,esim.cancel');
 Route::get('/esim/{code}', [CustomerEsimController::class, 'show'])->name('esim.show')->where('code', '[A-Za-z0-9!-]{2,30}');
+Route::post('/esim/{code}/promo', [CustomerEsimController::class, 'promo'])->name('esim.promo')->where('code', '[A-Za-z0-9!-]{2,30}')->middleware('throttle:15,1,esim.promo');
 Route::post('/esim/{code}/buy', [CustomerEsimController::class, 'buy'])->name('esim.buy')->where('code', '[A-Za-z0-9!-]{2,30}')->middleware('throttle:10,1,esim.buy');

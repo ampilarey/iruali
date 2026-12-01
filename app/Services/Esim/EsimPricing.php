@@ -74,13 +74,33 @@ class EsimPricing
         return round($package->costUsd() * max(1, $package->isDaily() ? $days : 1) * self::usdRate(), 2);
     }
 
-    /** The selling price in MVR. */
-    public function price(EsimPackage $package, int $days = 1): float
+    /** A sale on every plan: this % off the usual price (Admin → Travel eSIMs). 0 when there is none. */
+    public static function salePercent(): float
+    {
+        return min(90, max(0, (float) Setting::get('esim_sale_percent')));
+    }
+
+    /** The usual selling price in MVR: cost, margin, rounded up. */
+    public function listPrice(EsimPackage $package, int $days = 1): float
     {
         $raw = $this->cost($package, $days) * (1 + self::marginPercent($package->location_code) / 100);
         $step = self::roundTo();
 
         return round(ceil(round($raw / $step, 6)) * $step, 2);
+    }
+
+    /** What the customer pays in MVR: the usual price, less the sale when one runs. Never under the cost. */
+    public function price(EsimPackage $package, int $days = 1): float
+    {
+        $list = $this->listPrice($package, $days);
+        $sale = self::salePercent();
+        if ($sale <= 0) {
+            return $list;
+        }
+        $step = self::roundTo();
+        $floor = round(ceil(round($this->cost($package, $days) / $step, 6)) * $step, 2);
+
+        return min($list, max($floor, round(ceil(round($list * (1 - $sale / 100) / $step, 6)) * $step, 2)));
     }
 
     public function profit(EsimPackage $package, int $days = 1): float

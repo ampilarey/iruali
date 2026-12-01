@@ -20,6 +20,7 @@
         @if($location->isRegion() && $location->countries)
             <p class="mt-1 text-sm text-gray-600">{{ __('Works in: :list', ['list' => collect($location->countries)->pluck('name')->join(', ')]) }}</p>
         @endif
+        @if(filled($location->note))<p class="mt-2 rounded-lg bg-sun-soft px-3 py-2 text-sm text-sun-ink" data-esim-note>{{ $location->note }}</p>@endif
     </header>
 
     <form method="POST" action="{{ route('esim.buy', strtolower($location->code)) }}" class="space-y-6">
@@ -45,7 +46,7 @@
                 </div>
                 <div class="rounded-2xl bg-dark p-4 text-white" data-esim-summary aria-live="polite">
                     <p class="text-xs font-semibold uppercase tracking-wider text-white/70">{{ __('Your plan') }}</p>
-                    <p class="mt-1 text-3xl font-bold" data-esim-sum="price"></p>
+                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="text-lg text-white/60 line-through" data-esim-sum="was"></span><span class="text-3xl font-bold" data-esim-sum="price"></span></p>
                     <p class="text-xs text-white/70">{{ __('Prices include GST.') }}</p>
                     <p class="mt-3 font-semibold" data-esim-sum="plan"></p>
                     <p class="text-sm text-white/80" data-esim-sum="net"></p>
@@ -56,17 +57,18 @@
                 @foreach($packages as $package)
                     @php
                         $net = $location->isRegion() ? '' : collect((array) $package->networks)->flatMap(fn ($n) => collect($n['operators'] ?? [])->pluck('name'))->filter()->unique()->sort()->join(' + ');
+                        $was = $pricing->listPrice($package) > $pricing->price($package) ? Money::format($pricing->listPrice($package)) : '';
                         $note = ($package->canTopUp() ? __('More data can be added later') : __('One-time plan')).' · '.($package->active_type === 1 ? __('Starts when installed') : __('Starts on first connection'));
                     @endphp
                     <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5" data-esim-plan="{{ $package->id }}"
                         data-net="{{ $net }}" data-vol="{{ $package->volume }}" data-vol-label="{{ $package->dataLabel() }}" data-days="{{ $package->duration }}" data-days-label="{{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}"
-                        data-price="{{ Money::format($pricing->price($package)) }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
+                        data-price="{{ Money::format($pricing->price($package)) }}" data-was="{{ $was }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
                         <input type="radio" name="package" value="{{ $package->id }}" class="h-5 w-5 text-primary focus:ring-primary" @checked($chosen === $package->id) required>
                         <span class="min-w-0 flex-1">
                             <span class="block font-semibold text-dark">{{ $package->dataLabel() }} <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}</span></span>
                             <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $note }}</span>
                         </span>
-                        <span class="shrink-0 font-bold text-dark">{{ Money::format($pricing->price($package)) }}</span>
+                        <span class="shrink-0 text-end font-bold text-dark">@if($was)<span class="block text-xs font-normal text-gray-500 line-through">{{ $was }}</span>@endif{{ Money::format($pricing->price($package)) }}</span>
                     </label>
                 @endforeach
             </div>
@@ -103,6 +105,16 @@
                 <p class="text-sm text-gray-600">{{ __('Your eSIM will be on your order page and sent to :email.', ['email' => $user->email]) }}</p>
             @endif
 
+            <div data-esim-promo data-url="{{ route('esim.promo', strtolower($location->code)) }}">
+                <label for="esim-promo" class="block text-sm font-medium text-gray-700">{{ __('Promo code') }} <span class="font-normal text-gray-500">({{ __('optional') }})</span></label>
+                <div class="mt-1 flex gap-2">
+                    <input id="esim-promo" name="promo" value="{{ old('promo') }}" autocomplete="off" autocapitalize="characters" dir="ltr" class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 uppercase">
+                    <button type="button" data-esim-promo-apply class="hidden min-h-11 shrink-0 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-dark hover:border-primary">{{ __('Apply') }}</button>
+                </div>
+                <p class="mt-1 hidden text-sm" data-esim-promo-result aria-live="polite"></p>
+                @error('promo')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+            </div>
+
             <label class="flex items-start gap-2 text-sm text-gray-700">
                 <input type="checkbox" name="agree" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary" @checked(old('agree')) required>
                 <span>{!! __('I accept the :terms and the :refunds. I understand that an eSIM that has been installed cannot be refunded.', [
@@ -127,7 +139,7 @@
     if (!picker || !plain) return;
     var plans = Array.prototype.map.call(plain.querySelectorAll('[data-esim-plan]'), function (label) {
         var d = label.dataset;
-        return { radio: label.querySelector('input'), net: d.net, vol: Number(d.vol), volLabel: d.volLabel, days: Number(d.days), daysLabel: d.daysLabel, price: d.price, note: d.note };
+        return { radio: label.querySelector('input'), net: d.net, vol: Number(d.vol), volLabel: d.volLabel, days: Number(d.days), daysLabel: d.daysLabel, price: d.price, note: d.note, was: d.was };
     });
     if (!plans.length) return;
     var on = 'min-h-12 rounded-xl border border-dark bg-dark px-3 py-2 text-sm font-semibold text-white';
@@ -171,6 +183,8 @@
         plan.radio.checked = true;
         var sum = function (key, text) { picker.querySelector('[data-esim-sum="' + key + '"]').textContent = text; };
         sum('price', plan.price);
+        sum('was', plan.was || '');
+        document.dispatchEvent(new CustomEvent('esim:plan'));
         sum('plan', plan.volLabel + ' · ' + plan.daysLabel);
         sum('net', plan.net);
         sum('note', plan.note);
@@ -178,6 +192,32 @@
     draw();
     plain.classList.add('hidden');
     picker.classList.remove('hidden');
+})();
+</script>
+<script @nonce>
+(function () {
+    var box = document.querySelector('[data-esim-promo]');
+    if (!box) return;
+    var input = box.querySelector('input'), button = box.querySelector('[data-esim-promo-apply]'), result = box.querySelector('[data-esim-promo-result]');
+    var token = document.querySelector('input[name="_token"]');
+    function say(text, ok) {
+        result.textContent = text;
+        result.className = 'mt-1 text-sm ' + (text ? (ok ? 'text-green-700' : 'text-danger') : 'hidden');
+    }
+    button.classList.remove('hidden');
+    button.addEventListener('click', function () {
+        var chosen = document.querySelector('input[name="package"]:checked');
+        if (!input.value.trim() || !chosen) return;
+        button.disabled = true;
+        fetch(box.dataset.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ? token.value : '' },
+            body: JSON.stringify({ package: chosen.value, promo: input.value.trim() }) })
+            .then(function (r) { return r.json().then(function (j) { return j; }); })
+            .then(function (j) { say((j.message || '') + (j.ok ? ' ' + j.total : ''), !!j.ok); })
+            .catch(function () { say('', false); })
+            .then(function () { button.disabled = false; });
+    });
+    // Another plan: what the code takes off is worked out again when Apply is pressed, or at payment
+    document.addEventListener('esim:plan', function () { say('', true); });
 })();
 </script>
 @endsection

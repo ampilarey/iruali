@@ -40,6 +40,7 @@ class UpdateVoucherRequest extends FormRequest
             'is_active' => 'boolean',
             'is_automatic' => 'boolean',
             'free_delivery' => 'boolean',
+            'for_esim' => 'boolean',
             'description' => 'nullable|string|max:500',
             'applicable_categories' => 'nullable|array',
             'applicable_categories.*' => 'exists:categories,id',

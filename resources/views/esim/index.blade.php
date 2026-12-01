@@ -95,6 +95,17 @@
         <div class="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-700">
             <p class="font-semibold text-dark">{{ __('Does your phone support eSIM?') }}</p>
             <p class="mt-1">{{ __('Your phone must support eSIM and must not be locked to one operator. Dial *#06#: if you see an EID number, your phone supports eSIM.') }}</p>
+            <details class="mt-2" data-esim-phones>
+                <summary class="cursor-pointer font-semibold text-primary">{{ __('Phones that usually support eSIM') }}</summary>
+                <ul class="mt-2 list-disc space-y-1 ps-5">
+                    <li><span dir="ltr">iPhone XS, XR</span> {{ __('and newer') }} <span dir="ltr">(iPhone SE 2020+)</span></li>
+                    <li><span dir="ltr">Samsung Galaxy S20</span> {{ __('and newer') }}, <span dir="ltr">Z Fold / Z Flip, Note 20</span>; <span dir="ltr">A54, A55</span> {{ __('and some other recent A models') }}</li>
+                    <li><span dir="ltr">Google Pixel 3</span> {{ __('and newer') }}</li>
+                    <li><span dir="ltr">Xiaomi 12T Pro, 13</span> {{ __('and newer') }}; <span dir="ltr">OPPO Find X3 Pro, Find X5</span> {{ __('and newer') }}; <span dir="ltr">Huawei P40, P40 Pro</span></li>
+                    <li><span dir="ltr">iPad (Wi-Fi + Cellular)</span>: <span dir="ltr">iPad Pro 2018+, Air 3+, mini 5+, iPad 7+</span></li>
+                </ul>
+                <p class="mt-2 text-xs text-gray-500">{{ __('Phones made for some markets (mainland China, Hong Kong and some dual-SIM models) have no eSIM even when the model is on this list. The *#06# check on your own phone is what counts.') }}</p>
+            </details>
             <p class="mt-1">{{ __('These plans are for mobile data only: no calls or SMS on the eSIM. Keep your usual SIM in for calls.') }} {{ __('Calls work through WhatsApp, Viber and similar apps.') }}</p>
         </div>
     </section>

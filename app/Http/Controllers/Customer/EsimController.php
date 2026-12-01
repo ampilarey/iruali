@@ -66,6 +66,28 @@ class EsimController extends Controller
         ]);
     }
 
+    /** "Apply" beside the promo code: what it takes off the chosen plan. Nothing is used up until the order is made. */
+    public function promo(Request $request, string $code, EsimOrderService $esims, EsimPricing $pricing)
+    {
+        abort_unless($this->open($request), 404);
+        $data = $request->validate(['package' => ['required', 'integer'], 'promo' => ['required', 'string', 'max:50']]);
+        $package = EsimPackage::sellable()->where('location_code', strtoupper($code))->whereKey($data['package'])->where('data_type', 1)->firstOrFail();
+        $price = $pricing->price($package);
+        try {
+            $promo = $esims->promo($data['promo'], $price, $request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['ok' => true, 'package' => $package->id, 'discount' => \App\Support\Money::format($promo['amount']), 'total' => \App\Support\Money::format($price - $promo['amount']),
+            'message' => __(':code applied: :amount off.', ['code' => $promo['voucher']->code, 'amount' => \App\Support\Money::format($promo['amount'])])]);
+    }
+
+    protected function isPromoProblem(RuntimeException $e): bool
+    {
+        return in_array($e->getMessage(), [__('This promo code is not valid for travel eSIMs.'), __('Voucher not yet valid.'), __('Voucher expired.'), __('Voucher usage limit reached.'), __('Order does not meet minimum amount for this voucher.')], true);
+    }
+
     public function buy(Request $request, string $code, EsimOrderService $esims, PaymentService $payments)
     {
         abort_unless($this->open($request), 404);
@@ -75,6 +97,7 @@ class EsimController extends Controller
             'name' => [$guest ? 'required' : 'nullable', 'string', 'max:120'],
             'email' => [$guest ? 'required' : 'nullable', 'email:rfc', 'max:255'],
             'phone' => [$guest ? 'required' : 'nullable', 'string', 'max:20', 'regex:/^[0-9+ ]{7,20}$/'],
+            'promo' => ['nullable', 'string', 'max:50'],
             'agree' => ['accepted'],
         ], [
             'agree.accepted' => __('Please tick the box to accept the terms and that an installed eSIM cannot be refunded.'),
@@ -96,9 +119,9 @@ class EsimController extends Controller
 
         try {
             // A signed-in customer with no email on the account buys as that account, with the email kept on the order
-            $esim = $esims->purchase($request->user(), $package, ['name' => $data['name'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null], $request->user()?->isAdmin() ?? false);
+            $esim = $esims->purchase($request->user(), $package, ['name' => $data['name'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null], $request->user()?->isAdmin() ?? false, $data['promo'] ?? null);
         } catch (RuntimeException $e) {
-            return back()->withErrors(['package' => $e->getMessage()])->withInput();
+            return back()->withErrors([filled($data['promo'] ?? null) && $this->isPromoProblem($e) ? 'promo' : 'package' => $e->getMessage()])->withInput();
         }
         $order = $esim->order;
         if (! $guest && blank($request->user()->email) && filled($data['email'] ?? null)) {

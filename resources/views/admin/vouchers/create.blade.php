@@ -62,6 +62,11 @@
                 <input type="checkbox" name="free_delivery" value="1" class="mt-1 rounded border-gray-300" {{ old('free_delivery', false) ? 'checked' : '' }}>
                 <span><span class="font-medium">Free delivery</span><br><span class="text-xs text-gray-500">With "Apply automatically": delivery is free on orders over the minimum while it runs. Set the amount to 0 for free delivery only.</span></span>
             </label>
+            <label class="flex items-start gap-2">
+                <input type="hidden" name="for_esim" value="0">
+                <input type="checkbox" name="for_esim" value="1" class="mt-1 rounded border-gray-300" {{ old('for_esim', false) ? 'checked' : '' }}>
+                <span><span class="font-medium">For travel eSIMs</span><br><span class="text-xs text-gray-500">A promo code typed on the eSIM page. It works there and nowhere else; ordinary vouchers do not work on eSIMs.</span></span>
+            </label>
         </div>
         <div class="flex justify-end space-x-4">
             <a href="{{ route('admin.vouchers.index') }}" class="px-4 py-2 border border-gray-300 rounded text-gray-700 hover:bg-gray-50">Cancel</a>

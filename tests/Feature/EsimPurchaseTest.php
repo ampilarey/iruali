@@ -120,6 +120,9 @@ class EsimPurchaseTest extends TestCase
         $this->get(route('esim'))->assertOk()->assertSee('India')->assertSee(route('esim.show', 'in'), false)->assertDontSee('Preview');
         $this->get(route('esim.show', 'in'))->assertOk()->assertSee('eSIM for India')->assertSee('1 GB')->assertSee('MVR 40.00')->assertSee('Airtel')
             ->assertDontSee('MVR 20.00')->assertDontSee('data-esim-plan="'.EsimPackage::where('package_code', 'INOFF')->value('id').'"', false);
+        // The picker is built from each plan's own row (network, data, days, price), which still posts without JavaScript
+        $this->get(route('esim.show', 'in'))->assertSee('data-esim-picker', false)->assertSee('data-esim-summary', false)
+            ->assertSee('data-net="Airtel" data-vol="1073741824" data-vol-label="1 GB" data-days="7"', false)->assertSee('data-price="MVR 40.00"', false);
         $this->get(route('esim.show', 'zz'))->assertNotFound();
         // The landing page: a flag for each country, the count, how it works and the way to My eSIMs
         $this->get(route('esim'))->assertSee("\u{1F1EE}\u{1F1F3}")->assertSee('1 country')->assertSee('id="esim-how"', false)->assertSee(route('account.esims'), false);

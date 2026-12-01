@@ -3734,5 +3734,10 @@
     "On your order page and by email, usually within a minute.": "އޯޑަރު ޞަފްޙާއިންނާއި އީމެއިލުން، އާންމުކޮށް މިނެޓެއްގެ ތެރޭ.",
     "Scan the QR code on Wi-Fi. Add more data later from My eSIMs.": "ވައިފައިގައި ކިއުއާރް ކޯޑު ސްކޭންކުރޭ. ފަހުން އަހަރެންގެ އީސިމްތަކުން އިތުރު ޑޭޓާ އިތުރުކުރެވޭނެ.",
     "Does your phone support eSIM?": "ތިބާގެ ފޯނު އީސިމް ސަޕޯޓްކުރޭތަ؟",
-    "Calls work through WhatsApp, Viber and similar apps.": "ކޯލުކުރެވޭނީ ވަޓްސްއެޕް، ވައިބަރ ފަދަ އެޕްތަކުން."
+    "Calls work through WhatsApp, Viber and similar apps.": "ކޯލުކުރެވޭނީ ވަޓްސްއެޕް، ވައިބަރ ފަދަ އެޕްތަކުން.",
+    "Network": "ނެޓްވޯކް",
+    "Data": "ޑޭޓާ",
+    "One amount to use over your whole trip.": "މުޅި ދަތުރަށް ބޭނުންކުރެވޭ އެއް އަދަދެއް.",
+    "How long": "މުއްދަތު",
+    "Your plan": "ތިބާގެ ޕްލޭން"
 }

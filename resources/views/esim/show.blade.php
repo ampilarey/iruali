@@ -15,7 +15,7 @@
 
     <header>
         <a href="{{ route('esim') }}" class="text-sm text-primary hover:underline">{{ __('All destinations') }}</a>
-        <h1 class="mt-1 text-3xl font-bold text-dark">{{ __('eSIM for :place', ['place' => $location->name]) }}</h1>
+        <h1 class="mt-1 flex items-center gap-3 text-3xl font-bold text-dark"><span class="text-4xl leading-none" aria-hidden="true">{{ $location->flag() }}</span><span>{{ __('eSIM for :place', ['place' => $location->name]) }}</span></h1>
         @if($networks->isNotEmpty())<p class="mt-1 text-sm text-gray-600">{{ __('Networks: :list', ['list' => $networks->take(6)->join(', ')]) }}</p>@endif
         @if($location->isRegion() && $location->countries)
             <p class="mt-1 text-sm text-gray-600">{{ __('Works in: :list', ['list' => collect($location->countries)->pluck('name')->join(', ')]) }}</p>
@@ -27,13 +27,44 @@
         <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
             <h2 class="text-lg font-semibold text-dark">{{ __('1. Choose your plan') }}</h2>
             <p class="text-sm text-gray-500">{{ __('One amount of data for the whole trip. Prices include GST.') }}</p>
-            <div class="mt-4 space-y-2">
+            {{-- With JavaScript the list below becomes a picker: network (where there is a choice), data, days. Each
+                 choice ticks the matching radio button, so the form posts the same thing either way. --}}
+            <div class="mt-4 hidden space-y-5" data-esim-picker>
+                <div class="hidden" data-esim-step="net">
+                    <h3 class="text-sm font-semibold text-dark">{{ __('Network') }}</h3>
+                    <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2" data-esim-choices></div>
+                </div>
+                <div data-esim-step="vol">
+                    <h3 class="text-sm font-semibold text-dark">{{ __('Data') }}</h3>
+                    <p class="text-xs text-gray-500">{{ __('One amount to use over your whole trip.') }}</p>
+                    <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4" data-esim-choices></div>
+                </div>
+                <div data-esim-step="days">
+                    <h3 class="text-sm font-semibold text-dark">{{ __('How long') }}</h3>
+                    <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4" data-esim-choices></div>
+                </div>
+                <div class="rounded-2xl bg-dark p-4 text-white" data-esim-summary aria-live="polite">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-white/70">{{ __('Your plan') }}</p>
+                    <p class="mt-1 text-3xl font-bold" data-esim-sum="price"></p>
+                    <p class="text-xs text-white/70">{{ __('Prices include GST.') }}</p>
+                    <p class="mt-3 font-semibold" data-esim-sum="plan"></p>
+                    <p class="text-sm text-white/80" data-esim-sum="net"></p>
+                    <p class="mt-1 text-sm text-white/80" data-esim-sum="note"></p>
+                </div>
+            </div>
+            <div class="mt-4 space-y-2" data-esim-plain>
                 @foreach($packages as $package)
-                    <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5" data-esim-plan="{{ $package->id }}">
+                    @php
+                        $net = $location->isRegion() ? '' : collect((array) $package->networks)->flatMap(fn ($n) => collect($n['operators'] ?? [])->pluck('name'))->filter()->unique()->sort()->join(' + ');
+                        $note = ($package->canTopUp() ? __('More data can be added later') : __('One-time plan')).' · '.($package->active_type === 1 ? __('Starts when installed') : __('Starts on first connection'));
+                    @endphp
+                    <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5" data-esim-plan="{{ $package->id }}"
+                        data-net="{{ $net }}" data-vol="{{ $package->volume }}" data-vol-label="{{ $package->dataLabel() }}" data-days="{{ $package->duration }}" data-days-label="{{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}"
+                        data-price="{{ Money::format($pricing->price($package)) }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
                         <input type="radio" name="package" value="{{ $package->id }}" class="h-5 w-5 text-primary focus:ring-primary" @checked($chosen === $package->id) required>
                         <span class="min-w-0 flex-1">
                             <span class="block font-semibold text-dark">{{ $package->dataLabel() }} <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}</span></span>
-                            <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $package->canTopUp() ? __('More data can be added later') : __('One-time plan') }} · {{ $package->active_type === 1 ? __('Starts when installed') : __('Starts on first connection') }}</span>
+                            <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $note }}</span>
                         </span>
                         <span class="shrink-0 font-bold text-dark">{{ Money::format($pricing->price($package)) }}</span>
                     </label>
@@ -90,4 +121,63 @@
         </section>
     </form>
 </div>
+<script @nonce>
+(function () {
+    var picker = document.querySelector('[data-esim-picker]'), plain = document.querySelector('[data-esim-plain]');
+    if (!picker || !plain) return;
+    var plans = Array.prototype.map.call(plain.querySelectorAll('[data-esim-plan]'), function (label) {
+        var d = label.dataset;
+        return { radio: label.querySelector('input'), net: d.net, vol: Number(d.vol), volLabel: d.volLabel, days: Number(d.days), daysLabel: d.daysLabel, price: d.price, note: d.note };
+    });
+    if (!plans.length) return;
+    var on = 'min-h-12 rounded-xl border border-dark bg-dark px-3 py-2 text-sm font-semibold text-white';
+    var off = 'min-h-12 rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-dark hover:border-primary';
+    var first = plans.filter(function (p) { return p.radio.checked; })[0] || plans[0];
+    var state = { net: first.net, vol: first.vol, days: first.days };
+    function unique(list, key, label) {
+        var seen = {}, out = [];
+        list.forEach(function (p) { if (!seen[p[key]]) { seen[p[key]] = 1; out.push({ value: p[key], label: p[label] }); } });
+        return out;
+    }
+    function step(name, options, current, wide) {
+        var box = picker.querySelector('[data-esim-step="' + name + '"] [data-esim-choices]');
+        box.textContent = '';
+        options.forEach(function (o) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = (o.value === current ? on : off) + (wide ? ' text-start' : '');
+            b.setAttribute('aria-pressed', o.value === current ? 'true' : 'false');
+            b.dataset.esimChoice = name;
+            b.textContent = o.label;
+            b.addEventListener('click', function () { state[name] = o.value; draw(); });
+            box.appendChild(b);
+        });
+    }
+    function draw() {
+        var nets = unique(plans, 'net', 'net');
+        var inNet = plans.filter(function (p) { return p.net === state.net; });
+        if (!inNet.length) { state.net = plans[0].net; inNet = plans.filter(function (p) { return p.net === state.net; }); }
+        var vols = unique(inNet, 'vol', 'volLabel').sort(function (a, b) { return a.value - b.value; });
+        if (!vols.some(function (v) { return v.value === state.vol; })) state.vol = vols[0].value;
+        var inVol = inNet.filter(function (p) { return p.vol === state.vol; });
+        var days = unique(inVol, 'days', 'daysLabel').sort(function (a, b) { return a.value - b.value; });
+        if (!days.some(function (d) { return d.value === state.days; })) state.days = days[0].value;
+        var plan = inVol.filter(function (p) { return p.days === state.days; })[0];
+
+        picker.querySelector('[data-esim-step="net"]').classList.toggle('hidden', nets.length < 2);
+        if (nets.length > 1) step('net', nets, state.net, true);
+        step('vol', vols, state.vol, false);
+        step('days', days, state.days, false);
+        plan.radio.checked = true;
+        var sum = function (key, text) { picker.querySelector('[data-esim-sum="' + key + '"]').textContent = text; };
+        sum('price', plan.price);
+        sum('plan', plan.volLabel + ' · ' + plan.daysLabel);
+        sum('net', plan.net);
+        sum('note', plan.note);
+    }
+    draw();
+    plain.classList.add('hidden');
+    picker.classList.remove('hidden');
+})();
+</script>
 @endsection

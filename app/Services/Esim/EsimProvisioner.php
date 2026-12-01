@@ -186,7 +186,7 @@ class EsimProvisioner
 
     protected function giveUpIfLate(EsimOrder $esim, string $reason): void
     {
-        $since = $esim->order?->paid_at ?? $esim->updated_at ?? now();
+        $since = $esim->order->paid_at ?? $esim->updated_at ?? now();
         if ($since->lt(now()->subMinutes(self::GIVE_UP_MINUTES))) {
             $this->fail($esim, $reason);
         } else {

@@ -58,8 +58,8 @@
                     @php
                         $net = $location->isRegion() ? '' : collect((array) $package->networks)->flatMap(fn ($n) => collect($n['operators'] ?? [])->pluck('name'))->filter()->unique()->sort()->join(' + ');
                         $was = $pricing->listPrice($package) > $pricing->price($package) ? Money::format($pricing->listPrice($package)) : '';
-                        // What the sale really takes off this plan (rounding and the cost floor can make it a little less than the setting)
-                        $offPercent = $was ? (int) round(($pricing->listPrice($package) - $pricing->price($package)) / $pricing->listPrice($package) * 100) : 0;
+                        // The sale's own figure, or less where the plan's cost held the price up
+                        $offPercent = $pricing->offPercent($package);
                         $off = $offPercent > 0 ? __(':percent% off', ['percent' => $offPercent]) : '';
                         $note = ($package->canTopUp() ? __('More data can be added later') : __('One-time plan')).' · '.($package->active_type === 1 ? __('Starts when installed') : __('Starts on first connection'));
                     @endphp

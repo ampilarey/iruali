@@ -77,6 +77,9 @@
                 </div>
                 <div class="max-w-xs"><label for="esim_sale_percent" class="block font-medium text-gray-700">Sale: % off every plan</label>
                     <input id="esim_sale_percent" name="esim_sale_percent" type="number" step="1" min="0" max="90" value="{{ old('esim_sale_percent', $sale) }}" class="{{ $field }}">
+                    @if(\App\Services\Esim\EsimPricing::saleEatsMargin())
+                        <p class="mt-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800" data-esim-sale-warning>This sale is as large as your margin: a {{ rtrim(rtrim(number_format($margin, 1), '0'), '.') }}% margin is {{ rtrim(rtrim(number_format($margin / (100 + $margin) * 100, 1), '0'), '.') }}% of the price. Plans are being sold at cost, before BML's card fee, and show a smaller "% off" than the sale. Lower the sale or raise the margin.</p>
+                    @endif
                     <p class="mt-1 text-xs text-gray-500">0 for no sale. Customers see the usual price crossed out beside the sale price. A plan is never sold under its cost. For a code customers type in, make a voucher marked "For travel eSIMs" (Admin → Vouchers).</p></div>
                 <div class="max-w-xs"><label for="esim_low_balance" class="block font-medium text-gray-700">Warn me when the balance is under (USD)</label>
                     <input id="esim_low_balance" name="esim_low_balance" type="number" step="1" min="0" value="{{ old('esim_low_balance', $lowBalance) }}" class="{{ $field }}">

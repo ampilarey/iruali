@@ -14,6 +14,9 @@
 <section class="bg-primary text-white" data-esim-hero>
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
         <p class="text-sm font-semibold uppercase tracking-wider text-white/80">{{ __('Travel eSIMs') }}</p>
+        @if(($sale = \App\Services\Esim\EsimPricing::salePercent()) > 0)
+            <p class="mt-2"><span class="inline-block rounded-full bg-coral px-3 py-1 text-sm font-bold text-white" data-esim-sale>{{ __('Sale: up to :percent% off every plan', ['percent' => rtrim(rtrim(number_format($sale, 1), '0'), '.')]) }}</span></p>
+        @endif
         <h1 class="mt-1 text-3xl font-bold leading-tight lg:text-4xl">{{ __('Mobile data abroad, ready before you fly') }}</h1>
         <p class="mt-3 max-w-2xl text-white/90">{{ __('Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
         <div class="mt-5 flex flex-wrap gap-2 text-sm font-semibold">

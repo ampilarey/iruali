@@ -46,7 +46,7 @@
                 </div>
                 <div class="rounded-2xl bg-dark p-4 text-white" data-esim-summary aria-live="polite">
                     <p class="text-xs font-semibold uppercase tracking-wider text-white/70">{{ __('Your plan') }}</p>
-                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="text-lg text-white/60 line-through" data-esim-sum="was"></span><span class="text-3xl font-bold" data-esim-sum="price"></span></p>
+                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2"><span class="text-lg text-white/60 line-through" data-esim-sum="was"></span><span class="text-3xl font-bold" data-esim-sum="price"></span><span class="hidden self-center rounded-full bg-coral px-2.5 py-1 text-sm font-bold text-white" data-esim-sum="off"></span></p>
                     <p class="text-xs text-white/70">{{ __('Prices include GST.') }}</p>
                     <p class="mt-3 font-semibold" data-esim-sum="plan"></p>
                     <p class="text-sm text-white/80" data-esim-sum="net"></p>
@@ -58,17 +58,20 @@
                     @php
                         $net = $location->isRegion() ? '' : collect((array) $package->networks)->flatMap(fn ($n) => collect($n['operators'] ?? [])->pluck('name'))->filter()->unique()->sort()->join(' + ');
                         $was = $pricing->listPrice($package) > $pricing->price($package) ? Money::format($pricing->listPrice($package)) : '';
+                        // What the sale really takes off this plan (rounding and the cost floor can make it a little less than the setting)
+                        $offPercent = $was ? (int) round(($pricing->listPrice($package) - $pricing->price($package)) / $pricing->listPrice($package) * 100) : 0;
+                        $off = $offPercent > 0 ? __(':percent% off', ['percent' => $offPercent]) : '';
                         $note = ($package->canTopUp() ? __('More data can be added later') : __('One-time plan')).' · '.($package->active_type === 1 ? __('Starts when installed') : __('Starts on first connection'));
                     @endphp
                     <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5" data-esim-plan="{{ $package->id }}"
                         data-net="{{ $net }}" data-vol="{{ $package->volume }}" data-vol-label="{{ $package->dataLabel() }}" data-days="{{ $package->duration }}" data-days-label="{{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}"
-                        data-price="{{ Money::format($pricing->price($package)) }}" data-was="{{ $was }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
+                        data-price="{{ Money::format($pricing->price($package)) }}" data-was="{{ $was }}" data-off="{{ $off }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
                         <input type="radio" name="package" value="{{ $package->id }}" class="h-5 w-5 text-primary focus:ring-primary" @checked($chosen === $package->id) required>
                         <span class="min-w-0 flex-1">
                             <span class="block font-semibold text-dark">{{ $package->dataLabel() }} <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}</span></span>
                             <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $note }}</span>
                         </span>
-                        <span class="shrink-0 text-end font-bold text-dark">@if($was)<span class="block text-xs font-normal text-gray-500 line-through">{{ $was }}</span>@endif{{ Money::format($pricing->price($package)) }}</span>
+                        <span class="shrink-0 text-end font-bold text-dark">@if($off)<span class="mb-0.5 inline-block rounded-full bg-coral px-2 py-0.5 text-xs font-bold text-white">{{ $off }}</span>@endif @if($was)<span class="block text-xs font-normal text-gray-500 line-through">{{ $was }}</span>@endif{{ Money::format($pricing->price($package)) }}</span>
                     </label>
                 @endforeach
             </div>
@@ -139,7 +142,7 @@
     if (!picker || !plain) return;
     var plans = Array.prototype.map.call(plain.querySelectorAll('[data-esim-plan]'), function (label) {
         var d = label.dataset;
-        return { radio: label.querySelector('input'), net: d.net, vol: Number(d.vol), volLabel: d.volLabel, days: Number(d.days), daysLabel: d.daysLabel, price: d.price, note: d.note, was: d.was };
+        return { radio: label.querySelector('input'), net: d.net, vol: Number(d.vol), volLabel: d.volLabel, days: Number(d.days), daysLabel: d.daysLabel, price: d.price, note: d.note, was: d.was, off: d.off };
     });
     if (!plans.length) return;
     var on = 'min-h-12 rounded-xl border border-dark bg-dark px-3 py-2 text-sm font-semibold text-white';
@@ -184,6 +187,8 @@
         var sum = function (key, text) { picker.querySelector('[data-esim-sum="' + key + '"]').textContent = text; };
         sum('price', plan.price);
         sum('was', plan.was || '');
+        sum('off', plan.off || '');
+        picker.querySelector('[data-esim-sum="off"]').classList.toggle('hidden', !plan.off);
         document.dispatchEvent(new CustomEvent('esim:plan'));
         sum('plan', plan.volLabel + ' · ' + plan.daysLabel);
         sum('net', plan.net);

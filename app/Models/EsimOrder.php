@@ -58,6 +58,14 @@ class EsimOrder extends Model
         return $this->hasMany(self::class, 'parent_id');
     }
 
+    /** For a top-up: the order of the eSIM it was added to (where the QR code and usage are), if it is still there. */
+    public function esimOrderPage(): Order
+    {
+        $parentOrderId = $this->parent_id ? self::whereKey($this->parent_id)->value('order_id') : null;
+
+        return ($parentOrderId ? Order::find($parentOrderId) : null) ?? $this->order;
+    }
+
     public function isTopUp(): bool
     {
         return $this->kind === self::TOPUP;

@@ -36,7 +36,7 @@ class EsimToppedUp extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $parentOrder = $this->esim->parent?->order ?? $this->esim->order;
+        $parentOrder = $this->esim->esimOrderPage();
 
         return (new MailMessage)->salutation(__('The iruali team'))
             ->subject(__('Your eSIM top-up is added'))
@@ -48,6 +48,6 @@ class EsimToppedUp extends Notification implements ShouldQueue
 
     public function toTelegram(object $notifiable): TelegramText
     {
-        return TelegramText::customer('order_updates', 'iruali: '.$this->line(), ($this->esim->parent?->order ?? $this->esim->order)->customerUrl());
+        return TelegramText::customer('order_updates', 'iruali: '.$this->line(), $this->esim->esimOrderPage()->customerUrl());
     }
 }

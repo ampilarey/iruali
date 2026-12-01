@@ -125,7 +125,7 @@ class DiscountService
             ->where('is_active', true)
             ->first();
 
-        if (! $voucher) {
+        if (! $voucher || $voucher->for_esim) { // a promo code for travel eSIMs works only there
             return ['valid' => false, 'message' => __('Invalid or inactive voucher.')];
         }
 

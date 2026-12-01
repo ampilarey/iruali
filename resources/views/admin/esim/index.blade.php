@@ -75,6 +75,9 @@
                         <input id="esim_featured" name="esim_featured" value="{{ old('esim_featured', $featured) }}" dir="ltr" class="{{ $field }}">
                         <p class="mt-1 text-xs text-gray-500">Codes in the order to show them, separated by commas.</p></div>
                 </div>
+                <div class="max-w-xs"><label for="esim_sale_percent" class="block font-medium text-gray-700">Sale: % off every plan</label>
+                    <input id="esim_sale_percent" name="esim_sale_percent" type="number" step="1" min="0" max="90" value="{{ old('esim_sale_percent', $sale) }}" class="{{ $field }}">
+                    <p class="mt-1 text-xs text-gray-500">0 for no sale. Customers see the usual price crossed out beside the sale price. A plan is never sold under its cost. For a code customers type in, make a voucher marked "For travel eSIMs" (Admin → Vouchers).</p></div>
                 <div class="max-w-xs"><label for="esim_low_balance" class="block font-medium text-gray-700">Warn me when the balance is under (USD)</label>
                     <input id="esim_low_balance" name="esim_low_balance" type="number" step="1" min="0" value="{{ old('esim_low_balance', $lowBalance) }}" class="{{ $field }}">
                     <p class="mt-1 text-xs text-gray-500">A team alert (payment error), at most twice a day. A plan the balance cannot pay for is not sold.</p></div>
@@ -136,6 +139,16 @@
                     <p class="mt-1 text-xs text-gray-500">{{ $syncedAt ? 'Read from eSIM Access '.$syncedAt->diffForHumans() : 'Not read yet' }}</p>
                 </div>
             </div>
+            @if($current)
+                <form method="POST" action="{{ route('admin.esim.locations.note', $current) }}" class="px-4 pb-3 text-sm sm:px-6" data-esim-note-form>
+                    @csrf @method('PUT')
+                    <label for="esim-note" class="block text-xs font-medium text-gray-700">Coverage note for {{ $current->name }} (shown on its page)</label>
+                    <div class="mt-1 flex gap-2">
+                        <input id="esim-note" name="note" maxlength="500" value="{{ old('note', $current->note) }}" placeholder="Reliable in cities; not guaranteed in remote areas." class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        <button class="shrink-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Save</button>
+                    </div>
+                </form>
+            @endif
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
                     <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500"><tr><th class="px-4 py-2">Plan</th><th class="px-4 py-2">Data</th><th class="px-4 py-2">Days</th><th class="px-4 py-2">Cost</th><th class="px-4 py-2">Price</th><th class="px-4 py-2">Profit</th><th class="px-4 py-2">On sale</th></tr></thead>

@@ -52,6 +52,7 @@ class EsimController extends Controller
             'margin' => EsimPricing::marginPercent(),
             'roundTo' => EsimPricing::roundTo(),
             'margins' => (string) Setting::get('esim_margins'),
+            'sale' => EsimPricing::salePercent(),
             'featured' => implode(', ', EsimCatalogue::featured()),
             'syncedAt' => Setting::get('esim_synced_at') ? \Illuminate\Support\Carbon::parse((string) Setting::get('esim_synced_at')) : null,
             'counts' => ['packages' => EsimPackage::where('available', true)->count(), 'locations' => $locations->count()],
@@ -109,6 +110,7 @@ class EsimController extends Controller
             'esim_margins' => ['nullable', 'string', 'max:2000', 'regex:/^(\s*[A-Za-z0-9!-]{2,30}\s*[=:\s]\s*[0-9]+(\.[0-9]+)?\s*%?\s*(\R|$))*\s*$/'],
             'esim_featured' => ['nullable', 'string', 'max:300', 'regex:/^\s*([A-Za-z0-9!-]{2,30}\s*(,\s*|$))*$/'],
             'esim_low_balance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'esim_sale_percent' => ['nullable', 'numeric', 'min:0', 'max:90'],
         ], [
             'esim_margins.regex' => 'Write one destination per line, like "IN 30".',
             'esim_featured.regex' => 'Write destination codes separated by commas, like "SA, IN, MY, LK".',
@@ -126,10 +128,20 @@ class EsimController extends Controller
             'esim_margins' => trim((string) ($data['esim_margins'] ?? '')),
             'esim_featured' => implode(',', array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) ($data['esim_featured'] ?? ''))))),
             'esim_low_balance' => ($data['esim_low_balance'] ?? null) === null ? '' : (float) $data['esim_low_balance'],
+            'esim_sale_percent' => (float) ($data['esim_sale_percent'] ?? 0),
         ]);
         Audit::record('settings.esim', null, ['action' => 'settings', 'enabled' => $enable, 'usd_rate' => (float) $data['esim_usd_rate'], 'margin' => (float) $data['esim_margin_percent']]);
 
         return redirect()->route('admin.esim')->with('success', 'eSIM settings saved.');
+    }
+
+    /** A short coverage note for one destination, shown on its page ("Not guaranteed in remote areas"). */
+    public function saveNote(Request $request, EsimLocation $location)
+    {
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $location->forceFill(['note' => filled($data['note'] ?? null) ? trim((string) $data['note']) : null])->save();
+
+        return redirect()->route('admin.esim', ['destination' => $location->code])->with('success', 'Note saved for '.$location->name.'.');
     }
 
     public function sync(EsimCatalogue $catalogue)

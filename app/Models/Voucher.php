@@ -13,6 +13,7 @@ class Voucher extends Model
     protected $fillable = [
         'code', 'type', 'amount', 'min_order', 'max_uses', 'used_count', 'valid_from', 'valid_until', 'is_active',
         'is_automatic', 'free_delivery', 'batch',
+        'for_esim', // a promo code for travel eSIMs: it works there and nowhere else
         'user_id', // set when the voucher was issued to one customer (abandoned-cart nudges)
     ];
 
@@ -21,6 +22,7 @@ class Voucher extends Model
         'min_order' => 'decimal:2',
         'is_automatic' => 'boolean',
         'free_delivery' => 'boolean',
+        'for_esim' => 'boolean',
         'valid_from' => 'datetime',
         'valid_until' => 'datetime',
         'is_active' => 'boolean',

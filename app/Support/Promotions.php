@@ -22,7 +22,7 @@ class Promotions
      */
     public static function active(): Collection
     {
-        return Voucher::where('is_active', true)->where('is_automatic', true)->whereNull('user_id')
+        return Voucher::where('is_active', true)->where('is_automatic', true)->where('for_esim', false)->whereNull('user_id')
             ->where(fn ($q) => $q->whereNull('valid_from')->orWhere('valid_from', '<=', now()))
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()))
             ->get()->filter(fn (Voucher $v) => ! $v->max_uses || $v->used_count < $v->max_uses)->values();

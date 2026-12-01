@@ -287,4 +287,56 @@ class EsimPurchaseTest extends TestCase
         app(EsimProvisioner::class)->advance($esim->fresh());
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '/esim/order'));
     }
+
+    public function test_a_sale_shows_the_usual_price_crossed_out_and_never_sells_under_the_cost(): void
+    {
+        // The plan: USD 2.00 at 16 = MVR 32 cost, 25% margin = MVR 40
+        Setting::set(['esim_sale_percent' => 10]);
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-price="MVR 36.00" data-was="MVR 40.00"', false);
+        Setting::set(['esim_sale_percent' => 90]); // deeper than the margin: the cost is the floor
+        $pricing = app(\App\Services\Esim\EsimPricing::class);
+        $this->assertSame([40.0, 32.0], [$pricing->listPrice($this->plan), $pricing->price($this->plan)]);
+        Setting::set(['esim_sale_percent' => 0]);
+        $this->get(route('esim.show', 'in'))->assertSee('data-price="MVR 40.00" data-was=""', false);
+    }
+
+    public function test_a_promo_code_marked_for_esims_comes_off_the_price_and_other_vouchers_do_not_work(): void
+    {
+        $esimCode = \App\Models\Voucher::create(['code' => 'FLY10', 'type' => 'percent', 'amount' => 10, 'is_active' => true, 'for_esim' => true, 'max_uses' => 1]);
+        \App\Models\Voucher::create(['code' => 'SHOP10', 'type' => 'percent', 'amount' => 10, 'is_active' => true]);
+        $buy = fn (string $code) => $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1', 'promo' => $code]);
+
+        // "Apply" says what it takes off, and uses nothing up
+        $this->postJson(route('esim.promo', 'in'), ['package' => $this->plan->id, 'promo' => 'fly10'])->assertOk()->assertJson(['ok' => true, 'discount' => 'MVR 4.00', 'total' => 'MVR 36.00']);
+        $this->postJson(route('esim.promo', 'in'), ['package' => $this->plan->id, 'promo' => 'SHOP10'])->assertStatus(422)->assertJson(['ok' => false]);
+        $this->assertSame(0, $esimCode->fresh()->used_count);
+
+        // An ordinary voucher is refused at payment, with nothing ordered
+        $buy('SHOP10')->assertSessionHasErrors('promo');
+        $this->assertSame(0, EsimOrder::count());
+
+        $buy('FLY10')->assertRedirect('https://pay.bml.test/txn_test');
+        $esim = EsimOrder::sole();
+        $order = $esim->order;
+        $this->assertSame([36.0, 4.0, 'FLY10', 36.0, 1], [(float) $order->total_amount, (float) $order->voucher_discount, $order->voucher_code, (float) $esim->price, $esimCode->fresh()->used_count]);
+
+        // Its one use is gone
+        $buy('FLY10')->assertSessionHasErrors('promo');
+
+        // And an eSIM code does nothing in the ordinary checkout
+        $cart = \App\Models\Cart::create(['session_id' => 'x']);
+        $this->assertFalse(app(\App\Services\DiscountService::class)->validateVoucher('FLY10', $cart, 500.0)['valid']);
+    }
+
+    public function test_the_teams_coverage_note_shows_on_the_destination_and_survives_a_refresh_of_the_plans(): void
+    {
+        $admin = User::factory()->create(['two_factor_enabled' => true]);
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        $india = \App\Models\EsimLocation::where('code', 'IN')->sole();
+
+        $this->actingAs($admin)->withSession(['2fa_passed' => true])->put(route('admin.esim.locations.note', $india), ['note' => 'Not guaranteed in Ladakh.'])->assertRedirect();
+        auth()->logout();
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-esim-note', false)->assertSee('Not guaranteed in Ladakh.');
+        $this->get(route('esim'))->assertSee('data-esim-phones', false);
+    }
 }

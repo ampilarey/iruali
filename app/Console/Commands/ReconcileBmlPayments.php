@@ -29,25 +29,44 @@ class ReconcileBmlPayments extends Command
             return self::SUCCESS;
         }
 
-        $checked = $confirmed = 0;
+        $checked = $confirmed = $read = 0;
+        $refused = [];
         PaymentTransaction::where('gateway', 'bml')
             ->whereNotNull('transaction_id')
             ->whereNull('confirmed_at')
-            ->where(fn ($q) => $q->whereNull('state')->orWhereNotIn('state', array_merge(PaymentTransaction::FINAL_FAILED, ['CONFIRMED', 'MISMATCH', 'DUPLICATE'])))
+            ->where(fn ($q) => $q->whereNull('state')->orWhereNotIn('state', array_merge(PaymentTransaction::FINAL_FAILED, ['CONFIRMED', 'MISMATCH', 'DUPLICATE', PaymentTransaction::UNREADABLE])))
             ->where('created_at', '>=', now()->subDays(max(1, (int) $this->option('days'))))
             ->where('created_at', '<=', now()->subMinutes(3))
             ->orderBy('id')
             ->limit(200)
-            ->each(function (PaymentTransaction $transaction) use ($payments, &$checked, &$confirmed) {
+            ->each(function (PaymentTransaction $transaction) use ($payments, &$checked, &$confirmed, &$read, &$refused) {
                 $checked++;
                 try {
                     if ($payments->syncBml($transaction)->confirmed_at) {
                         $confirmed++;
                     }
+                    $read++;
                 } catch (Throwable $e) {
-                    report($e);
+                    if (BmlConnect::wasRefused($e)) {
+                        $refused[] = $transaction; // judged together below, not one error each
+                    } else {
+                        report($e);
+                    }
                 }
             });
+
+        // BML would not let the key read some payments. If it reads others (or accepts the key at all), those were
+        // made with other keys, such as the test keys before going live: they are set aside for good, quietly.
+        // If it reads nothing, the key itself may be wrong and customers may be unable to pay: said once per run.
+        if ($refused !== []) {
+            if ($read > 0 || $bml->keyAccepted()) {
+                PaymentTransaction::whereKey(collect($refused)->pluck('id'))->update(['state' => PaymentTransaction::UNREADABLE]);
+                \Illuminate\Support\Facades\Log::info('BML payments set aside: made with other API keys', ['transactions' => collect($refused)->pluck('transaction_id')->all()]);
+                $this->line(count($refused).' payment(s) made with other BML keys set aside.');
+            } else {
+                report(new \RuntimeException('BML refused the API key (HTTP 401) for all '.count($refused).' open card payment(s). Check BML_API_KEY and BML_ENVIRONMENT on the server.'));
+            }
+        }
 
         $this->info("Checked {$checked} open card payment(s); {$confirmed} went through.");
 

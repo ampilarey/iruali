@@ -34,7 +34,8 @@ class CancelUnpaidCardOrders extends Command
             ->with('paymentTransactions')
             // By id, not by page: each order cancelled drops out of the filter, which would skip the next page's
             ->lazyById(200)->each(function (Order $order) use ($payments, $orders, &$cancelled) {
-                foreach ($order->paymentTransactions->whereNotNull('transaction_id') as $transaction) {
+                // A payment made with other BML keys (PaymentTransaction::UNREADABLE) cannot be asked about
+                foreach ($order->paymentTransactions->whereNotNull('transaction_id')->where('state', '!==', \App\Models\PaymentTransaction::UNREADABLE) as $transaction) {
                     try {
                         $payments->syncBml($transaction);
                     } catch (Throwable $e) {

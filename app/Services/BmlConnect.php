@@ -96,6 +96,30 @@ class BmlConnect
         return $response->json();
     }
 
+    /** getTransaction() failed because BML would not let this API key read the transaction (HTTP 401 or 403). */
+    public static function wasRefused(\Throwable $e): bool
+    {
+        return $e instanceof RuntimeException && (bool) preg_match('/^BML Connect could not load transaction .* \(HTTP 40[13]\)$/', $e->getMessage());
+    }
+
+    /**
+     * Does BML accept the API key at all? Asked with a transaction that cannot exist: "not found" means the key
+     * was accepted. Null when that cannot be told (BML refused, or did not answer).
+     */
+    public function keyAccepted(): ?bool
+    {
+        if ($this->isFake()) {
+            return true;
+        }
+        try {
+            $status = $this->http()->get('/v2/transactions/'.bin2hex(random_bytes(12)))->status();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return in_array($status, [200, 404], true) ? true : null;
+    }
+
     /**
      * Accept a webhook signed either way BML signs them:
      *  - X-BML-Signature: HMAC-SHA256 of the raw body with the portal webhook secret (BML_WEBHOOK_SECRET)

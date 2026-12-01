@@ -193,6 +193,8 @@ class EsimCatalogueTest extends TestCase
 
         $this->keys();
         $this->post(route('admin.esim.sync'))->assertRedirect(route('admin.esim'))->assertSessionHas('success');
+        // The message is shown once (the page header shows it; the page must not repeat it)
+        $this->assertSame(1, substr_count($this->followingRedirects()->post(route('admin.esim.sync'))->getContent(), '3 plans in 2 destinations.'));
         // USD 2.00 × 15.5 = MVR 31.00; +30% = MVR 40.30 → MVR 41
         $this->get(route('admin.esim', ['destination' => 'IN']))->assertOk()->assertSee('India 1GB 7Days')->assertSee('USD 2.00')->assertSee('MVR 31.00')->assertSee('MVR 41.00')->assertSee('MVR 10.00');
 

@@ -9,8 +9,6 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         <p class="text-sm text-gray-600">Shops and customers connect their own Telegram and get their notifications there (shops: Seller Centre → Settings → Telegram; customers: My Account → Notifications). The team's own group is on <a href="{{ route('admin.alerts') }}" class="text-primary-700 hover:underline">Team alerts</a>.</p>
 
-        @if(session('success'))<div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{{ session('success') }}</div>@endif
-        @if(session('error'))<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ session('error') }}</div>@endif
         @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
 
         <x-admin.fold title="The iruali bot" body="space-y-3 text-sm" :open="! $configured" id="telegram-bot">

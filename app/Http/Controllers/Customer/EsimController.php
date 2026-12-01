@@ -136,6 +136,7 @@ class EsimController extends Controller
     /** My Account → My eSIMs: each eSIM with how it is doing (asked from eSIM Access when the figures are old). */
     public function mine(Request $request, \App\Services\Esim\EsimCare $care)
     {
+        $request->user()->attachGuestOrders(); // bought as a guest before signing in: they show here too
         $esims = EsimOrder::where('user_id', $request->user()->id)->where('kind', 'new')
             ->whereIn('status', [EsimOrder::ORDERING, EsimOrder::READY, EsimOrder::CANCELLED, EsimOrder::FAILED])
             ->with('order')->latest('id')->limit(30)->get();

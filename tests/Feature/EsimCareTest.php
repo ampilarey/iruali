@@ -96,6 +96,39 @@ class EsimCareTest extends TestCase
         return $esim->fresh();
     }
 
+    public function test_an_esim_bought_as_a_guest_shows_in_my_esims_of_the_account_with_that_proven_mobile_or_email(): void
+    {
+        $esim = $this->issued(); // a guest: 7771234, hawwa@example.mv
+
+        // Another number, an unproven number, an unproven email: not theirs
+        foreach ([
+            ['phone' => '+9607779999', 'phone_verified_at' => now(), 'email' => 'a@example.mv'],
+            ['phone' => '+9607771234', 'phone_verified_at' => null, 'email' => 'b@example.mv'],
+            ['phone' => null, 'email' => 'hawwa@example.mv', 'email_verified_at' => null],
+        ] as $details) {
+            $this->actingAs(User::factory()->create($details))->get(route('account.esims'))->assertOk()->assertSee('You have no eSIMs yet.');
+        }
+        $this->assertNull($esim->fresh()->user_id);
+
+        // The proven mobile, however it is written: the eSIM and its order come to the account
+        $owner = User::factory()->create(['phone' => '+960 777 1234', 'phone_verified_at' => now(), 'email' => 'c@example.mv']);
+        $this->actingAs($owner)->get(route('account.esims'))->assertOk()->assertSee('India')->assertSee('QR code and install steps');
+        $this->assertSame([$owner->id, $owner->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
+        $this->get(route('orders.show', $esim->order_id))->assertOk()->assertSee('data-esim-qr', false);
+    }
+
+    public function test_signing_in_brings_guest_esims_bought_with_the_proven_email_and_leaves_ordinary_orders_by_mobile_alone(): void
+    {
+        $esim = $this->issued();
+        $parcel = \App\Models\Order::factory()->create(['user_id' => null, 'guest_email' => 'someone@example.mv', 'shipping_phone' => '7771234']);
+        $owner = User::factory()->create(['email' => 'hawwa@example.mv', 'email_verified_at' => now(), 'phone' => '7771234', 'phone_verified_at' => now()]);
+
+        event(new \Illuminate\Auth\Events\Login('web', $owner, false));
+
+        $this->assertSame([$owner->id, $owner->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
+        $this->assertNull($parcel->fresh()->user_id); // the mobile on a parcel may be the receiver's
+    }
+
     public function test_my_esims_shows_how_each_esim_is_doing_and_only_the_customers_own(): void
     {
         $customer = User::factory()->create(['email' => 'ali@example.mv']);

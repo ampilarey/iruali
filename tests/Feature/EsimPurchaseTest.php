@@ -359,4 +359,19 @@ class EsimPurchaseTest extends TestCase
         // India is featured (a card above), so it waits in the A to Z part
         $this->get(route('esim'))->assertOk()->assertViewHas('countries', fn ($list) => $list->pluck('code')->all() === ['TH', 'SG', 'AL', 'IN', 'ZM']);
     }
+
+    public function test_an_esim_order_left_unpaid_at_the_banks_page_is_cancelled_after_an_hour(): void
+    {
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertRedirect();
+        $order = EsimOrder::sole()->order;
+
+        $this->travel(30)->minutes();
+        $this->artisan('orders:cancel-unpaid-card')->assertSuccessful();
+        $this->assertSame('pending', $order->fresh()->status);
+
+        $this->travel(40)->minutes();
+        $this->artisan('orders:cancel-unpaid-card')->assertSuccessful();
+        $this->assertSame(['cancelled', 'cancelled'], [$order->fresh()->status, EsimOrder::sole()->status]);
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/esim/order')); // nothing was ever bought from eSIM Access
+    }
 }

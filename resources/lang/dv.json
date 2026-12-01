@@ -3748,5 +3748,6 @@
     "and some other recent A models": "އަދި ފަހުގެ ބައެއް A މޮޑެލްތައް",
     "Phones made for some markets (mainland China, Hong Kong and some dual-SIM models) have no eSIM even when the model is on this list. The *#06# check on your own phone is what counts.": "ބައެއް މާކެޓްތަކަށް އުފައްދާ ފޯނުތަކުގައި (ޗައިނާ، ހޮންކޮންގް އަދި ބައެއް ޑުއަލް-ސިމް މޮޑެލްތައް) މި ލިސްޓުގައި މޮޑެލް ހިމެނުނަސް އީސިމް ނުހުންނާނެ. ޔަޤީންކުރެވޭނީ ތިބާގެ ފޯނުން *#06# ޖައްސައިގެން.",
     ":percent% off": ":percent% ކުޑަ",
-    "Sale: up to :percent% off every plan": "ސޭލް: ކޮންމެ ޕްލޭނަކުން :percent% އާ ހަމައަށް ކުޑަ"
+    "Sale: up to :percent% off every plan": "ސޭލް: ކޮންމެ ޕްލޭނަކުން :percent% އާ ހަމައަށް ކުޑަ",
+    "Show all :count countries": "ހުރިހާ :count ޤައުމެއް ދައްކާ"
 }

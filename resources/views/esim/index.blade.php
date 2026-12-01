@@ -77,6 +77,8 @@
                 </li>
             @endforeach
         </ul>
+        {{-- With JavaScript only the first few show until "Show all" is pressed; a search always looks through every country --}}
+        <button type="button" data-esim-more class="mt-3 hidden min-h-12 w-full rounded-xl border border-gray-300 bg-white px-4 font-semibold text-primary hover:border-primary">{{ __('Show all :count countries', ['count' => $countries->count()]) }}</button>
         <p class="mt-3 hidden text-sm text-gray-500" data-esim-none>{{ __('No destination matches your search.') }}</p>
     </section>
 
@@ -115,17 +117,22 @@
 </div>
 <script @nonce>
 (function () {
-    var input = document.querySelector('[data-esim-search]'), none = document.querySelector('[data-esim-none]');
+    var input = document.querySelector('[data-esim-search]'), none = document.querySelector('[data-esim-none]'), more = document.querySelector('[data-esim-more]');
     if (!input) return;
-    input.addEventListener('input', function () {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-esim-list] li')), first = 8, all = rows.length <= first;
+    function draw() {
         var q = input.value.trim().toLowerCase(), shown = 0;
-        document.querySelectorAll('[data-esim-list] li').forEach(function (li) {
-            var hit = li.dataset.name.indexOf(q) !== -1;
+        rows.forEach(function (li, i) {
+            var hit = q ? li.dataset.name.indexOf(q) !== -1 : (all || i < first);
             li.classList.toggle('hidden', !hit);
             if (hit) shown++;
         });
         none.classList.toggle('hidden', shown > 0);
-    });
+        more.classList.toggle('hidden', all || q !== '');
+    }
+    input.addEventListener('input', draw);
+    more.addEventListener('click', function () { all = true; draw(); });
+    draw();
 })();
 </script>
 @endsection

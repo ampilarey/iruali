@@ -125,7 +125,7 @@ class EsimPurchaseTest extends TestCase
             ->assertSee('data-net="Airtel" data-vol="1073741824" data-vol-label="1 GB" data-days="7"', false)->assertSee('data-price="MVR 40.00"', false);
         $this->get(route('esim.show', 'zz'))->assertNotFound();
         // The landing page: a flag for each country, the count, how it works and the way to My eSIMs
-        $this->get(route('esim'))->assertSee("\u{1F1EE}\u{1F1F3}")->assertSee('1 country')->assertSee('id="esim-how"', false)->assertSee(route('account.esims'), false);
+        $this->get(route('esim'))->assertSee("\u{1F1EE}\u{1F1F3}")->assertSee('1 country')->assertSee('id="esim-how"', false)->assertSee('data-esim-more', false)->assertSee('Show all 1 countries')->assertSee(route('account.esims'), false);
         $this->get(route('home'))->assertSee(route('esim'), false)->assertSee('data-esim-link', false); // in the menus, not only the footer
     }
 

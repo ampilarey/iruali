@@ -53,6 +53,21 @@ class EsimPricing
         return $out;
     }
 
+    /** A wholesale price (1/10,000 USD) in MVR at today's rate. */
+    public function costOf(int $units): float
+    {
+        return round($units / 10000 * self::usdRate(), 2);
+    }
+
+    /** What a customer pays for something that costs $units (1/10,000 USD): a top-up plan, say. */
+    public function priceOf(int $units, ?string $locationCode = null): float
+    {
+        $raw = $this->costOf($units) * (1 + self::marginPercent($locationCode) / 100);
+        $step = self::roundTo();
+
+        return round(ceil(round($raw / $step, 6)) * $step, 2);
+    }
+
     /** The wholesale cost in MVR at today's rate, for $days of a daily plan. */
     public function cost(EsimPackage $package, int $days = 1): float
     {

@@ -21,10 +21,15 @@ class EsimOrder extends Model
 
     public const CANCELLED = 'cancelled';
 
+    /** A top-up: data added to an eSIM bought earlier (parent) */
+    public const TOPUP = 'topup';
+
     protected $casts = [
         'activation_code' => 'encrypted', 'can_top_up' => 'boolean', 'price' => 'decimal:2', 'cost' => 'decimal:2', 'usd_rate' => 'decimal:4',
         'volume' => 'integer', 'duration' => 'integer', 'data_type' => 'integer', 'active_type' => 'integer', 'cost_units' => 'integer', 'attempts' => 'integer',
-        'ordered_at' => 'datetime', 'issued_at' => 'datetime', 'expires_at' => 'datetime',
+        'ordered_at' => 'datetime', 'issued_at' => 'datetime', 'expires_at' => 'datetime', 'plan_expires_at' => 'datetime',
+        'usage_checked_at' => 'datetime', 'low_data_notified_at' => 'datetime', 'expiry_notified_at' => 'datetime', 'cancelled_at' => 'datetime',
+        'total_volume' => 'integer', 'data_used' => 'integer',
     ];
 
     protected $hidden = ['activation_code'];
@@ -39,6 +44,81 @@ class EsimOrder extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<EsimOrder, $this> */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Relations\HasMany<EsimOrder, $this> */
+    public function topUps(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id');
+    }
+
+    /** For a top-up: the order of the eSIM it was added to (where the QR code and usage are), if it is still there. */
+    public function esimOrderPage(): Order
+    {
+        $parentOrderId = $this->parent_id ? self::whereKey($this->parent_id)->value('order_id') : null;
+
+        return ($parentOrderId ? Order::find($parentOrderId) : null) ?? $this->order;
+    }
+
+    public function isTopUp(): bool
+    {
+        return $this->kind === self::TOPUP;
+    }
+
+    /** Never put on a phone and no data used: it can still be cancelled at eSIM Access for a refund. */
+    public function looksUnused(): bool
+    {
+        return $this->isReady() && ! $this->isTopUp() && in_array($this->smdp_status, [null, 'RELEASED'], true)
+            && in_array($this->esim_status, [null, 'GOT_RESOURCE'], true) && (int) $this->data_used === 0 && ! $this->topUps()->where('status', self::READY)->exists();
+    }
+
+    /** The plan is over (used up and expired, expired unused, cancelled or revoked): nothing more can be added. */
+    public function isOver(): bool
+    {
+        return in_array($this->esim_status, ['USED_EXPIRED', 'UNUSED_EXPIRED', 'CANCEL', 'REVOKED'], true)
+            || ($this->plan_expires_at !== null && $this->plan_expires_at->isPast());
+    }
+
+    public function canBeToppedUp(): bool
+    {
+        return $this->isReady() && ! $this->isTopUp() && $this->can_top_up && ! $this->isOver();
+    }
+
+    /** Bytes on the eSIM now (the plan, plus top-ups once eSIM Access reports them). */
+    public function totalBytes(): int
+    {
+        return (int) ($this->total_volume ?: $this->volume);
+    }
+
+    public function remainingBytes(): int
+    {
+        return max(0, $this->totalBytes() - (int) $this->data_used);
+    }
+
+    public static function bytesLabel(int $bytes): string
+    {
+        $gb = $bytes / 1073741824;
+
+        return $gb >= 1 ? rtrim(rtrim(number_format($gb, 2), '0'), '.').' GB' : (int) round($bytes / 1048576).' MB';
+    }
+
+    /** A plain word for where the eSIM is: not_installed, installed, in_use, used_up, expired, cancelled. */
+    public function stage(): string
+    {
+        return match (true) {
+            $this->status === self::CANCELLED || in_array($this->esim_status, ['CANCEL', 'REVOKED'], true) => 'cancelled',
+            in_array($this->esim_status, ['USED_EXPIRED', 'UNUSED_EXPIRED'], true) || ($this->plan_expires_at !== null && $this->plan_expires_at->isPast()) => 'expired',
+            $this->esim_status === 'USED_UP' => 'used_up',
+            $this->esim_status === 'IN_USE' => 'in_use',
+            in_array($this->smdp_status, ['DOWNLOAD', 'INSTALLATION', 'ENABLED', 'DISABLED', 'DELETED'], true) => 'installed',
+            default => 'not_installed',
+        };
     }
 
     public function isReady(): bool

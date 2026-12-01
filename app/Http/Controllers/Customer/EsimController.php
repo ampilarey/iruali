@@ -132,4 +132,97 @@ class EsimController extends Controller
 
         return response()->json(['status' => $esim->status, 'done' => ! in_array($esim->status, [EsimOrder::ORDERING, EsimOrder::AWAITING_PAYMENT], true)]);
     }
+
+    /** My Account → My eSIMs: each eSIM with how it is doing (asked from eSIM Access when the figures are old). */
+    public function mine(Request $request, \App\Services\Esim\EsimCare $care)
+    {
+        $esims = EsimOrder::where('user_id', $request->user()->id)->where('kind', 'new')
+            ->whereIn('status', [EsimOrder::ORDERING, EsimOrder::READY, EsimOrder::CANCELLED, EsimOrder::FAILED])
+            ->with('order')->latest('id')->limit(30)->get();
+        // Only the ones still alive are asked about, a few at a time (the page must stay quick)
+        $esims->filter(fn (EsimOrder $e) => $e->status === EsimOrder::READY && ! $e->isOver())->take(5)->each(fn (EsimOrder $e) => $care->refresh($e));
+
+        return view('esim.mine', ['esims' => $esims, 'selling' => EsimOrderService::selling()]);
+    }
+
+    /** The eSIM of an order, for its buyer (signed in) or the holder of the guest link's token. */
+    protected function esimOf(Request $request, Order $order, ?string $token): EsimOrder
+    {
+        $mine = $request->user() && $order->user_id !== null && (int) $order->user_id === (int) $request->user()->id;
+        $guest = $order->user_id === null && $order->guest_token && $token !== null && hash_equals((string) $order->guest_token, $token);
+        abort_unless($mine || $guest, 404);
+        $esim = $order->esim;
+        abort_unless($esim !== null && ! $esim->isTopUp(), 404);
+
+        return $esim;
+    }
+
+    /** The top-up plans this eSIM can take, read from eSIM Access now. */
+    public function topUp(Request $request, Order $order, EsimAccessClient $client, EsimPricing $pricing, PaymentService $payments, \App\Services\Esim\EsimCare $care, ?string $token = null)
+    {
+        $esim = $care->refresh($this->esimOf($request, $order, $token));
+        $plans = collect();
+        $error = null;
+        if ($esim->canBeToppedUp()) {
+            try {
+                $plans = collect($client->topUpPackages((string) $esim->iccid))->filter(fn (array $p) => (int) ($p['price'] ?? 0) > 0 && (int) ($p['dataType'] ?? 1) === 1)
+                    ->map(fn (array $p) => $p + ['sell' => $pricing->priceOf((int) $p['price'], $esim->location_code)])->sortBy('sell')->values();
+            } catch (\App\Services\Esim\EsimAccessException $e) {
+                $error = __('The top-up plans could not be loaded right now. Please try again in a few minutes.');
+            }
+        }
+
+        return view('esim.topup', ['esim' => $esim, 'order' => $order, 'token' => $token, 'plans' => $plans, 'error' => $error, 'paymentsOpen' => $payments->methods() !== []]);
+    }
+
+    public function buyTopUp(Request $request, Order $order, EsimOrderService $esims, EsimAccessClient $client, PaymentService $payments, ?string $token = null)
+    {
+        $esim = $this->esimOf($request, $order, $token);
+        $data = $request->validate(['plan' => ['required', 'string', 'max:60'], 'agree' => ['accepted']], [
+            'agree.accepted' => __('Please tick the box to accept the terms and that a top-up cannot be refunded.'),
+            'plan.required' => __('Choose a plan first.'),
+        ]);
+        if ($payments->methods() === []) {
+            NotificationService::error(__('Card payment is not available right now, so eSIMs can\'t be bought. Please try again later.'));
+
+            return back();
+        }
+
+        try {
+            // The plan and its price are read again from eSIM Access: nothing is taken from the form but the choice
+            $plan = collect($client->topUpPackages((string) $esim->iccid))->first(fn (array $p) => (string) ($p['packageCode'] ?? '') === $data['plan'] && (int) ($p['dataType'] ?? 1) === 1);
+            if (! $plan) {
+                return back()->withErrors(['plan' => __('This plan is no longer available. Please choose another one.')]);
+            }
+            $topUp = $esims->purchaseTopUp($esim, $plan);
+        } catch (\App\Services\Esim\EsimAccessException $e) {
+            return back()->withErrors(['plan' => __('The top-up plans could not be loaded right now. Please try again in a few minutes.')]);
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['plan' => $e->getMessage()]);
+        }
+
+        try {
+            return redirect()->away($payments->startBmlPayment($topUp->order));
+        } catch (Throwable $e) {
+            report($e);
+            NotificationService::error(__('Your order is saved, but we could not reach the payment page. Please use "Pay now" to try again.'));
+
+            return redirect()->to($topUp->order->customerUrl());
+        }
+    }
+
+    /** The buyer cancels an eSIM they never installed: refunded. */
+    public function cancel(Request $request, Order $order, \App\Services\Esim\EsimCare $care, ?string $token = null)
+    {
+        $esim = $this->esimOf($request, $order, $token);
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => __('Tick the box to confirm you have not installed this eSIM.')]);
+        $problem = $care->cancelUnused($esim, $request->user());
+        if ($problem !== null) {
+            NotificationService::error($problem);
+        } else {
+            NotificationService::success(__('Your eSIM is cancelled. The payment is being refunded to your card, usually within a few business days.'));
+        }
+
+        return redirect()->to($order->fresh()->customerUrl());
+    }
 }

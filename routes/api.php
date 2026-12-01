@@ -30,6 +30,13 @@ Route::post('/telegram/webhook', [\App\Http\Controllers\TelegramWebhookControlle
     ->middleware('throttle:300,1,api.telegram-webhook')
     ->withoutMiddleware('throttle:api'); // its own limit: Telegram's few addresses are not one visitor
 
+// eSIM Access: an eSIM is ready, changed state or is running low. The address carries a long random key
+// (its calls are not signed); iruali asks eSIM Access before acting on one
+Route::post('/esim/webhook/{key}', [\App\Http\Controllers\EsimWebhookController::class, 'handle'])
+    ->name('esim.webhook')->where('key', '[A-Za-z0-9]{40,80}')
+    ->middleware('throttle:300,1,api.esim-webhook')
+    ->withoutMiddleware('throttle:api');
+
 // BML Connect payment webhooks (signed by BML, checked in the controller)
 Route::post('/payments/bml/webhook', [\App\Http\Controllers\Customer\BmlPaymentController::class, 'webhook'])
     ->name('payments.bml.webhook')

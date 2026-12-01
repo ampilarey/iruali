@@ -18,6 +18,8 @@ class Audit
     /** Actions the admin audit page offers as filters, with a label. */
     public const ACTIONS = [
         'order.status' => 'Order status changed',
+        'esim.cancelled' => 'Unused eSIM cancelled and refunded',
+        'settings.esim' => 'eSIM settings changed',
         'settings.own_shop' => 'iruali\'s own shop changed',
         'order.part_status' => 'Shop\'s part moved on from Telegram',
         'customer.credit' => 'Pay later account changed',

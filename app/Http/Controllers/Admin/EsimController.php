@@ -59,6 +59,11 @@ class EsimController extends Controller
             'current' => $current,
             'packages' => $current ? EsimPackage::where('location_code', $current->code)->where('available', true)->orderBy('data_type')->orderBy('volume')->orderBy('duration')->get() : collect(),
             'pricing' => $pricing,
+            'lowBalance' => \App\Services\Esim\EsimCare::lowBalance(),
+            'notifications' => (string) Setting::get('esim_webhook_key') !== '',
+            'sold' => \App\Models\EsimOrder::whereIn('status', [\App\Models\EsimOrder::ORDERING, \App\Models\EsimOrder::READY, \App\Models\EsimOrder::FAILED, \App\Models\EsimOrder::CANCELLED])->with(['order', 'parent'])->latest('id')->limit(30)->get(),
+            'month' => \App\Models\EsimOrder::where('status', \App\Models\EsimOrder::READY)->where('issued_at', '>=', now()->startOfMonth())
+                ->selectRaw('COUNT(*) as sold, COALESCE(SUM(price), 0) as revenue, COALESCE(SUM(cost), 0) as cost')->toBase()->first(),
         ]);
     }
 
@@ -87,7 +92,7 @@ class EsimController extends Controller
 
     public function removeKeys()
     {
-        Setting::set(['esim_access_code' => '', 'esim_secret_key' => '', 'esim_enabled' => 0]);
+        Setting::set(['esim_access_code' => '', 'esim_secret_key' => '', 'esim_enabled' => 0, 'esim_webhook_key' => '']);
         Cache::forget('esim.balance');
         Audit::record('settings.esim', null, ['action' => 'keys_removed']);
 
@@ -103,6 +108,7 @@ class EsimController extends Controller
             'esim_round_to' => ['required', 'numeric', 'in:0.01,0.5,1,5,10'],
             'esim_margins' => ['nullable', 'string', 'max:2000', 'regex:/^(\s*[A-Za-z0-9!-]{2,30}\s*[=:\s]\s*[0-9]+(\.[0-9]+)?\s*%?\s*(\R|$))*\s*$/'],
             'esim_featured' => ['nullable', 'string', 'max:300', 'regex:/^\s*([A-Za-z0-9!-]{2,30}\s*(,\s*|$))*$/'],
+            'esim_low_balance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
         ], [
             'esim_margins.regex' => 'Write one destination per line, like "IN 30".',
             'esim_featured.regex' => 'Write destination codes separated by commas, like "SA, IN, MY, LK".',
@@ -119,6 +125,7 @@ class EsimController extends Controller
             'esim_round_to' => (float) $data['esim_round_to'],
             'esim_margins' => trim((string) ($data['esim_margins'] ?? '')),
             'esim_featured' => implode(',', array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) ($data['esim_featured'] ?? ''))))),
+            'esim_low_balance' => ($data['esim_low_balance'] ?? null) === null ? '' : (float) $data['esim_low_balance'],
         ]);
         Audit::record('settings.esim', null, ['action' => 'settings', 'enabled' => $enable, 'usd_rate' => (float) $data['esim_usd_rate'], 'margin' => (float) $data['esim_margin_percent']]);
 
@@ -142,5 +149,48 @@ class EsimController extends Controller
         $package->forceFill(['enabled' => $request->boolean('enabled')])->save();
 
         return redirect()->route('admin.esim', ['destination' => $package->location_code])->with('success', $package->name.' is '.($package->enabled ? 'on sale.' : 'switched off.'));
+    }
+
+    /**
+     * Ask eSIM Access to tell iruali when an eSIM is ready, changes state or runs low. The address
+     * holds a long random key (its calls are not signed); eSIM Access tests it before accepting it.
+     */
+    public function connectNotifications(EsimAccessClient $client)
+    {
+        $key = (string) Setting::get('esim_webhook_key');
+        if ($key === '') {
+            $key = \Illuminate\Support\Str::random(56);
+            Setting::set(['esim_webhook_key' => $key]);
+        }
+        try {
+            $client->saveWebhook(route('esim.webhook', $key));
+        } catch (EsimAccessException $e) {
+            Setting::set(['esim_webhook_key' => '']);
+
+            return back()->with('error', 'eSIM Access did not accept the address: '.$e->getMessage().' Usage is still checked when a customer opens their eSIM.');
+        }
+        Audit::record('settings.esim', null, ['action' => 'notifications_connected']);
+
+        return redirect()->route('admin.esim')->with('success', 'eSIM Access will now tell iruali when an eSIM is ready, in use or running low.');
+    }
+
+    /** Read one eSIM again from eSIM Access now. */
+    public function refreshOrder(\App\Models\EsimOrder $esim, \App\Services\Esim\EsimCare $care, \App\Services\Esim\EsimProvisioner $provisioner)
+    {
+        if ($esim->status === \App\Models\EsimOrder::ORDERING) {
+            $provisioner->advance($esim);
+        } else {
+            $care->refresh($esim->isTopUp() && $esim->parent ? $esim->parent : $esim, 0);
+        }
+
+        return redirect()->to(route('admin.esim').'#esim-sold')->with('success', 'Read again from eSIM Access.');
+    }
+
+    /** Cancel an eSIM the customer never installed: its cost returns to the balance and the customer's refund is raised. */
+    public function cancelOrder(Request $request, \App\Models\EsimOrder $esim, \App\Services\Esim\EsimCare $care)
+    {
+        $problem = $care->cancelUnused($esim, $request->user());
+
+        return redirect()->to(route('admin.esim').'#esim-sold')->with($problem === null ? 'success' : 'error', $problem ?? 'The eSIM is cancelled. Its cost is back in the eSIM Access balance, and the customer\'s refund is raised on the order.');
     }
 }

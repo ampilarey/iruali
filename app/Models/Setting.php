@@ -151,6 +151,7 @@ class Setting extends Model
         'esim_round_to' => '',
         'esim_margins' => '',
         'esim_featured' => '',
+        'esim_low_balance' => '',
         // iruali's own shop (App\Support\OwnShop): the id of the shop that is iruali itself, or '' for none
         'own_shop_id' => '',
         'seller_applications' => 'open',

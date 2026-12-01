@@ -3,8 +3,32 @@
 Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Steps 0, 1 and 2 are built:** iruali's own shop, the connection with the plan list and pricing (Admin →
 Travel eSIMs; the owner's real account connected and its plans loaded on 2026-12-01), and the shop itself:
 `/esim`, a destination's plans, checkout through BML as a guest or signed in, the eSIM bought from eSIM
-Access when the order is paid, and the QR code on the order page. Selling is off until the owner has made
-a test purchase (an admin can open `/esim` and buy while it is off). Step 3 is not built.
+Access when the order is paid, and the QR code on the order page. The owner's first real purchase
+(Saudi Arabia 1 GB, 2026-12-01) was issued within a minute. **Step 3 is built too**, except daily plans.
+
+Step 3, as built:
+- **My Account → My eSIMs** and the order page: not installed / installed / in use / used up / ended, data
+  left, when it ends. Read from eSIM Access when the figures are 15 minutes old (its own usage figures
+  are a few hours behind).
+- **Reminders** (email, Telegram), once each: 100 MB or less left, and a day left, with a top-up link.
+- **Top-ups:** the plans eSIM Access offers for that eSIM, priced with the same rate and margin, paid
+  through BML, added to the same eSIM. Not refundable once added.
+- **Cancel an unused eSIM:** by the customer (order page) or the team (Admin → Travel eSIMs). eSIM
+  Access is asked first; only one never installed and never used is cancelled. Its cost returns to the
+  balance, the order is cancelled and the refund is raised (sent from BML's portal as usual).
+- **Notifications from eSIM Access** (Admin → Travel eSIMs → switch on): its calls carry no signature,
+  so the address holds a random key and each call only makes iruali ask eSIM Access itself.
+- **Balance:** a plan the balance cannot pay for is not sold; a team alert when it is under the amount
+  set in Admin (USD 10 unless changed), at most twice a day.
+- **Admin → Travel eSIMs:** the eSIMs sold with status, price and cost, this month's sales, cost and
+  profit, "Check" and "Cancel and refund".
+
+**Not built: daily plans** (a fresh amount each day). How eSIM Access charges for them (per day, with a
+discount by length) could not be confirmed from its documentation, and a wrong cost would mean selling
+at a loss; to be done after one is bought by hand in the eSIM Access console and its charge checked.
+Also not built: wallet, points and vouchers on eSIMs; eSIMs with a phone number; a second wholesaler.
+
+Earlier note: selling was off until the owner had made a test purchase (an admin can open `/esim` and buy while it is off).
 
 Built differently from this plan in step 2:
 - Only **fixed-data plans** are sold. Daily plans (a fresh amount each day) come with step 3.

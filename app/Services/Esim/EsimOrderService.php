@@ -43,6 +43,13 @@ class EsimOrderService
         if (! $package->available || ! $package->enabled || $package->isDaily()) {
             throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
         }
+        // iruali's balance at eSIM Access cannot pay for it: not sold (and the team is told), rather than
+        // taking the customer's money and refunding it
+        $balance = app(EsimCare::class)->balance();
+        if ($balance !== null && $balance < $package->costUsd()) {
+            app(EsimCare::class)->watchBalance();
+            throw new RuntimeException(__('Travel eSIMs are not available right now. Please try again later.'));
+        }
         $price = $this->pricing->price($package);
         if ($price <= 0) {
             throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
@@ -86,6 +93,67 @@ class EsimOrderService
             ])->save();
 
             return $esim;
+        });
+    }
+
+    /**
+     * Create the (unpaid) order for a top-up of an eSIM bought earlier. $plan is one of the top-up
+     * plans eSIM Access offers for that eSIM (EsimAccessClient::topUpPackages()).
+     *
+     * @param  array<string, mixed>  $plan
+     */
+    public function purchaseTopUp(EsimOrder $esim, array $plan): EsimOrder
+    {
+        $units = (int) ($plan['price'] ?? 0);
+        $code = trim((string) ($plan['packageCode'] ?? ''));
+        if (! $esim->canBeToppedUp() || $units <= 0 || $code === '' || ! $esim->order) {
+            throw new RuntimeException(__('This eSIM cannot be topped up.'));
+        }
+        if (! EsimAccessClient::configured() || OwnShop::get() === null) {
+            throw new RuntimeException(__('Travel eSIMs are not on sale right now.'));
+        }
+        $price = $this->pricing->priceOf($units, $esim->location_code);
+        $parentOrder = $esim->order;
+        $name = mb_substr((string) ($plan['name'] ?? $code), 0, 190);
+
+        return DB::transaction(function () use ($esim, $parentOrder, $units, $code, $price, $name, $plan) {
+            $order = Order::create([
+                'user_id' => $parentOrder->user_id,
+                'guest_email' => $parentOrder->guest_email,
+                'guest_name' => $parentOrder->guest_name,
+                'guest_token' => $parentOrder->user_id ? null : Str::random(40),
+                'order_number' => $this->orderNumber(),
+                'status' => 'pending',
+                'total_amount' => $price,
+                'shipping_amount' => 0,
+                'delivery_zone' => null,
+                'payment_method' => 'bml',
+                'loyalty_points_earned' => 0,
+                'points_redeemed' => 0,
+                'points_redeemed_discount' => 0,
+                'voucher_discount' => 0,
+                'shipping_address' => __('eSIM top-up'),
+                'shipping_city' => '-',
+                'shipping_state' => '-',
+                'shipping_zip' => null,
+                'shipping_country' => 'Maldives',
+                'shipping_phone' => $parentOrder->shipping_phone,
+            ]);
+            $order->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'price' => $price, 'variant_name' => mb_substr(__('Top-up').': '.$name, 0, 190)]);
+
+            $topUp = new EsimOrder;
+            $topUp->forceFill([
+                'order_id' => $order->id, 'user_id' => $parentOrder->user_id, 'kind' => EsimOrder::TOPUP, 'parent_id' => $esim->id,
+                'package_code' => $code, 'slug' => filled($plan['slug'] ?? null) ? mb_substr((string) $plan['slug'], 0, 80) : null, 'package_name' => $name,
+                'location_code' => $esim->location_code, 'location_name' => $esim->location_name,
+                'volume' => max(0, (int) ($plan['volume'] ?? 0)), 'duration' => max(1, (int) ($plan['duration'] ?? 1)), 'data_type' => (int) ($plan['dataType'] ?? 1) ?: 1,
+                'active_type' => $esim->active_type, 'can_top_up' => false,
+                'price' => $price, 'cost_units' => $units, 'usd_rate' => EsimPricing::usdRate(), 'cost' => $this->pricing->costOf($units),
+                'transaction_id' => 'IT'.$order->id.'-'.Str::upper(Str::random(10)),
+                'status' => EsimOrder::AWAITING_PAYMENT,
+            ])->save();
+
+            return $topUp;
         });
     }
 

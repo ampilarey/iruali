@@ -234,7 +234,7 @@ class AnonymiseCommand extends Command
         \App\Models\Setting::set(['telegram_bot_token' => '', 'telegram_chat_id' => '', 'telegram_channel_id' => '', 'telegram_update_offset' => '', 'telegram_mode' => 'poll', 'telegram_webhook_secret' => '']);
         DB::table('esim_orders')->delete();
         // ...nor buy eSIMs with the live keys
-        \App\Models\Setting::set(['esim_access_code' => '', 'esim_secret_key' => '', 'esim_enabled' => 0]);
+        \App\Models\Setting::set(['esim_access_code' => '', 'esim_secret_key' => '', 'esim_enabled' => 0, 'esim_webhook_key' => '']);
         DB::table('social_accounts')->whereNotIn('user_id', $staffIds)->delete();
         DB::table('audit_logs')->update(['ip' => null]);
         DB::table('seller_terms_agreements')->update(['ip' => null]);

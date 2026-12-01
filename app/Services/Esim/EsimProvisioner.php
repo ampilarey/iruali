@@ -55,6 +55,11 @@ class EsimProvisioner
             }
             $esim->forceFill(['attempts' => $esim->attempts + 1])->save();
 
+            if ($esim->isTopUp()) {
+                $this->topUp($esim);
+
+                return $esim;
+            }
             if (! $esim->provider_order_no && ! $this->placeOrder($esim)) {
                 return $esim;
             }
@@ -66,6 +71,45 @@ class EsimProvisioner
         }
 
         return $esim->refresh();
+    }
+
+    /**
+     * A paid top-up: the plan is added to the eSIM it is for, in one call (the same reference each
+     * time, so it is never added twice).
+     */
+    protected function topUp(EsimOrder $esim): void
+    {
+        $parent = $esim->parent;
+        if (! $parent || ! $parent->esim_tran_no) {
+            $this->fail($esim, 'The eSIM this top-up is for is no longer there.');
+
+            return;
+        }
+        try {
+            $result = $this->client->topUp($parent->esim_tran_no, $esim->package_code, $esim->transaction_id, $esim->cost_units);
+        } catch (EsimAccessException $e) {
+            if ($e->is(EsimAccessException::INSUFFICIENT_BALANCE)) {
+                $this->fail($esim, 'The eSIM Access balance is too low. Top it up: no eSIM can be sold until then.');
+            } elseif ($e->is(...EsimAccessException::PRICE_CHANGED) || $e->is('200002', '200009', EsimAccessException::OUT_OF_PROFILES, '310241', '310243')) {
+                $this->fail($esim, 'eSIM Access refused the top-up: '.$e->getMessage());
+            } else {
+                $this->giveUpIfLate($esim, 'eSIM Access did not take the top-up: '.$e->getMessage());
+            }
+
+            return;
+        }
+
+        $esim->forceFill(['status' => EsimOrder::READY, 'issued_at' => now(), 'ordered_at' => now(), 'failure' => null])->save();
+        $parent->forceFill([
+            'total_volume' => isset($result['totalVolume']) ? (int) $result['totalVolume'] : $parent->totalBytes() + $esim->volume,
+            'data_used' => isset($result['orderUsage']) ? (int) $result['orderUsage'] : $parent->data_used,
+            'plan_expires_at' => filled($result['expiredTime'] ?? null) ? rescue(fn () => \Illuminate\Support\Carbon::parse((string) $result['expiredTime']), $parent->plan_expires_at, false) : $parent->plan_expires_at,
+            // More data, more days: the customer may be reminded again when these run low
+            'low_data_notified_at' => null, 'expiry_notified_at' => null,
+            'esim_status' => $parent->esim_status === 'USED_UP' ? 'IN_USE' : $parent->esim_status,
+        ])->save();
+
+        $this->complete($esim);
     }
 
     /** False when the order was not placed (it failed for good, or is tried again later). */
@@ -181,7 +225,8 @@ class EsimProvisioner
             $order->forceFill(['status' => 'delivered'])->save();
             app(OrderService::class)->awardRewards($order->fresh());
         }
-        $this->tell($order, new EsimReady($esim));
+        $this->tell($order, $esim->isTopUp() ? new \App\Notifications\EsimToppedUp($esim) : new EsimReady($esim));
+        app(EsimCare::class)->watchBalance();
     }
 
     protected function giveUpIfLate(EsimOrder $esim, string $reason): void
@@ -218,7 +263,7 @@ class EsimProvisioner
      * To the buyer. An account without an email (signed up with a mobile number) gave one when
      * buying: the message goes there, since the eSIM has to reach them somewhere they can open it.
      */
-    protected function tell(Order $order, \Illuminate\Notifications\Notification $notification): void
+    public function tell(Order $order, \Illuminate\Notifications\Notification $notification): void
     {
         try {
             if ($order->user && blank($order->user->email) && filled($order->guest_email)) {

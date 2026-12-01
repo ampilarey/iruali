@@ -23,6 +23,7 @@ class EsimSync extends Command
 
             return self::SUCCESS;
         }
+        app(\App\Services\Esim\EsimCare::class)->watchBalance(); // a few times a day, whether or not anything sold (and whether or not the plans can be read)
         try {
             $result = $catalogue->sync();
         } catch (EsimAccessException $e) {

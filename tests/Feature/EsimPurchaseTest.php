@@ -341,4 +341,14 @@ class EsimPurchaseTest extends TestCase
         $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-esim-note', false)->assertSee('Not guaranteed in Ladakh.');
         $this->get(route('esim'))->assertSee('data-esim-phones', false);
     }
+
+    public function test_the_country_list_starts_with_where_maldivians_travel_most_then_a_to_z(): void
+    {
+        foreach (['AL' => 'Albania', 'TH' => 'Thailand', 'SG' => 'Singapore', 'ZM' => 'Zambia'] as $code => $name) {
+            (new \App\Models\EsimLocation)->forceFill(['code' => $code, 'name' => $name, 'type' => 1, 'available' => true])->save();
+            $this->package('C'.$code, $code.'_1_7', $name.' 1GB', 10000, ['location_code' => $code]);
+        }
+        // India is featured (a card above), so it waits in the A to Z part
+        $this->get(route('esim'))->assertOk()->assertViewHas('countries', fn ($list) => $list->pluck('code')->all() === ['TH', 'SG', 'AL', 'IN', 'ZM']);
+    }
 }

@@ -84,4 +84,11 @@ class AdminLayoutTest extends TestCase
         $support = $this->actingAs($this->staff('support'))->get(route('admin.dashboard'))->assertOk()->getContent();
         $this->assertStringNotContainsString(route('admin.esim'), $shortcuts($support));
     }
+
+    public function test_settings_links_to_the_settings_kept_on_their_own_pages(): void
+    {
+        $this->actingAs($this->staff('admin'))->get(route('admin.settings'))->assertOk()
+            ->assertSee('data-settings-pages', false)
+            ->assertSee(route('admin.esim'), false)->assertSee(route('admin.telegram'), false);
+    }
 }

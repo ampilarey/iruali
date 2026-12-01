@@ -27,7 +27,10 @@ class CancelUnpaidCardOrders extends Command
         \App\Support\PayLink::withoutLiveLink(\App\Services\PreorderConfirmService::exceptUntilDue(Order::where('payment_method', 'bml')
             ->whereNotIn('payment_status', ['paid', 'deposit_paid']) // a booking fee paid: its balance waits for the stock
             ->where('status', 'pending')
-            ->where('created_at', '<', $cutoff)))
+            // A travel eSIM holds no stock and is never paid later (a new try makes a new order), so one left
+            // unpaid at the bank's page is cleared after an hour instead of sitting as "Pending" for a day
+            ->where(fn ($q) => $q->where('created_at', '<', $cutoff)
+                ->orWhere(fn ($e) => $e->whereHas('esim')->where('created_at', '<', now()->subHour())))))
             ->with('paymentTransactions')
             // By id, not by page: each order cancelled drops out of the filter, which would skip the next page's
             ->lazyById(200)->each(function (Order $order) use ($payments, $orders, &$cancelled) {

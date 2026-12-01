@@ -21,7 +21,7 @@
         @if($balanceError)<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">eSIM Access could not be asked for the balance: {{ $balanceError }}</div>@endif
         @unless($ownShop)<div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Choose iruali's own shop first (<a href="{{ route('admin.settings') }}" class="font-semibold underline">Admin → Settings → Payments</a>): eSIMs are sold by it.</div>@endunless
 
-        <x-admin.fold title="eSIM Access connection" body="space-y-3 text-sm" :open="! $configured" id="esim-connection">
+        <x-admin.fold title="eSIM Access connection" body="space-y-3 text-sm" :open="! $configured || ! $notifications" id="esim-connection">
             <x-slot:badge><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $configured ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $configured ? 'Keys set' : 'Not set up' }}</span></x-slot:badge>
             @if($configured)
                 <p class="text-gray-700">Keys set{{ $savedInAdmin ? '' : ' in the server\'s .env file' }}. They are kept encrypted and never shown again.</p>
@@ -38,6 +38,14 @@
             </form>
             @if($savedInAdmin)
                 <form method="POST" action="{{ route('admin.esim.keys.remove') }}">@csrf @method('DELETE')<button class="text-xs font-semibold text-red-700 underline">Remove the keys</button></form>
+            @endif
+            @if($configured)
+                <div class="rounded-lg border border-gray-200 p-3" id="esim-notifications">
+                    <p class="font-medium text-gray-900">Notifications from eSIM Access <span class="ml-1 rounded-full px-2 py-0.5 text-xs font-semibold {{ $notifications ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800' }}">{{ $notifications ? 'On' : 'Off' }}</span></p>
+                    <p class="mt-1 text-xs text-gray-500">eSIM Access tells iruali at once when an eSIM is ready, installed, running low or ended. Without it iruali still checks by itself, a little later.</p>
+                    <form method="POST" action="{{ route('admin.esim.notifications') }}" class="mt-2">@csrf
+                        <button class="min-h-11 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ $notifications ? 'Send the address again' : 'Switch on' }}</button></form>
+                </div>
             @endif
             <p class="text-xs text-gray-500">eSIM Access has no test mode. Each eSIM sold is paid from your balance there, in US dollars; an eSIM that was never installed can be cancelled and its cost comes back to the balance.</p>
         </x-admin.fold>
@@ -79,10 +87,6 @@
         <x-admin.fold title="eSIMs sold" flush :open="$sold->isNotEmpty()" id="esim-sold">
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6">
                 <p class="text-gray-700">This month: <strong>{{ (int) ($month->sold ?? 0) }}</strong> sold · MVR {{ number_format((float) ($month->revenue ?? 0), 2) }} taken · MVR {{ number_format((float) ($month->cost ?? 0), 2) }} cost · <strong class="text-green-700">MVR {{ number_format((float) ($month->revenue ?? 0) - (float) ($month->cost ?? 0), 2) }} profit</strong> <span class="text-xs text-gray-500">(before card fees; GST is inside)</span></p>
-                @if($configured)
-                    <form method="POST" action="{{ route('admin.esim.notifications') }}">@csrf
-                        <button class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">{{ $notifications ? 'Notifications from eSIM Access: on (send again)' : 'Switch on notifications from eSIM Access' }}</button></form>
-                @endif
             </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">

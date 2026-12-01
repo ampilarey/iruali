@@ -297,6 +297,14 @@ class EsimPurchaseTest extends TestCase
         Setting::set(['esim_sale_percent' => 90]); // deeper than the margin: the cost is the floor
         $pricing = app(\App\Services\Esim\EsimPricing::class);
         $this->assertSame([40.0, 32.0], [$pricing->listPrice($this->plan), $pricing->price($this->plan)]);
+        // The badge then says what the plan really gets, and Admin warns that the sale has eaten the margin
+        $this->assertSame(20, $pricing->offPercent($this->plan));
+        $this->assertTrue(\App\Services\Esim\EsimPricing::saleEatsMargin());
+        // A price that does not divide evenly is rounded down, so the plan gets at least the sale shown
+        Setting::set(['esim_sale_percent' => 12, 'esim_margin_percent' => 50]); // MVR 48, less 12% = 42.24
+        $this->assertSame([48.0, 42.0, 12], [$pricing->listPrice($this->plan), $pricing->price($this->plan), $pricing->offPercent($this->plan)]);
+        $this->assertFalse(\App\Services\Esim\EsimPricing::saleEatsMargin());
+        Setting::set(['esim_margin_percent' => 25]);
         Setting::set(['esim_sale_percent' => 0]);
         $this->get(route('esim.show', 'in'))->assertSee('data-price="MVR 40.00" data-was="" data-off=""', false);
         $this->get(route('esim'))->assertDontSee('data-esim-sale', false);

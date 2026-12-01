@@ -100,7 +100,32 @@ class EsimPricing
         $step = self::roundTo();
         $floor = round(ceil(round($this->cost($package, $days) / $step, 6)) * $step, 2);
 
-        return min($list, max($floor, round(ceil(round($list * (1 - $sale / 100) / $step, 6)) * $step, 2)));
+        // Rounded down, so the customer gets at least the sale that is advertised; the cost is still the floor
+        return min($list, max($floor, round(floor(round($list * (1 - $sale / 100) / $step, 6)) * $step, 2)));
+    }
+
+    /**
+     * The "% off" to show on a plan: the sale's own figure when the plan gets at least that, else what it really
+     * gets (the cost floor held the price up). 0 when the plan is not reduced.
+     */
+    public function offPercent(EsimPackage $package, int $days = 1): int
+    {
+        $list = $this->listPrice($package, $days);
+        $price = $this->price($package, $days);
+        if ($list <= 0 || $price >= $list) {
+            return 0;
+        }
+        $real = ($list - $price) / $list * 100;
+
+        return (int) floor(round(min($real, self::salePercent()), 4));
+    }
+
+    /** The sale is as large as the margin (or larger): plans are sold at about what they cost. */
+    public static function saleEatsMargin(?string $locationCode = null): bool
+    {
+        $margin = self::marginPercent($locationCode);
+
+        return self::salePercent() > 0 && self::salePercent() >= $margin / (100 + $margin) * 100 - 0.01;
     }
 
     public function profit(EsimPackage $package, int $days = 1): float

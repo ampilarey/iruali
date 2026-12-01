@@ -3749,5 +3749,21 @@
     "Phones made for some markets (mainland China, Hong Kong and some dual-SIM models) have no eSIM even when the model is on this list. The *#06# check on your own phone is what counts.": "ބައެއް މާކެޓްތަކަށް އުފައްދާ ފޯނުތަކުގައި (ޗައިނާ، ހޮންކޮންގް އަދި ބައެއް ޑުއަލް-ސިމް މޮޑެލްތައް) މި ލިސްޓުގައި މޮޑެލް ހިމެނުނަސް އީސިމް ނުހުންނާނެ. ޔަޤީންކުރެވޭނީ ތިބާގެ ފޯނުން *#06# ޖައްސައިގެން.",
     ":percent% off": ":percent% ކުޑަ",
     "Sale: up to :percent% off every plan": "ސޭލް: ކޮންމެ ޕްލޭނަކުން :percent% އާ ހަމައަށް ކުޑަ",
-    "Show all :count countries": "ހުރިހާ :count ޤައުމެއް ދައްކާ"
+    "Show all :count countries": "ހުރިހާ :count ޤައުމެއް ދައްކާ",
+    "left of :total": ":total ގެ ތެރެއިން ބާކީ",
+    "Last day": "އެންމެ ފަހު ދުވަސް",
+    ":count day left|:count days left": ":count ދުވަސް ބާކީ|:count ދުވަސް ބާކީ",
+    "Reading this on the phone that needs the eSIM?": "މި ކިޔަނީ އީސިމް ބޭނުންވާ ފޯނުންތަ؟",
+    "A phone cannot scan its own screen. Tap the button for your phone and it opens the eSIM screen for you.": "ފޯނަކަށް އޭގެ އަމިއްލަ ސްކްރީން ސްކޭނެއް ނުކުރެވޭނެ. ތިބާގެ ފޯނުގެ ބަޓަނަށް ފިއްތާލުމުން އީސިމް ސްކްރީން ހުޅުވޭނެ.",
+    "Install on this iPhone": "މި އައިފޯނަށް އިންސްޓޯލްކުރޭ",
+    "Install on this Android phone": "މި އެންޑްރޮއިޑް ފޯނަށް އިންސްޓޯލްކުރޭ",
+    "Needs iOS 17.4 or newer, or a recent Android phone. If nothing opens, use the steps below.": "iOS 17.4 ނުވަތަ އޭގެ ފަހުގެ، ނުވަތަ ފަހުގެ އެންޑްރޮއިޑް ފޯނެއް ބޭނުންވޭ. އެއްވެސް އެއްޗެއް ނުހުޅުވޭނަމަ ތިރީގައިވާ ގޮތަށް ހަދާ.",
+    "Install with the QR code": "ކިއުއާރް ކޯޑުން އިންސްޓޯލްކުރޭ",
+    "When you land": "ޖައްސާލުމަށްފަހު",
+    "Choose this eSIM for mobile data.": "މޯބައިލް ޑޭޓާއަށް މި އީސިމް ހޮވާ.",
+    "Turn on data roaming for this eSIM.": "މި އީސިމްގެ ޑޭޓާ ރޯމިންގ އޮން ކުރޭ.",
+    "Keep your usual SIM for calls, with its data roaming off.": "ކޯލުތަކަށް އާންމު ސިމް ބަހައްޓާ، އޭގެ ޑޭޓާ ރޯމިންގ އޮފްކޮށްގެން.",
+    "Copy": "ކޮޕީ",
+    "Copied": "ކޮޕީވެއްޖެ",
+    "An eSIM you bought without signing in shows here once you sign in with the same mobile number or email.": "ސައިން އިން ނުވެ ގަތް އީސިމެއް، ހަމަ އެ މޯބައިލް ނަންބަރުން ނުވަތަ އީމެއިލުން ސައިން އިން ވުމުން މިތަނުން ފެންނާނެ."
 }

@@ -13,13 +13,14 @@
     </header>
 
     @forelse($esims as $esim)
-        <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 space-y-3" data-my-esim="{{ $esim->id }}">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
+        <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6 space-y-3" data-my-esim="{{ $esim->id }}">
+            <div class="flex items-start gap-3">
+                <span class="text-4xl leading-none" aria-hidden="true">{{ $esim->flag() }}</span>
+                <div class="min-w-0 flex-1">
                     <h2 class="text-lg font-semibold text-dark">{{ $esim->location_name ?: $esim->location_code }}</h2>
-                    <p class="text-sm text-gray-600">{{ $esim->dataLabel() }} · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }} · {{ __('Order :number', ['number' => $esim->order->order_number]) }}</p>
+                    <p class="text-sm text-gray-600">{{ $esim->dataLabel() }} · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }}</p>
+                    <p class="text-xs text-gray-500">{{ __('Order :number', ['number' => $esim->order->order_number]) }} · {{ $esim->created_at->translatedFormat('j M Y') }}</p>
                 </div>
-                <span class="text-sm text-gray-500">{{ $esim->created_at->translatedFormat('j M Y') }}</span>
             </div>
             @if($esim->status === \App\Models\EsimOrder::READY)
                 @include('esim._usage', ['esim' => $esim])
@@ -30,15 +31,20 @@
             @else
                 <p class="text-sm text-gray-600">{{ __('This eSIM was cancelled.') }}</p>
             @endif
-            <div class="flex flex-wrap gap-2">
-                <a href="{{ route('orders.show', $esim->order) }}" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ $esim->isReady() ? __('QR code and install steps') : __('View your order') }}</a>
+            <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 @if($esim->canBeToppedUp() && $esim->stage() !== 'not_installed')
-                    <a href="{{ route('esim.topup', $esim->order) }}" class="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Top up') }}</a>
+                    <a href="{{ route('esim.topup', $esim->order) }}" class="flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Top up') }}</a>
                 @endif
+                <a href="{{ route('orders.show', $esim->order) }}" class="flex min-h-11 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ $esim->isReady() ? __('QR code and install steps') : __('View your order') }}</a>
             </div>
         </section>
     @empty
-        <p class="rounded-lg border border-gray-200 bg-white p-6 text-gray-600">{{ __('You have no eSIMs yet.') }}</p>
+        <div class="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+            <p class="text-5xl leading-none" aria-hidden="true">&#x1F30D;</p>
+            <p class="mt-3 font-semibold text-dark">{{ __('You have no eSIMs yet.') }}</p>
+            <p class="mt-1 text-sm text-gray-600">{{ __('An eSIM you bought without signing in shows here once you sign in with the same mobile number or email.') }}</p>
+            @if($selling)<a href="{{ route('esim') }}" class="mt-4 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Buy an eSIM') }}</a>@endif
+        </div>
     @endforelse
 </div>
 @endsection

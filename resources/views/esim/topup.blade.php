@@ -8,10 +8,10 @@
     <header>
         <a href="{{ $order->customerUrl() }}" class="text-sm text-primary hover:underline">{{ __('Back to my eSIM') }}</a>
         <h1 class="mt-1 text-3xl font-bold text-dark">{{ __('Top up your eSIM') }}</h1>
-        <p class="mt-1 text-gray-600">{{ $esim->location_name ?: $esim->location_code }} · {{ __('Order :number', ['number' => $order->order_number]) }}</p>
+        <p class="mt-1 flex items-center gap-2 text-gray-600"><span class="text-2xl leading-none" aria-hidden="true">{{ $esim->flag() }}</span><span>{{ $esim->location_name ?: $esim->location_code }} · {{ __('Order :number', ['number' => $order->order_number]) }}</span></p>
     </header>
 
-    <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">@include('esim._usage', ['esim' => $esim])</section>
+    <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">@include('esim._usage', ['esim' => $esim])</section>
 
     @if($error)
         <p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $error }}</p>

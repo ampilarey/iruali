@@ -12,13 +12,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('vouchers', fn (Blueprint $table) => $table->boolean('for_esim')->default(false));
-        Schema::table('esim_locations', fn (Blueprint $table) => $table->string('note', 500)->nullable());
+        Schema::table('vouchers', function (Blueprint $table) {
+            $table->boolean('for_esim')->default(false);
+        });
+        Schema::table('esim_locations', function (Blueprint $table) {
+            $table->string('note', 500)->nullable();
+        });
     }
 
     public function down(): void
     {
-        Schema::table('vouchers', fn (Blueprint $table) => $table->dropColumn('for_esim'));
-        Schema::table('esim_locations', fn (Blueprint $table) => $table->dropColumn('note'));
+        Schema::table('vouchers', function (Blueprint $table) {
+            $table->dropColumn('for_esim');
+        });
+        Schema::table('esim_locations', function (Blueprint $table) {
+            $table->dropColumn('note');
+        });
     }
 };

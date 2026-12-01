@@ -24,6 +24,7 @@ class AdminNav
                 ['admin.dashboard', 'Dashboard', 'home'],
                 ['admin.inbox', 'Inbox', 'bell'],
                 ['admin.my-alerts', 'My alerts', 'chat'],
+                ['admin.esim', 'Travel eSIMs', 'phone'], // at the top: the phone's drawer folds the groups below away
             ],
             'Sales' => [
                 ['admin.orders', 'Orders', 'box'],
@@ -43,7 +44,6 @@ class AdminNav
                 ['admin.settlements', 'Settlements', 'bank'],
                 ['admin.exports', 'Exports', 'list'],
                 ['admin.gift-cards', 'Gift cards', 'gift'],
-                ['admin.esim', 'eSIM', 'phone'],
             ],
             'Shops & products' => [
                 ['admin.sellers', 'Sellers', 'store'],

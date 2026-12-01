@@ -147,6 +147,37 @@ class EsimOrder extends Model
         return count($parts) >= 3 ? [$parts[1], $parts[2]] : null;
     }
 
+    public function flag(): string
+    {
+        return EsimLocation::flagFor($this->location_code);
+    }
+
+    /**
+     * Links that open the phone's own "add eSIM" screen with this eSIM filled in, for someone reading the page on
+     * the phone they are installing it on (a phone cannot scan its own screen). Apple's and Google's own addresses:
+     * iOS 17.4 or newer, and recent Android phones; older ones use the QR code or type the codes in.
+     *
+     * @return array{ios: string, android: string}|null
+     */
+    public function installLinks(): ?array
+    {
+        $code = (string) $this->activation_code;
+        if (! str_starts_with($code, 'LPA:')) {
+            return null;
+        }
+
+        return [
+            'ios' => 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata='.rawurlencode($code),
+            'android' => 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata='.rawurlencode($code),
+        ];
+    }
+
+    /** Whole days until the plan ends (0 on its last day); null when it has not started or has ended. */
+    public function daysLeft(): ?int
+    {
+        return $this->plan_expires_at !== null && $this->plan_expires_at->isFuture() ? (int) floor(now()->diffInHours($this->plan_expires_at) / 24) : null;
+    }
+
     /** The QR code as an SVG picture, drawn here (nothing is loaded from another website). */
     public function qrSvg(int $size = 240): ?string
     {

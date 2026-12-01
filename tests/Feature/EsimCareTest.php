@@ -338,4 +338,21 @@ class EsimCareTest extends TestCase
         $support->roles()->attach(Role::firstOrCreate(['name' => 'support'], ['display_name' => 'Support'])->id);
         $this->actingAs($support)->withSession(['2fa_passed' => true])->post(route('admin.esim.orders.cancel', $esim))->assertForbidden();
     }
+
+    public function test_the_order_page_offers_to_install_on_the_phone_it_is_read_on_and_shows_days_left(): void
+    {
+        $customer = User::factory()->create(['email' => 'ali@example.mv']);
+        $esim = $this->issued($customer);
+
+        // Apple's and Google's own "add eSIM" addresses, carrying the activation code; the codes can be copied
+        $links = $esim->installLinks();
+        $this->assertStringStartsWith('https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=LPA%3A1%24', $links['ios']);
+        $this->assertStringStartsWith('https://esimsetup.android.com/esim_qrcode_provisioning?carddata=LPA%3A1%24', $links['android']);
+        $this->get(route('orders.show', $esim->order_id))->assertOk()->assertSee('data-esim-qr', false)->assertSee($links['ios'], false)->assertSee($links['android'], false)
+            ->assertSee('data-esim-copy', false)->assertSee('When you land')->assertSee("\u{1F1EE}\u{1F1F3}");
+
+        $this->profile = ['esimStatus' => 'IN_USE', 'smdpStatus' => 'ENABLED', 'orderUsage' => 100000000, 'totalVolume' => 1073741824, 'expiredTime' => now()->addDays(5)->addHours(3)->toIso8601String()];
+        $this->travel(16)->minutes();
+        $this->get(route('account.esims'))->assertOk()->assertSee('5 days left')->assertSee("\u{1F1EE}\u{1F1F3}");
+    }
 }

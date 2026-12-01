@@ -21,8 +21,14 @@ class EsimLocation extends Model
     /** The country's flag as an emoji (two regional-indicator letters); a globe for a region or anything else. */
     public function flag(): string
     {
-        $code = strtoupper((string) $this->code);
-        if ($this->isRegion() || ! preg_match('/^[A-Z]{2}$/', $code)) {
+        return $this->isRegion() ? "\u{1F30D}" : self::flagFor($this->code);
+    }
+
+    /** The flag emoji for a two-letter country code; a globe for anything else (a region's code, say). */
+    public static function flagFor(?string $code): string
+    {
+        $code = strtoupper((string) $code);
+        if (! preg_match('/^[A-Z]{2}$/', $code)) {
             return "\u{1F30D}";
         }
 

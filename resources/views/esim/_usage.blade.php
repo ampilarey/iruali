@@ -9,15 +9,20 @@
     $total = $esim->totalBytes();
     $used = min($total, (int) $esim->data_used);
     $percent = $total > 0 ? (int) round($used / $total * 100) : 0;
+    $daysLeft = $esim->daysLeft();
+    $showData = in_array($stage, ['in_use', 'used_up', 'expired'], true) || $used > 0;
 @endphp
-<div class="space-y-2 text-sm" data-esim-stage="{{ $stage }}">
-    <p><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $tone }}">{{ $label }}</span></p>
-    @if(in_array($stage, ['in_use', 'used_up', 'expired'], true) || $used > 0)
-        <div>
-            <div class="h-2 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label="{{ __(':used of :total used', ['used' => \App\Models\EsimOrder::bytesLabel($used), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}">
-                <div class="h-2 {{ $percent >= 90 ? 'bg-red-500' : 'bg-primary' }}" style="width: {{ max(2, $percent) }}%"></div>
+<div class="space-y-3 text-sm" data-esim-stage="{{ $stage }}">
+    <p><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $tone }}">{{ $label }}</span></p>
+    @if($showData)
+        <div class="rounded-xl bg-gray-50 p-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p class="text-gray-700"><span class="text-2xl font-bold text-dark">{{ \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()) }}</span> <span class="sr-only">{{ __(':left left of :total', ['left' => \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span><span aria-hidden="true">{{ __('left of :total', ['total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span></p>
+                @if($daysLeft !== null && $stage !== 'cancelled')<p class="font-semibold text-dark">{{ $daysLeft === 0 ? __('Last day') : trans_choice(':count day left|:count days left', $daysLeft, ['count' => $daysLeft]) }}</p>@endif
             </div>
-            <p class="mt-1 text-gray-700">{{ __(':left left of :total', ['left' => \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</p>
+            <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label="{{ __(':used of :total used', ['used' => \App\Models\EsimOrder::bytesLabel($used), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}">
+                <div class="h-2.5 rounded-full {{ $percent >= 90 ? 'bg-red-500' : 'bg-primary' }}" style="width: {{ max(2, $percent) }}%"></div>
+            </div>
         </div>
     @endif
     @if($esim->plan_expires_at && $stage !== 'cancelled')

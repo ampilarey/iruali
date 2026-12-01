@@ -100,6 +100,51 @@ class EsimAccessClient
         return array_values(array_filter((array) ($obj['esimList'] ?? []), 'is_array'));
     }
 
+    /**
+     * One eSIM as it is now at eSIM Access (status, data used, when it ends), by its esimTranNo.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function profile(string $esimTranNo): ?array
+    {
+        $obj = $this->post('/api/v1/open/esim/query', ['esimTranNo' => $esimTranNo, 'pager' => ['pageNum' => 1, 'pageSize' => 5]]);
+
+        return collect((array) ($obj['esimList'] ?? []))->first(fn ($p) => is_array($p) && (string) ($p['esimTranNo'] ?? '') === $esimTranNo);
+    }
+
+    /** Cancel an eSIM that was never installed: its cost returns to the balance. */
+    public function cancel(string $esimTranNo): void
+    {
+        $this->post('/api/v1/open/esim/cancel', ['esimTranNo' => $esimTranNo]);
+    }
+
+    /**
+     * The top-up plans this eSIM can take.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function topUpPackages(string $iccid): array
+    {
+        return $this->packages(['type' => 'TOPUP', 'iccid' => $iccid]);
+    }
+
+    /**
+     * Add a top-up plan to an eSIM. $transactionId is ours (sent again: the same top-up). $price is
+     * checked by eSIM Access. Returns the eSIM's new totals: expiredTime, totalVolume, totalDuration, orderUsage.
+     *
+     * @return array<string, mixed>
+     */
+    public function topUp(string $esimTranNo, string $packageCode, string $transactionId, int $price): array
+    {
+        return $this->post('/api/v1/open/esim/topup', ['esimTranNo' => $esimTranNo, 'packageCode' => $packageCode, 'transactionId' => $transactionId, 'amount' => (string) $price]);
+    }
+
+    /** Tell eSIM Access where to send its notifications (it tests the address first and refuses one that does not answer). */
+    public function saveWebhook(string $url): void
+    {
+        $this->post('/api/v1/open/webhook/save', ['webhook' => $url]);
+    }
+
     /** @return list<array<string, mixed>> */
     public function locations(): array
     {

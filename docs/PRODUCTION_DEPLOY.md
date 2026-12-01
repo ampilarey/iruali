@@ -317,6 +317,10 @@ under new orders and the commands `/orders`, `/today`, `/help`.
   code shows on the order page and a link is emailed. If it cannot be issued within 30 minutes (no
   balance, the plan gone, its cost above what was paid), the order is cancelled, the refund is raised
   (Admin → Orders, sent in BML's portal as usual) and the team is alerted.
+- **After the sale:** My Account → My eSIMs shows data left and when it ends; reminders go out at 100 MB
+  and at one day left; the customer can top up, and can cancel an eSIM never installed for a refund.
+  Admin → Travel eSIMs lists the eSIMs sold, with "Check" and "Cancel and refund", and has the button
+  that switches on eSIM Access's notifications (it sets the address in your eSIM Access account).
 - **Keep the eSIM Access balance topped up:** with no balance nothing can be issued and every sale
   ends as a refund.
 

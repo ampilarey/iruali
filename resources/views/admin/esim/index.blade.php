@@ -67,10 +67,53 @@
                         <input id="esim_featured" name="esim_featured" value="{{ old('esim_featured', $featured) }}" dir="ltr" class="{{ $field }}">
                         <p class="mt-1 text-xs text-gray-500">Codes in the order to show them, separated by commas.</p></div>
                 </div>
+                <div class="max-w-xs"><label for="esim_low_balance" class="block font-medium text-gray-700">Warn me when the balance is under (USD)</label>
+                    <input id="esim_low_balance" name="esim_low_balance" type="number" step="1" min="0" value="{{ old('esim_low_balance', $lowBalance) }}" class="{{ $field }}">
+                    <p class="mt-1 text-xs text-gray-500">A team alert (payment error), at most twice a day. A plan the balance cannot pay for is not sold.</p></div>
                 <label class="flex items-start gap-2"><input type="hidden" name="esim_enabled" value="0"><input type="checkbox" name="esim_enabled" value="1" @checked(old('esim_enabled', $enabled)) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
                     <span><span class="font-medium text-gray-900">Sell eSIMs to customers</span><span class="block text-xs text-gray-500">Leave off until you have tested a purchase yourself at /esim.</span></span></label>
                 <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save</button>
             </form>
+        </x-admin.fold>
+
+        <x-admin.fold title="eSIMs sold" flush :open="$sold->isNotEmpty()" id="esim-sold">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm sm:px-6">
+                <p class="text-gray-700">This month: <strong>{{ (int) ($month->sold ?? 0) }}</strong> sold · MVR {{ number_format((float) ($month->revenue ?? 0), 2) }} taken · MVR {{ number_format((float) ($month->cost ?? 0), 2) }} cost · <strong class="text-green-700">MVR {{ number_format((float) ($month->revenue ?? 0) - (float) ($month->cost ?? 0), 2) }} profit</strong> <span class="text-xs text-gray-500">(before card fees; GST is inside)</span></p>
+                @if($configured)
+                    <form method="POST" action="{{ route('admin.esim.notifications') }}">@csrf
+                        <button class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">{{ $notifications ? 'Notifications from eSIM Access: on (send again)' : 'Switch on notifications from eSIM Access' }}</button></form>
+                @endif
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500"><tr><th class="px-4 py-2">Order</th><th class="px-4 py-2">Plan</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Price</th><th class="px-4 py-2">Cost</th><th class="px-4 py-2"></th></tr></thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @forelse($sold as $row)
+                            @php $live = $row->isTopUp() ? null : $row; @endphp
+                            <tr data-esim-sold="{{ $row->id }}">
+                                <td class="px-4 py-2">@if($row->order)<a href="{{ route('admin.orders.show', $row->order) }}" class="text-primary-700 hover:underline">{{ $row->order->order_number }}</a>@endif<span class="block text-xs text-gray-500">{{ $row->created_at->format('j M H:i') }}</span></td>
+                                <td class="px-4 py-2 text-gray-900">{{ $row->isTopUp() ? 'Top-up: ' : '' }}{{ $row->package_name }}@if($row->iccid)<span class="block text-xs text-gray-500" dir="ltr">{{ $row->iccid }}</span>@endif</td>
+                                <td class="px-4 py-2 text-gray-700">{{ $row->status === 'ready' && $live ? str_replace('_', ' ', $live->stage()) : $row->status }}@if($live && $row->status === 'ready' && $live->data_used)<span class="block text-xs text-gray-500">{{ \App\Models\EsimOrder::bytesLabel($live->remainingBytes()) }} left</span>@endif @if($row->failure)<span class="block text-xs text-red-700">{{ $row->failure }}</span>@endif</td>
+                                <td class="px-4 py-2 text-gray-900">MVR {{ number_format((float) $row->price, 2) }}</td>
+                                <td class="px-4 py-2 text-gray-700">MVR {{ number_format((float) $row->cost, 2) }}</td>
+                                <td class="px-4 py-2">
+                                    <div class="flex flex-wrap gap-2">
+                                        @if(in_array($row->status, ['ready', 'ordering'], true))
+                                            <form method="POST" action="{{ route('admin.esim.orders.refresh', $row) }}">@csrf<button class="rounded-lg border border-gray-300 bg-white px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50">Check</button></form>
+                                        @endif
+                                        @if($live && $live->looksUnused())
+                                            <form method="POST" action="{{ route('admin.esim.orders.cancel', $row) }}" data-confirm="Cancel this eSIM and refund the customer?">@csrf<button class="rounded-lg border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">Cancel and refund</button></form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">No eSIMs sold yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <p class="px-4 py-3 text-xs text-gray-500 sm:px-6">The last 30. "Cancel and refund" is offered for an eSIM that was never installed: eSIM Access is asked first, the cost comes back to your balance and the customer's refund is raised on the order (sent from BML's portal as usual).</p>
         </x-admin.fold>
 
         <x-admin.fold title="Plans" flush :open="true" id="esim-plans">

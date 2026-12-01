@@ -43,6 +43,9 @@ class EsimPurchaseTest extends TestCase
 
     protected int $currentPrice = 20000;
 
+    /** iruali's balance at eSIM Access (1/10,000 USD) */
+    protected int $balance = 500000;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -61,6 +64,7 @@ class EsimPurchaseTest extends TestCase
                     'esimTranNo' => '26120100009', 'orderNo' => 'B26120100001', 'iccid' => '8943108170000775671', 'ac' => 'LPA:1$rsp-eu.redteamobile.com$43DE23C67EE747BCAD6B63E8B67B261F',
                     'qrCodeUrl' => 'https://p.qrsim.net/abc.png', 'smdpStatus' => 'RELEASED', 'esimStatus' => 'GOT_RESOURCE', 'expiredTime' => '2027-05-29T18:34:17+0000', 'totalVolume' => 1073741824,
                 ]]]]),
+                str_contains($url, '/balance/query') => Http::response(['success' => true, 'obj' => ['balance' => $this->balance]]),
                 str_contains($url, '/package/list') => Http::response(['success' => true, 'obj' => ['packageList' => [['packageCode' => 'IN1', 'slug' => 'IN_1_7', 'price' => $this->currentPrice, 'currencyCode' => 'USD']]]]),
                 default => $error('000001'),
             };
@@ -137,7 +141,7 @@ class EsimPurchaseTest extends TestCase
         $part = SellerOrder::where('order_id', $order->id)->sole();
         $this->assertSame([$this->shop->id, 0.0], [$part->seller_id, (float) $part->commission_amount]);
         // Nothing is bought from eSIM Access before the payment
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'api.esimaccess.com'));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/esim/order'));
 
         app(PaymentService::class)->confirm($order);
         $esim->refresh();
@@ -162,7 +166,7 @@ class EsimPurchaseTest extends TestCase
         // A second confirmation (the webhook after the return) buys nothing more
         app(PaymentService::class)->confirm($order->fresh());
         app(EsimProvisioner::class)->advance($esim->fresh());
-        Http::assertSentCount(count(Http::recorded(fn ($r) => ! str_contains($r->url(), '/esim/order'))) + 1);
+        $this->assertSame(1, Http::recorded(fn ($r) => str_contains($r->url(), '/esim/order'))->count());
         // It cannot be sent back, and the finished order cannot simply be cancelled
         $this->assertFalse(app(\App\Services\OrderService::class)->canTransition($order->fresh(), 'cancelled'));
     }
@@ -262,6 +266,6 @@ class EsimPurchaseTest extends TestCase
         $this->assertTrue(app(\App\Services\OrderService::class)->updateOrderStatus($esim->order, 'cancelled'));
         $this->assertSame('cancelled', $esim->fresh()->status);
         app(EsimProvisioner::class)->advance($esim->fresh());
-        Http::assertNotSent(fn ($r) => str_contains($r->url(), 'api.esimaccess.com'));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/esim/order'));
     }
 }

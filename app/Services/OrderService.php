@@ -569,6 +569,11 @@ class OrderService
 
     public function canTransition(Order $order, string $status): bool
     {
+        // An eSIM that was never installed and has just been cancelled at eSIM Access (EsimCare::cancelUnused()):
+        // its finished order is cancelled too, which raises the refund
+        if ($status === 'cancelled' && $order->status !== 'cancelled' && $order->isEsimOrder() && $order->esim?->status === \App\Models\EsimOrder::CANCELLED && $order->esim->cancelled_at !== null) {
+            return true;
+        }
         // Once a shop has sent its part, the order can't be cancelled as a whole (use a return instead).
         if ($status === 'cancelled' && app(FulfilmentService::class)->anyPartSent($order)) {
             return false;

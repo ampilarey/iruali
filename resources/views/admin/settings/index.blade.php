@@ -30,6 +30,29 @@
             </div>
         @endif
 
+        {{-- Settings that live on their own page: the owner looks for them here --}}
+        @php
+            $ownPages = array_filter([
+                ['admin.esim', 'Travel eSIMs', 'eSIM Access keys, prices and margin, destinations'],
+                ['admin.telegram', 'Telegram', 'The bot and who gets which alerts'],
+            ], fn ($l) => Route::has($l[0]) && \App\Support\StaffAccess::can($l[0]));
+        @endphp
+        @if($ownPages)
+            <ul class="mb-3 space-y-3" data-settings-pages>
+                @foreach($ownPages as [$route, $label, $hint])
+                    <li>
+                        <a href="{{ route($route) }}" class="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 shadow-sm hover:bg-gray-50">
+                            <span class="min-w-0">
+                                <span class="block font-semibold text-gray-900">{{ $label }}</span>
+                                <span class="block text-xs text-gray-500">{{ $hint }}</span>
+                            </span>
+                            <span class="shrink-0 text-sm font-medium text-primary-700">Open</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
         <form method="POST" action="{{ route('admin.settings.update') }}" class="space-y-3">
             @csrf
             @method('PUT')

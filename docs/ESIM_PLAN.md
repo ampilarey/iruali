@@ -4,7 +4,7 @@ Status (2026-12-01): the owner agreed to the plan and every recommendation in it
 Travel eSIMs; the owner's real account connected and its plans loaded on 2026-12-01), and the shop itself:
 `/esim`, a destination's plans, checkout through BML as a guest or signed in, the eSIM bought from eSIM
 Access when the order is paid, and the QR code on the order page. The owner's first real purchase
-(Saudi Arabia 1 GB, 2026-12-01) was issued within a minute. **Step 3 is built too**, except daily plans.
+(Saudi Arabia 1 GB, 2026-12-01) was issued within a minute. **Step 3 is built too**, except daily plans. Selling is still off until the owner ticks "Sell eSIMs to customers".
 
 Step 3, as built:
 - **My Account → My eSIMs** and the order page: not installed / installed / in use / used up / ended, data
@@ -26,7 +26,29 @@ Step 3, as built:
 **Not built: daily plans** (a fresh amount each day). How eSIM Access charges for them (per day, with a
 discount by length) could not be confirmed from its documentation, and a wrong cost would mean selling
 at a loss; to be done after one is bought by hand in the eSIM Access console and its charge checked.
-Also not built: wallet, points and vouchers on eSIMs; eSIMs with a phone number; a second wholesaler.
+Also not built: the wallet and points on eSIMs; eSIMs with a phone number; a second wholesaler.
+
+Added after step 3 (2026-12-02), from the owner's use of the live site and a comparison with dhas.mv:
+- **Finding it:** Travel eSIMs is in the admin menu, the dashboard shortcuts and at the top of Admin →
+  Settings; while selling is on, `/esim` is in the shop's top bar, phone menu and footer.
+- **`/esim`:** a hero, popular destinations and regional plans as cards, every country with its flag (an
+  emoji from the code), a count and search, "How it works" and a list of phones that usually support eSIM.
+- **A destination's page:** a picker (network where there is a choice, data, how long) with a "Your plan"
+  box; each choice ticks the plan's own radio button, so the form works without JavaScript.
+- **Sale:** `esim_sale_percent` (Admin → Travel eSIMs): the usual price crossed out, a "% off" badge with
+  what the sale really takes off that plan after rounding, never under the cost. Not on top-ups.
+- **Promo codes:** a voucher marked "For travel eSIMs" (`vouchers.for_esim`) works on the eSIM page and
+  nowhere else; ordinary and automatic vouchers do not work on eSIMs.
+- **Coverage note** per destination (`esim_locations.note`), written in Admin, kept through a refresh.
+- **Guest purchases:** a guest's eSIM joins the account that has proven the mobile number or email typed
+  at checkout (on sign-in and on My eSIMs), and fills that account's empty name and email (the email
+  unproven). Ordinary guest orders are still matched by proven email only.
+- The hidden products behind eSIM and gift-card orders (`Product::SYSTEM_SLUGS`) are not listed or approved.
+
+**One wholesaler only.** The catalogue, ordering, top-ups, cancelling and the balance call eSIM Access
+directly, and plans and eSIMs sold carry no wholesaler mark. A second one needs a common layer, a mark on
+both tables, its own client and its own keys, balance and margin in Admin: about the size of step 1. To be
+shaped around a second real API once the owner has an account with one.
 
 Earlier note: selling was off until the owner had made a test purchase (an admin can open `/esim` and buy while it is off).
 
@@ -165,8 +187,9 @@ Dhivehi and phone layout as everywhere on the site.
    purchase (cancelled unused).
 4. **Step 3: after the sale.** My eSIMs with usage, top-ups, the webhook, low-data and expiry
    reminders, cancel-and-refund, low-balance alerts, reports.
-5. **Later:** a second wholesaler for more network choices (the code is written so one can be
-   added), eSIMs with a phone number, an install link that opens the phone's eSIM settings directly.
+5. **Later:** a second wholesaler for more network choices or plans with calls (not prepared for in
+   the code: see "One wholesaler only" above), eSIMs with a phone number, an install link that opens the
+   phone's eSIM settings directly.
 
 Each step is a pull request with tests, checked at phone width.
 

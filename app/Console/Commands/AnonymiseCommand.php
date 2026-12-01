@@ -37,6 +37,7 @@ class AnonymiseCommand extends Command
         'personal_access_tokens.*', 'sessions.*', 'password_reset_tokens.*', 'otps.*',
         'push_subscriptions.*', 'social_accounts.*',
         'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', // a staging copy must never message real chats
+        'esim_orders.*', // customers' eSIMs (activation codes): never on a staging copy
         'orders.shipping_address', 'orders.shipping_city', 'orders.shipping_phone', 'orders.shipping_zip',
         'orders.guest_email', 'orders.guest_name', 'orders.gift_receiver_name', 'orders.gift_receiver_phone', 'orders.gift_message',
         'orders.buyer_business_name', 'orders.buyer_tin', 'orders.buyer_business_address',
@@ -231,6 +232,7 @@ class AnonymiseCommand extends Command
         }
         // ...nor post as the live bot or to the team's real group
         \App\Models\Setting::set(['telegram_bot_token' => '', 'telegram_chat_id' => '', 'telegram_channel_id' => '', 'telegram_update_offset' => '', 'telegram_mode' => 'poll', 'telegram_webhook_secret' => '']);
+        DB::table('esim_orders')->delete();
         // ...nor buy eSIMs with the live keys
         \App\Models\Setting::set(['esim_access_code' => '', 'esim_secret_key' => '', 'esim_enabled' => 0]);
         DB::table('social_accounts')->whereNotIn('user_id', $staffIds)->delete();

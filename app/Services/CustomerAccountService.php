@@ -170,6 +170,8 @@ class CustomerAccountService
 
         DB::transaction(function () use ($user, $by, $reason, $email, $phones, $requestProducts) {
             $erasedEmail = 'erased-'.$user->id.'@iruali.invalid';
+            // Their travel eSIMs: the order stays (it is a sale), the codes that install the eSIM do not
+            DB::table('esim_orders')->where('user_id', $user->id)->update(['activation_code' => null, 'qr_code_url' => null, 'iccid' => null]);
             // Their Telegram chat and what was sent to it
             DB::table('telegram_messages')->whereIn('telegram_link_id', DB::table('telegram_links')->where('user_id', $user->id)->select('id'))->delete();
             foreach (['addresses', 'social_accounts', 'push_subscriptions', 'business_profiles', 'customer_notes', 'carts', 'telegram_links', 'telegram_connect_codes'] as $table) {

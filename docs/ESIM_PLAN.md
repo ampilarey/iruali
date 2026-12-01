@@ -1,8 +1,19 @@
 # Travel eSIMs on iruali: plan
 
-Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Step 0 (iruali's own
-shop) and step 1 (the connection, the plan list and pricing: Admin → eSIM) are built.** Steps 2 and 3
-(what customers see and buy) are not built yet, so nothing is on sale.
+Status (2026-12-01): the owner agreed to the plan and every recommendation in it. **Steps 0, 1 and 2 are built:** iruali's own shop, the connection with the plan list and pricing (Admin →
+Travel eSIMs; the owner's real account connected and its plans loaded on 2026-12-01), and the shop itself:
+`/esim`, a destination's plans, checkout through BML as a guest or signed in, the eSIM bought from eSIM
+Access when the order is paid, and the QR code on the order page. Selling is off until the owner has made
+a test purchase (an admin can open `/esim` and buy while it is off). Step 3 is not built.
+
+Built differently from this plan in step 2:
+- Only **fixed-data plans** are sold. Daily plans (a fresh amount each day) come with step 3.
+- **Card (BML) only.** The wallet, loyalty points to spend and vouchers are not offered on eSIMs yet.
+- **"Refunded automatically"** means: the order is cancelled, the refund is raised for the team and
+  everyone is told at once. The card refund itself is sent by the team in BML's portal, as for every
+  cancelled paid order (BML has no refund API here).
+- The QR code is drawn on iruali's own page from the activation code; nothing is loaded from eSIM
+  Access's image site. The codes are not put in the email: it links to the order page.
 
 The owner has a reseller account at **eSIM Access** and wants to sell travel eSIMs to Maldivians going
 abroad, starting with Saudi Arabia, India, Malaysia and Sri Lanka. The margin is set in Admin later.

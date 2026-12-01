@@ -34,6 +34,11 @@ class ReturnService
      */
     public function canRequest(SellerOrder $part, User $user): bool
     {
+        // A travel eSIM is not something that can be sent back
+        if ($part->order?->isEsimOrder()) {
+            return false;
+        }
+
         return $part->order?->user_id === $user->id
             && $part->order->payment_status === 'paid' // nothing to give back yet on an unpaid order (pay later, cash not recorded)
             && $part->status === 'delivered'

@@ -326,6 +326,12 @@ class PaymentService
 
         app(OrderService::class)->awardRewards($order->fresh());
         app(GiftCardService::class)->issueForOrder($order); // a paid gift-card order sends the card
+        // A travel eSIM order: the eSIM is bought from eSIM Access now. Nobody packs it, so no shop is
+        // told, and the customer hears "payment received" and then "your eSIM is ready"
+        if ($order->isEsimOrder()) {
+            app(OrderNotifier::class)->placedOnce($order, customer: false, shops: false);
+            app(\App\Services\Esim\EsimProvisioner::class)->paid($order);
+        }
         // A card order is announced only now that it is paid: its "we have your order" message is the
         // confirmation (one SMS, not two). An order announced earlier gets "payment received".
         if (app(OrderNotifier::class)->placedOnce($order)) {

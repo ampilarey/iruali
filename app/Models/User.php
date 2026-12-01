@@ -874,11 +874,38 @@ class User extends Authenticatable implements HasLocalePreference
                 ->filter(fn (Order $order) => \App\Services\Sms\PhoneNumber::normalize($order->shipping_phone) === $phone);
             $ids = array_merge($ids, $byPhone->pluck('id')->all());
         }
-        if ($ids === []) {
-            return;
+        if ($ids !== []) {
+            Order::whereIn('id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
+            EsimOrder::whereIn('order_id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
         }
-        Order::whereIn('id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
-        EsimOrder::whereIn('order_id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
+        // An account opened with just an SMS code has no name or email: what they typed when buying an eSIM fills the gaps
+        if (blank($this->name) || blank($this->email)) {
+            $typed = Order::where('user_id', $this->id)->whereHas('esim')->whereNotNull('guest_email')->latest('id')->first(['id', 'guest_name', 'guest_email']);
+            if ($typed) {
+                $this->fillMissingContact($typed->guest_name, $typed->guest_email);
+            }
+        }
+    }
+
+    /**
+     * The name and email typed at a checkout, kept on the account where it has none. The email is not proven by
+     * this (emailIsUnproven() covers that), and one that another account already has is left alone.
+     */
+    public function fillMissingContact(?string $name, ?string $email): void
+    {
+        $name = trim((string) $name);
+        $email = mb_strtolower(trim((string) $email));
+        $fill = [];
+        if (blank($this->name) && $name !== '') {
+            $fill['name'] = mb_substr($name, 0, 120);
+        }
+        if (blank($this->email) && filter_var($email, FILTER_VALIDATE_EMAIL) && ! self::withTrashed()->where('email', $email)->exists()) {
+            $fill['email'] = $email;
+            $fill['email_verified_at'] = null;
+        }
+        if ($fill !== []) {
+            $this->forceFill($fill)->save();
+        }
     }
 
     /**

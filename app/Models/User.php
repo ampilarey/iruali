@@ -855,12 +855,30 @@ class User extends Authenticatable implements HasLocalePreference
         $this->tokens()->delete();
     }
 
-    /** Orders placed as a guest with this account's email show under My Orders: only once the email is proven. */
+    /**
+     * Orders placed as a guest come to the account: those with its email, once the email is proven, and travel
+     * eSIMs bought with its mobile number, once the number is proven (an eSIM has no delivery, so the mobile
+     * typed at checkout is the buyer's own; on an ordinary order it may be whoever receives the parcel).
+     */
     public function attachGuestOrders(): void
     {
+        $ids = [];
         if ($this->isEmailVerified() && filled($this->email)) {
-            Order::whereNull('user_id')->where('guest_email', mb_strtolower((string) $this->email))->update(['user_id' => $this->id]);
+            $ids = Order::whereNull('user_id')->where('guest_email', mb_strtolower((string) $this->email))->pluck('id')->all();
         }
+        $phone = $this->isPhoneVerified() ? \App\Services\Sms\PhoneNumber::normalize($this->phone) : null;
+        if ($phone) {
+            $byPhone = Order::whereNull('user_id')->whereHas('esim')
+                ->whereRaw("REPLACE(REPLACE(REPLACE(shipping_phone, ' ', ''), '-', ''), '+', '') LIKE ?", ['%'.substr($phone, -7)])
+                ->get(['id', 'shipping_phone'])
+                ->filter(fn (Order $order) => \App\Services\Sms\PhoneNumber::normalize($order->shipping_phone) === $phone);
+            $ids = array_merge($ids, $byPhone->pluck('id')->all());
+        }
+        if ($ids === []) {
+            return;
+        }
+        Order::whereIn('id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
+        EsimOrder::whereIn('order_id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
     }
 
     /**

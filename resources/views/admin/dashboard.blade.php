@@ -59,6 +59,9 @@
     @php
         $badge = fn ($n, $word) => $n > 0 ? $n.' '.$word : null;
         $shortcuts = [];
+        if ($can('admin.esim')) {
+            $shortcuts[] = ['admin.esim', 'eSIMs', 'phone', null];
+        }
         if ($can('admin.returns')) {
             $openReturns = \App\Models\ReturnRequest::whereIn('status', ['requested', 'approved'])->count() + \App\Models\Order::where('refund_status', 'due')->count();
             $shortcuts[] = ['admin.returns', 'Returns', 'return', $badge($openReturns, 'open')];

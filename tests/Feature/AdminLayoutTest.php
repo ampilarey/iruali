@@ -73,4 +73,15 @@ class AdminLayoutTest extends TestCase
         // ...which opens for staff, with the password change
         $this->get(route('account'))->assertOk()->assertSee('data-password-form', false);
     }
+
+    public function test_the_dashboard_shortcuts_lead_to_travel_esims_for_an_admin_only(): void
+    {
+        $shortcuts = fn (string $html) => substr($html, (int) strpos($html, 'id="shortcuts"'), 6000);
+
+        $admin = $this->actingAs($this->staff('admin'))->get(route('admin.dashboard'))->assertOk()->getContent();
+        $this->assertStringContainsString(route('admin.esim'), $shortcuts($admin));
+
+        $support = $this->actingAs($this->staff('support'))->get(route('admin.dashboard'))->assertOk()->getContent();
+        $this->assertStringNotContainsString(route('admin.esim'), $shortcuts($support));
+    }
 }

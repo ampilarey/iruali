@@ -160,7 +160,7 @@ class AdminController extends Controller
     {
         $this->checkAdminRole();
 
-        $products = Product::with(['category', 'seller'])->paginate(10);
+        $products = Product::notSystem()->with(['category', 'seller'])->paginate(10);
 
         return view('admin.products.index', compact('products'));
     }
@@ -171,7 +171,7 @@ class AdminController extends Controller
 
         $product = Product::findOrFail($id);
         // A customer's item request product is never put on sale (Admin → Item requests)
-        abort_if($product->item_request_id !== null, 404);
+        abort_if($product->item_request_id !== null || $product->isSystem(), 404);
         if (app(\App\Services\OnboardingService::class)->blocksActivation($product->seller)) {
             return redirect()->back()->with('error', __('This shop has not completed its checklist yet (logo, banner, about, phone, delivery, bank account, a product), so its products cannot go live.'));
         }

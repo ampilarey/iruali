@@ -22,6 +22,7 @@ class ProductController extends Controller
     {
         $products = CurrentShop::get()->products()
             ->whereNull('item_request_id') // customers' item requests are run from Admin → Item requests
+            ->notSystem()
             ->with(['category', 'variants', 'pendingChange'])
             ->when($request->filled('q'), function ($q) use ($request) {
                 $term = '%'.$request->q.'%';

@@ -121,7 +121,21 @@ class EsimPurchaseTest extends TestCase
         $this->get(route('esim.show', 'in'))->assertOk()->assertSee('eSIM for India')->assertSee('1 GB')->assertSee('MVR 40.00')->assertSee('Airtel')
             ->assertDontSee('MVR 20.00')->assertDontSee('data-esim-plan="'.EsimPackage::where('package_code', 'INOFF')->value('id').'"', false);
         $this->get(route('esim.show', 'zz'))->assertNotFound();
-        $this->get(route('home'))->assertSee(route('esim'), false);
+        $this->get(route('home'))->assertSee(route('esim'), false)->assertSee('data-esim-link', false); // in the menus, not only the footer
+    }
+
+    public function test_the_hidden_product_behind_esim_orders_is_not_listed_or_approved_as_a_product(): void
+    {
+        $product = app(\App\Services\Esim\EsimOrderService::class)->product();
+        $admin = User::factory()->create(['two_factor_enabled' => true]);
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+
+        $this->actingAs($admin)->withSession(['2fa_passed' => true])->get(route('admin.products'))->assertOk()
+            ->assertViewHas('products', fn ($list) => ! $list->contains('id', $product->id));
+        $this->post(route('admin.products.approve', $product->id))->assertNotFound();
+        $this->assertFalse(\App\Models\Product::notSystem()->whereKey($product->id)->exists());
+        $this->assertTrue($product->isSystem());
+        $this->assertFalse((bool) $product->fresh()->is_active);
     }
 
     public function test_a_guest_buys_a_plan_pays_and_gets_the_qr_code_on_the_order_page(): void

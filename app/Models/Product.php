@@ -234,6 +234,19 @@ class Product extends Model
         return $this->stock_quantity > 0;
     }
 
+    /** Products that only give an order line its seller (gift cards, travel eSIMs): never listed, edited or approved. */
+    public const SYSTEM_SLUGS = ['gift-card', 'travel-esim'];
+
+    public function isSystem(): bool
+    {
+        return in_array($this->slug, self::SYSTEM_SLUGS, true);
+    }
+
+    public function scopeNotSystem($query)
+    {
+        return $query->whereNotIn('slug', self::SYSTEM_SLUGS);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

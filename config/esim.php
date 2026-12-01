@@ -26,4 +26,8 @@ return [
 
     // Shown first on /esim until the owner chooses (Admin → eSIM)
     'featured' => ['SA', 'IN', 'MY', 'LK'],
+
+    // Where Maldivians travel most, in this order: the first countries of "All destinations" on /esim, before
+    // "Show all" is pressed (the featured ones are already shown above as cards). The rest follow A to Z.
+    'common' => ['LK', 'IN', 'MY', 'TH', 'SG', 'AE', 'SA', 'TR', 'ID', 'CN', 'QA', 'GB', 'AU', 'JP', 'EG', 'BD', 'NP', 'PK'],
 ];

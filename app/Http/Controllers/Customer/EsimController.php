@@ -40,6 +40,9 @@ class EsimController extends Controller
         $withPlans = EsimPackage::sellable()->where('data_type', 1)->distinct()->pluck('location_code')->all();
         $locations = EsimLocation::where('available', true)->whereIn('code', $withPlans)->orderBy('name')->get();
         $featured = collect(EsimCatalogue::featured())->map(fn (string $code) => $locations->firstWhere('code', $code))->filter()->values();
+        // The country list starts with where Maldivians travel most (those not already shown as cards), then A to Z
+        $common = array_flip(array_values(array_diff((array) config('esim.common'), $featured->pluck('code')->all())));
+        $locations = $locations->sortBy(fn (EsimLocation $l) => [$common[$l->code] ?? PHP_INT_MAX, $l->name])->values();
 
         return view('esim.index', [
             'featured' => $featured,

@@ -117,6 +117,24 @@ class EsimCareTest extends TestCase
         $this->get(route('orders.show', $esim->order_id))->assertOk()->assertSee('data-esim-qr', false);
     }
 
+    public function test_an_account_opened_with_an_sms_code_takes_the_name_and_email_typed_when_buying(): void
+    {
+        $esim = $this->issued(); // a guest: Hawwa Ali, hawwa@example.mv, 7771234
+        $owner = User::factory()->create(['name' => '', 'email' => null, 'phone' => '+9607771234', 'phone_verified_at' => now()]);
+
+        $this->actingAs($owner)->get(route('account.esims'))->assertOk()->assertSee('India');
+        $owner->refresh();
+        $this->assertSame(['Hawwa Ali', 'hawwa@example.mv', null], [$owner->name, $owner->email, $owner->email_verified_at]); // the email is not proven by this
+
+        // A name and email already on the account stay; an email another account has is not taken
+        $named = User::factory()->create(['name' => 'Someone Else', 'email' => 'else@example.mv']);
+        $named->fillMissingContact('Hawwa Ali', 'new@example.mv');
+        $this->assertSame(['Someone Else', 'else@example.mv'], [$named->fresh()->name, $named->fresh()->email]);
+        $bare = User::factory()->create(['name' => '', 'email' => null]);
+        $bare->fillMissingContact('Bare', 'else@example.mv');
+        $this->assertSame(['Bare', null], [$bare->fresh()->name, $bare->fresh()->email]);
+    }
+
     public function test_signing_in_brings_guest_esims_bought_with_the_proven_email_and_leaves_ordinary_orders_by_mobile_alone(): void
     {
         $esim = $this->issued();

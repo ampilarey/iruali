@@ -104,6 +104,8 @@ class EsimController extends Controller
         if (! $guest && blank($request->user()->email) && filled($data['email'] ?? null)) {
             $order->forceFill(['guest_email' => mb_strtolower(trim((string) $data['email']))])->save();
         }
+        // An account opened with just an SMS code: the name and email typed here are kept on it
+        $request->user()?->fillMissingContact($data['name'] ?? null, $data['email'] ?? null);
 
         try {
             return redirect()->away($payments->startBmlPayment($order));

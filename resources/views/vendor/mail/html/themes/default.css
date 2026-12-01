@@ -39,7 +39,7 @@ a img {
 
 h1 {
     color: #0F2A3A;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: bold;
     margin-top: 0;
     text-align: left;
@@ -98,7 +98,7 @@ img {
 /* Header */
 
 .header {
-    padding: 25px 0;
+    padding: 28px 0 20px;
     text-align: center;
 }
 
@@ -136,10 +136,10 @@ img {
     -premailer-cellspacing: 0;
     -premailer-width: 570px;
     background-color: #ffffff;
-    border-color: #e8e5ef;
-    border-radius: 2px;
-    border-width: 1px;
-    box-shadow: 0 2px 0 rgba(0, 0, 150, 0.025), 2px 4px 0 rgba(0, 0, 150, 0.015);
+    border: 1px solid #DCE6E3;
+    border-top: 4px solid #0B7A70;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(15, 42, 58, 0.06);
     margin: 0 auto;
     padding: 0;
     width: 570px;
@@ -174,13 +174,14 @@ img {
 }
 
 .footer p {
-    color: #b0adc5;
+    color: #6B7F88;
     font-size: 12px;
+    margin: 0 0 6px;
     text-align: center;
 }
 
 .footer a {
-    color: #b0adc5;
+    color: #0B7A70;
     text-decoration: underline;
 }
 
@@ -228,7 +229,9 @@ img {
 
 .button {
     -webkit-text-size-adjust: none;
-    border-radius: 4px;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 600;
     color: #fff;
     display: inline-block;
     overflow: hidden;
@@ -238,10 +241,10 @@ img {
 .button-blue,
 .button-primary {
     background-color: #0B7A70;
-    border-bottom: 8px solid #0B7A70;
-    border-left: 18px solid #0B7A70;
-    border-right: 18px solid #0B7A70;
-    border-top: 8px solid #0B7A70;
+    border-bottom: 12px solid #0B7A70;
+    border-left: 26px solid #0B7A70;
+    border-right: 26px solid #0B7A70;
+    border-top: 12px solid #0B7A70;
 }
 
 .button-green,

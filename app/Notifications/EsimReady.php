@@ -40,6 +40,7 @@ class EsimReady extends Notification implements ShouldQueue
             ->subject(__('Your travel eSIM is ready: :plan', ['plan' => $esim->package_name]))
             ->greeting(__('Hello :name,', ['name' => $notifiable->name ?? $order->customerName() ?? '']))
             ->line(__('Your eSIM for :place is ready (:data, :days days). Open your order to see the QR code and how to install it.', ['place' => $esim->location_name ?: $esim->location_code, 'data' => $esim->dataLabel(), 'days' => $esim->duration]))
+            ->line('**'.$esim->flag().' '.($esim->location_name ?: $esim->location_code).' · '.$esim->dataLabel().' · '.trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]).'**')
             ->action(__('Open my eSIM'), $order->customerUrl())
             ->line($esim->active_type === 1
                 ? __('Install it only after you arrive: this plan\'s days start counting as soon as it is installed.')

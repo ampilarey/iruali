@@ -3721,5 +3721,18 @@
     "The eSIM could not be cancelled right now. Please try again in a few minutes.": "މިވަގުތު އީސިމް ކެންސަލް ނުކުރެވުނު. މިނެޓުކޮޅެއްފަހުން އަލުން މަސައްކަތްކުރައްވާ.",
     "This eSIM cannot be topped up.": "މި އީސިމް ޓޮޕް-އަޕް ނުކުރެވޭނެ.",
     "Travel eSIMs are not available right now. Please try again later.": "މިވަގުތު ޓްރެވަލް އީސިމް ލިބޭކަށް ނެތް. ފަހުން އަލުން މަސައްކަތްކުރައްވާ.",
-    "Top-up": "ޓޮޕް-އަޕް"
+    "Top-up": "ޓޮޕް-އަޕް",
+    "Mobile data abroad, ready before you fly": "ރާއްޖެއިން ބޭރުގައި މޯބައިލް ޑޭޓާ، ފުރުމުގެ ކުރިން ތައްޔާރު",
+    "Choose where you are going, pick a plan, and get your QR code as soon as you pay.": "ދާ ތަން ހޮވާ، ޕްލޭނެއް ހޮވާ، ފައިސާ ދެއްކުމާއެކު ކިއުއާރް ކޯޑު ލިބޭނެ.",
+    "My eSIMs & top up": "އަހަރެންގެ އީސިމްތައް އަދި ޓޮޕްއަޕް",
+    "Regional & global": "ސަރަހައްދީ އަދި ގްލޯބަލް",
+    "Choose": "ހޮވާ",
+    "Pick your destination and a plan.": "ދާ ތަނާއި ޕްލޭނެއް ހޮވާ.",
+    "Pay": "ފައިސާ ދައްކާ",
+    "By card, on Bank of Maldives' secure page.": "ކާޑުން، ބޭންކް އޮފް މޯލްޑިވްސްގެ ރައްކާތެރި ޞަފްޙާގައި.",
+    "Get your QR code": "ކިއުއާރް ކޯޑު ލިބޭ",
+    "On your order page and by email, usually within a minute.": "އޯޑަރު ޞަފްޙާއިންނާއި އީމެއިލުން، އާންމުކޮށް މިނެޓެއްގެ ތެރޭ.",
+    "Scan the QR code on Wi-Fi. Add more data later from My eSIMs.": "ވައިފައިގައި ކިއުއާރް ކޯޑު ސްކޭންކުރޭ. ފަހުން އަހަރެންގެ އީސިމްތަކުން އިތުރު ޑޭޓާ އިތުރުކުރެވޭނެ.",
+    "Does your phone support eSIM?": "ތިބާގެ ފޯނު އީސިމް ސަޕޯޓްކުރޭތަ؟",
+    "Calls work through WhatsApp, Viber and similar apps.": "ކޯލުކުރެވޭނީ ވަޓްސްއެޕް، ވައިބަރ ފަދަ އެޕްތަކުން."
 }

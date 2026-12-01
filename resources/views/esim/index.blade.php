@@ -3,26 +3,37 @@
 @section('title', __('Travel eSIMs').' - iruali')
 
 @section('content')
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-8">
-    @if($preview)
+{{-- Phone first: a hero with the two things people come back for, the owner's featured destinations and the
+     multi-country plans as rows that slide sideways (the page itself never does), then every country with a search box. --}}
+@if($preview)
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
         <div class="rounded-lg border border-sun bg-sun-soft px-4 py-3 text-sm text-sun-ink">Preview: eSIMs are not on sale yet. Only admins see this page (Admin → Travel eSIMs → "Sell eSIMs to customers").</div>
-    @endif
+    </div>
+@endif
 
-    <header>
-        <h1 class="text-3xl font-bold text-dark">{{ __('Travel eSIMs') }}</h1>
-        <p class="mt-2 text-gray-600">{{ __('Mobile data abroad without changing your SIM. Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
-        <p class="mt-2 text-sm text-gray-500">{{ __('Your phone must support eSIM and must not be locked to one operator. Dial *#06#: if you see an EID number, your phone supports eSIM.') }}</p>
-    </header>
+<section class="bg-primary text-white" data-esim-hero>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        <p class="text-sm font-semibold uppercase tracking-wider text-white/80">{{ __('Travel eSIMs') }}</p>
+        <h1 class="mt-1 text-3xl font-bold leading-tight lg:text-4xl">{{ __('Mobile data abroad, ready before you fly') }}</h1>
+        <p class="mt-3 max-w-2xl text-white/90">{{ __('Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
+        <div class="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
+            <a href="#esim-how" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="help" class="w-4 h-4" />{{ __('How it works') }}</a>
+            <a href="{{ route('account.esims') }}" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="phone" class="w-4 h-4" />{{ __('My eSIMs & top up') }}</a>
+        </div>
+    </div>
+</section>
 
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-10">
     @if($featured->isNotEmpty())
-        <section>
-            <h2 class="text-lg font-semibold text-dark mb-3">{{ __('Popular destinations') }}</h2>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <section data-esim-featured>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">{{ __('Featured') }}</p>
+            <h2 class="text-xl font-bold text-dark">{{ __('Popular destinations') }}</h2>
+            <div class="mt-3 -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
                 @foreach($featured as $location)
-                    <a href="{{ route('esim.show', strtolower($location->code)) }}" class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm hover:border-primary hover:shadow">
-                        <span class="block text-xs font-semibold uppercase tracking-wider text-primary" dir="ltr">{{ $location->code }}</span>
-                        <span class="mt-1 block font-semibold text-dark">{{ $location->name }}</span>
-                        <span class="mt-2 block text-sm text-primary">{{ __('View plans') }}</span>
+                    <a href="{{ route('esim.show', strtolower($location->code)) }}" class="flex w-40 shrink-0 snap-start flex-col items-center rounded-2xl border border-gray-200 bg-white p-4 text-center shadow-sm hover:border-primary hover:shadow sm:w-auto">
+                        <span class="text-5xl leading-none" aria-hidden="true">{{ $location->flag() }}</span>
+                        <span class="mt-3 block font-semibold text-dark">{{ $location->name }}</span>
+                        <span class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-primary">{{ __('View plans') }}<x-icon name="arrow-right" class="w-4 h-4 rtl:rotate-180" /></span>
                     </a>
                 @endforeach
             </div>
@@ -30,31 +41,62 @@
     @endif
 
     @if($regions->isNotEmpty())
-        <section>
-            <h2 class="text-lg font-semibold text-dark mb-3">{{ __('Several countries on one eSIM') }}</h2>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <section data-esim-regions>
+            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">{{ __('Several countries on one eSIM') }}</p>
+            <h2 class="text-xl font-bold text-dark">{{ __('Regional & global') }}</h2>
+            <div class="mt-3 -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-4">
                 @foreach($regions as $location)
-                    <a href="{{ route('esim.show', strtolower($location->code)) }}" class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm hover:border-primary hover:shadow">
-                        <span class="block font-semibold text-dark">{{ $location->name }}</span>
-                        @if($location->countries)<span class="mt-1 block text-xs text-gray-500">{{ trans_choice(':count country|:count countries', count($location->countries), ['count' => count($location->countries)]) }}</span>@endif
+                    <a href="{{ route('esim.show', strtolower($location->code)) }}" class="flex w-44 shrink-0 snap-start flex-col rounded-2xl bg-dark p-4 text-white shadow-sm hover:opacity-90 sm:w-auto">
+                        <x-icon name="globe" class="w-8 h-8 text-white/80" />
+                        <span class="mt-3 block font-semibold">{{ $location->name }}</span>
+                        @if($location->countries)<span class="mt-1 block text-xs uppercase tracking-wider text-white/70">{{ trans_choice(':count country|:count countries', count($location->countries), ['count' => count($location->countries)]) }}</span>@endif
+                        <span class="mt-3 inline-flex items-center gap-1 text-sm font-semibold">{{ __('View plans') }}<x-icon name="arrow-right" class="w-4 h-4 rtl:rotate-180" /></span>
                     </a>
                 @endforeach
             </div>
         </section>
     @endif
 
-    <section>
-        <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
-            <h2 class="text-lg font-semibold text-dark">{{ __('All destinations') }}</h2>
-            <label class="w-full sm:w-64"><span class="sr-only">{{ __('Search destinations') }}</span>
-                <input type="search" data-esim-search placeholder="{{ __('Search destinations') }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></label>
-        </div>
-        <ul class="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 lg:grid-cols-4" data-esim-list>
+    <section data-esim-all>
+        <h2 class="text-xl font-bold text-dark">{{ __('All destinations') }}</h2>
+        <p class="text-sm text-gray-500">{{ trans_choice(':count country|:count countries', $countries->count(), ['count' => $countries->count()]) }}</p>
+        <label class="relative mt-3 block"><span class="sr-only">{{ __('Search destinations') }}</span>
+            <x-icon name="search" class="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+            <input type="search" data-esim-search placeholder="{{ __('Search destinations') }}" class="w-full rounded-xl border border-gray-300 py-3 pe-3 ps-10"></label>
+        <ul class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3" data-esim-list>
             @foreach($countries as $location)
-                <li data-name="{{ mb_strtolower($location->name) }}"><a href="{{ route('esim.show', strtolower($location->code)) }}" class="block rounded px-2 py-2 text-sm text-gray-800 hover:bg-gray-50 hover:text-primary">{{ $location->name }}</a></li>
+                <li data-name="{{ mb_strtolower($location->name) }}">
+                    <a href="{{ route('esim.show', strtolower($location->code)) }}" class="flex min-h-12 items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2 hover:border-primary">
+                        <span class="text-2xl leading-none" aria-hidden="true">{{ $location->flag() }}</span>
+                        <span class="min-w-0 flex-1 truncate font-medium text-dark">{{ $location->name }}</span>
+                        <x-icon name="chevron-right" class="h-4 w-4 shrink-0 text-gray-400 rtl:rotate-180" />
+                    </a>
+                </li>
             @endforeach
         </ul>
         <p class="mt-3 hidden text-sm text-gray-500" data-esim-none>{{ __('No destination matches your search.') }}</p>
+    </section>
+
+    <section id="esim-how" class="scroll-mt-24 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 class="text-xl font-bold text-dark">{{ __('How it works') }}</h2>
+        <ol class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach([
+                [__('Choose'), __('Pick your destination and a plan.')],
+                [__('Pay'), __('By card, on Bank of Maldives\' secure page.')],
+                [__('Get your QR code'), __('On your order page and by email, usually within a minute.')],
+                [__('Install'), __('Scan the QR code on Wi-Fi. Add more data later from My eSIMs.')],
+            ] as $i => [$title, $text])
+                <li class="flex gap-3">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">{{ $i + 1 }}</span>
+                    <span><span class="block font-semibold text-dark">{{ $title }}</span><span class="block text-sm text-gray-600">{{ $text }}</span></span>
+                </li>
+            @endforeach
+        </ol>
+        <div class="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-700">
+            <p class="font-semibold text-dark">{{ __('Does your phone support eSIM?') }}</p>
+            <p class="mt-1">{{ __('Your phone must support eSIM and must not be locked to one operator. Dial *#06#: if you see an EID number, your phone supports eSIM.') }}</p>
+            <p class="mt-1">{{ __('These plans are for mobile data only: no calls or SMS on the eSIM. Keep your usual SIM in for calls.') }} {{ __('Calls work through WhatsApp, Viber and similar apps.') }}</p>
+        </div>
     </section>
 </div>
 <script @nonce>

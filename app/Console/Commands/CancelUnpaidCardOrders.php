@@ -39,7 +39,10 @@ class CancelUnpaidCardOrders extends Command
                     try {
                         $payments->syncBml($transaction);
                     } catch (Throwable $e) {
-                        report($e);
+                        // BML refusing the key is said once a day by payments:reconcile-bml, not for every order every hour
+                        if (! \App\Services\BmlConnect::wasRefused($e)) {
+                            report($e);
+                        }
                         // Can't be sure it's unpaid: try again next run. Not for ever: after three days of
                         // BML not answering for it (a test-key transaction after the switch to live keys)
                         // the stock is released; a payment that does arrive later is refunded

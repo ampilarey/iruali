@@ -3781,5 +3781,8 @@
     "I have checked my email (and mobile number, if I gave one), and they are correct.": "އަހަރެންގެ އީމެއިލު (އަދި ދިންނަމަ މޯބައިލް ނަންބަރު) ބަލައި، ރަނގަޅުކަން ޔަޤީންކޮށްފިން.",
     "The link to your eSIM is sent to this email, and by SMS to a Maldivian number. If they are wrong, you may not receive it.": "އީސިމްގެ ލިންކު ފޮނުވޭނީ މި އީމެއިލަށާއި، ދިވެހި ނަންބަރަކަށް އެސްއެމްއެސްއިން. މިތަކެތި ނުބައިނަމަ ނުލިބިދާނެ.",
     "No need to sign in. We send the eSIM to this email (and a Maldivian mobile number, if you give one), and make you an iruali account with them, so you can find your eSIM and top it up later.": "ސައިން އިން ވާކަށް ނުޖެހޭ. އީސިމް ފޮނުވޭނީ މި އީމެއިލަށް (އަދި ދިންނަމަ ދިވެހި މޯބައިލް ނަންބަރަށް). އަދި ފަހުން އީސިމް ހޯދައި ޓޮޕްއަޕް ކުރެވޭނެ ގޮތަށް، މި މަޢުލޫމާތުން އިރުއަލީ އެކައުންޓެއް ހެދޭނެ.",
-    "Enter the mobile number with digits only, or leave it empty.": "މޯބައިލް ނަންބަރު ހަމައެކަނި ނަންބަރުން ލިޔޭ، ނުވަތަ ހުސްކޮށް ބަހައްޓާ."
+    "Enter the mobile number with digits only, or leave it empty.": "މޯބައިލް ނަންބަރު ހަމައެކަނި ނަންބަރުން ލިޔޭ، ނުވަތަ ހުސްކޮށް ބަހައްޓާ.",
+    "We text the eSIM link to this number as well.": "އީސިމްގެ ލިންކު މި ނަންބަރަށްވެސް އެސްއެމްއެސްއިން ފޮނުވާނަން.",
+    "I don't have a Maldivian number. Send it to my email only.": "އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް. ހަމައެކަނި އީމެއިލަށް ފޮނުވާ.",
+    "Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick \"I don't have a Maldivian number\".": "ދިވެހި މޯބައިލް ނަންބަރެއް ޖައްސަވާ (7 ނުވަތަ 9 އިން ފެށޭ 7 އަދަދު)، ނުވަތަ \"އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް\" ގައި ފާހަގަ ޖައްސަވާ."
 }

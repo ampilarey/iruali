@@ -99,17 +99,26 @@ class EsimController extends Controller
             'package' => ['required', 'integer'],
             'name' => [$guest ? 'required' : 'nullable', 'string', 'max:120'],
             'email' => [$guest ? 'required' : 'nullable', 'email:rfc', 'max:255'],
-            // Optional: a visitor from abroad has no Maldivian number, and the email is enough (the SMS only goes to a Maldivian one)
-            'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+ ]{7,20}$/'],
+            // A Maldivian number (the link is texted to it), unless the buyer ticks that they have none: then the email is enough
+            'no_mv_number' => ['nullable', 'boolean'],
+            'phone' => [$guest && ! $request->boolean('no_mv_number') ? 'required' : 'nullable', 'string', 'max:20', 'regex:/^[0-9+ ]{7,20}$/'],
             'promo' => ['nullable', 'string', 'max:50'],
             'confirm_contact' => $guest ? ['accepted'] : ['nullable'],
             'agree' => ['accepted'],
         ], [
             'confirm_contact.accepted' => __('Please check your email and mobile number, then tick the box to confirm they are correct.'),
-            'phone.regex' => __('Enter the mobile number with digits only, or leave it empty.'),
+            'phone.regex' => __('Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick "I don\'t have a Maldivian number".'),
+            'phone.required' => __('Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick "I don\'t have a Maldivian number".'),
             'agree.accepted' => __('Please tick the box to accept the terms and that an installed eSIM cannot be refunded.'),
             'package.required' => __('Choose a plan first.'),
         ]);
+        if ($guest) {
+            if ($request->boolean('no_mv_number')) {
+                $data['phone'] = null; // email only
+            } elseif (! \App\Services\Sms\PhoneNumber::normalize($data['phone'] ?? null)) {
+                return back()->withErrors(['phone' => __('Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick "I don\'t have a Maldivian number".')])->withInput();
+            }
+        }
         $package = EsimPackage::sellable()->where('location_code', strtoupper($code))->whereKey($data['package'])->first();
         if (! $package) {
             return back()->withErrors(['package' => __('This plan is no longer available. Please choose another one.')])->withInput();

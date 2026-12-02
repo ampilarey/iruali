@@ -147,7 +147,7 @@ class EsimPurchaseTest extends TestCase
     {
         // Nothing is created without the tick box, a plan, or the guest's details
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa', 'email' => 'hawwa@example.mv', 'phone' => '7771234'])->assertSessionHasErrors('agree');
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'confirm_contact']); // the mobile is optional (a visitor has no Maldivian number)
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'phone', 'confirm_contact']);
         $this->assertSame(0, Order::count());
 
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'Hawwa@Example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])
@@ -392,34 +392,28 @@ class EsimPurchaseTest extends TestCase
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
     }
 
-    public function test_a_visitor_without_a_maldivian_number_buys_with_the_email_alone(): void
+    public function test_a_visitor_who_ticks_that_they_have_no_maldivian_number_buys_with_the_email_alone(): void
     {
         config(['sms.driver' => 'log']);
         app(\App\Services\Sms\SmsManager::class)->using(null);
+        $buy = fn (array $more) => $this->post(route('esim.buy', 'in'), $more + ['package' => $this->plan->id, 'name' => 'John Smith', 'email' => 'john@example.com', 'confirm_contact' => '1', 'agree' => '1']);
 
-        // No number at all
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'John Smith', 'email' => 'john@example.com', 'confirm_contact' => '1', 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
+        // Without the tick, a Maldivian number is needed: none, or a foreign one, is refused
+        $buy([])->assertSessionHasErrors('phone');
+        $buy(['phone' => '+44 7700 900123'])->assertSessionHasErrors('phone');
+        $this->assertSame(0, EsimOrder::count());
+        $this->get(route('esim.show', 'in'))->assertSee('name="no_mv_number"', false);
+
+        // With it, the email is enough (a number typed anyway is left out)
+        $buy(['no_mv_number' => '1', 'phone' => '+44 7700 900123'])->assertRedirect('https://pay.bml.test/txn_test');
         $esim = EsimOrder::sole();
         app(PaymentService::class)->confirm($esim->order);
 
         // The eSIM is issued, the account has the email only, and nothing is texted
         $account = User::where('email', 'john@example.com')->sole();
-        $this->assertSame(['ready', $account->id, null, 'John Smith'], [$esim->fresh()->status, $esim->fresh()->user_id, $account->phone, $account->name]);
+        $this->assertSame(['ready', $account->id, null, 'John Smith', null], [$esim->fresh()->status, $esim->fresh()->user_id, $account->phone, $account->name, $esim->order->fresh()->shipping_phone]);
         $this->assertSame(0, \App\Models\SmsMessage::where('type', 'esim_ready')->count());
         Notification::assertSentTo($account, EsimReady::class);
         $this->get($esim->order->fresh()->esimLink())->assertOk()->assertSee('data-esim-qr', false);
-    }
-
-    public function test_a_foreign_number_is_kept_on_the_order_but_not_texted_or_put_on_the_account(): void
-    {
-        config(['sms.driver' => 'log']);
-        app(\App\Services\Sms\SmsManager::class)->using(null);
-
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'John Smith', 'email' => 'john@example.com', 'phone' => '+44 7700 900123', 'confirm_contact' => '1', 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
-        $esim = EsimOrder::sole();
-        app(PaymentService::class)->confirm($esim->order);
-
-        $this->assertSame(['+44 7700 900123', null], [$esim->order->fresh()->shipping_phone, User::where('email', 'john@example.com')->sole()->phone]);
-        $this->assertSame(0, \App\Models\SmsMessage::where('type', 'esim_ready')->count());
     }
 }

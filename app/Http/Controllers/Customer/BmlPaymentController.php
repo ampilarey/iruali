@@ -70,7 +70,8 @@ class BmlPaymentController extends Controller
         $this->flashResult($transaction);
 
         // A guest's order page is its signed link (there is no account to sign in to)
-        return redirect()->to($order->customerUrl());
+        // An eSIM bought without signing in may belong to an account by now (made when it was paid): its private page
+        return redirect()->to(! $owner && $order->isEsimOrder() ? $order->esimLink() : $order->customerUrl());
     }
 
     public function webhook(Request $request, BmlConnect $bml, PaymentService $payments)

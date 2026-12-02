@@ -96,37 +96,26 @@ class EsimCareTest extends TestCase
         return $esim->fresh();
     }
 
-    public function test_an_esim_bought_as_a_guest_shows_in_my_esims_of_the_account_with_that_proven_mobile_or_email(): void
+    public function test_an_esim_bought_without_signing_in_by_someone_who_has_an_account_joins_it_when_they_sign_in(): void
     {
-        $esim = $this->issued(); // a guest: 7771234, hawwa@example.mv
+        // The buyer already has an account with this proven mobile: no second account is made for them
+        $owner = User::factory()->create(['name' => '', 'email' => null, 'phone' => '+960 777 1234', 'phone_verified_at' => now()]);
+        $esim = $this->issued(); // not signed in: Hawwa Ali, hawwa@example.mv, 7771234
+        $this->assertNull($esim->fresh()->user_id);
+        $this->assertSame(0, User::whereNotNull('provisional_at')->count());
 
-        // Another number, an unproven number, an unproven email: not theirs
-        foreach ([
-            ['phone' => '+9607779999', 'phone_verified_at' => now(), 'email' => 'a@example.mv'],
-            ['phone' => '+9607771234', 'phone_verified_at' => null, 'email' => 'b@example.mv'],
-            ['phone' => null, 'email' => 'hawwa@example.mv', 'email_verified_at' => null],
-        ] as $details) {
-            $this->actingAs(User::factory()->create($details))->get(route('account.esims'))->assertOk()->assertSee('You have no eSIMs yet.');
-        }
+        // Another number: not theirs
+        $this->actingAs(User::factory()->create(['phone' => '+9607779999', 'phone_verified_at' => now()]))->get(route('account.esims'))->assertOk()->assertSee('You have no eSIMs yet.');
         $this->assertNull($esim->fresh()->user_id);
 
-        // The proven mobile, however it is written: the eSIM and its order come to the account
-        $owner = User::factory()->create(['phone' => '+960 777 1234', 'phone_verified_at' => now(), 'email' => 'c@example.mv']);
+        // The proven mobile, however it is written: the eSIM and its order come to the account, with the name and email typed
         $this->actingAs($owner)->get(route('account.esims'))->assertOk()->assertSee('India')->assertSee('QR code and install steps');
         $this->assertSame([$owner->id, $owner->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
         $this->get(route('orders.show', $esim->order_id))->assertOk()->assertSee('data-esim-qr', false);
-    }
-
-    public function test_an_account_opened_with_an_sms_code_takes_the_name_and_email_typed_when_buying(): void
-    {
-        $esim = $this->issued(); // a guest: Hawwa Ali, hawwa@example.mv, 7771234
-        $owner = User::factory()->create(['name' => '', 'email' => null, 'phone' => '+9607771234', 'phone_verified_at' => now()]);
-
-        $this->actingAs($owner)->get(route('account.esims'))->assertOk()->assertSee('India');
         $owner->refresh();
         $this->assertSame(['Hawwa Ali', 'hawwa@example.mv', null], [$owner->name, $owner->email, $owner->email_verified_at]); // the email is not proven by this
 
-        // A name and email already on the account stay; an email another account has is not taken
+        // A name and email already on an account stay; an email another account has is not taken
         $named = User::factory()->create(['name' => 'Someone Else', 'email' => 'else@example.mv']);
         $named->fillMissingContact('Hawwa Ali', 'new@example.mv');
         $this->assertSame(['Someone Else', 'else@example.mv'], [$named->fresh()->name, $named->fresh()->email]);
@@ -135,16 +124,53 @@ class EsimCareTest extends TestCase
         $this->assertSame(['Bare', null], [$bare->fresh()->name, $bare->fresh()->email]);
     }
 
-    public function test_signing_in_brings_guest_esims_bought_with_the_proven_email_and_leaves_ordinary_orders_by_mobile_alone(): void
+    public function test_signing_in_with_the_proven_email_brings_the_esim_and_leaves_ordinary_orders_by_mobile_alone(): void
     {
+        $owner = User::factory()->create(['email' => 'hawwa@example.mv', 'email_verified_at' => now(), 'phone' => '7779999', 'phone_verified_at' => now()]);
+        $parcel = \App\Models\Order::factory()->create(['user_id' => null, 'guest_email' => 'someone@example.mv', 'shipping_phone' => '7779999']);
         $esim = $this->issued();
-        $parcel = \App\Models\Order::factory()->create(['user_id' => null, 'guest_email' => 'someone@example.mv', 'shipping_phone' => '7771234']);
-        $owner = User::factory()->create(['email' => 'hawwa@example.mv', 'email_verified_at' => now(), 'phone' => '7771234', 'phone_verified_at' => now()]);
+        $this->assertNull($esim->fresh()->user_id); // the email has an account: none is made
 
         event(new \Illuminate\Auth\Events\Login('web', $owner, false));
 
         $this->assertSame([$owner->id, $owner->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
         $this->assertNull($parcel->fresh()->user_id); // the mobile on a parcel may be the receiver's
+    }
+
+    public function test_a_new_buyer_gets_an_account_that_opens_by_proving_the_email_or_the_mobile(): void
+    {
+        $esim = $this->issued(); // not signed in, and neither the email nor the mobile has an account
+        $account = User::where('email', 'hawwa@example.mv')->sole();
+        $this->assertSame([$account->id, true, false, false], [$esim->fresh()->user_id, $account->provisional_at !== null, $account->isPhoneVerified(), $account->isEmailVerified()]);
+        $this->assertFalse($account->hasPassword());
+
+        // Signing in (a code that reached the email) makes it an ordinary account, and the eSIM is under My eSIMs
+        $account->claimByEmailProof();
+        event(new \Illuminate\Auth\Events\Login('web', $account, false));
+        $this->assertSame([false, true], [$account->fresh()->provisional_at !== null, $account->fresh()->isEmailVerified()]);
+        $this->actingAs($account->fresh())->get(route('account.esims'))->assertOk()->assertSee('India');
+    }
+
+    public function test_with_a_mistyped_email_proving_the_mobile_brings_the_esim_and_closes_the_empty_account(): void
+    {
+        $esim = $this->issued();
+        $shell = User::where('email', 'hawwa@example.mv')->sole();
+
+        // "Not you?" at sign-in: a new account from the SMS code, which takes the number off the unproven one
+        $shell->forceFill(['phone' => null])->save();
+        $buyer = User::factory()->create(['name' => '', 'email' => null, 'phone' => '+9607771234', 'phone_verified_at' => now()]);
+        event(new \Illuminate\Auth\Events\Login('web', $buyer, false));
+
+        $this->assertSame([$buyer->id, $buyer->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
+        // The name and the email typed come along, the email still unproven (as for any eSIM joining by the mobile)
+        $this->assertSame(['Hawwa Ali', 'hawwa@example.mv', null], [$buyer->fresh()->name, $buyer->fresh()->email, $buyer->fresh()->email_verified_at]);
+        $this->assertSoftDeleted($shell);
+        $this->assertNull(User::withTrashed()->find($shell->id)->email);
+
+        // Someone with another number gets nothing from it
+        $other = User::factory()->create(['phone' => '+9607770000', 'phone_verified_at' => now()]);
+        event(new \Illuminate\Auth\Events\Login('web', $other, false));
+        $this->assertSame($buyer->id, $esim->fresh()->user_id);
     }
 
     public function test_my_esims_shows_how_each_esim_is_doing_and_only_the_customers_own(): void

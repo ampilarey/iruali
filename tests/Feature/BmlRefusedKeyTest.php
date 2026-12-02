@@ -85,4 +85,17 @@ class BmlRefusedKeyTest extends TestCase
         $this->artisan('payments:reconcile-bml')->assertSuccessful();
         $this->assertSame(2, (int) ErrorEvent::sole()->count);
     }
+
+    public function test_the_hourly_unpaid_order_job_does_not_report_the_refused_key_for_every_order(): void
+    {
+        $this->unknown = 401;
+        $payment = $this->payment('old1');
+        $order = $payment->order;
+        $order->forceFill(['status' => 'pending', 'payment_status' => 'unpaid', 'created_at' => now()->subHours(30)])->save();
+
+        $this->artisan('orders:cancel-unpaid-card')->assertSuccessful();
+
+        $this->assertSame(0, ErrorEvent::count());
+        $this->assertSame('pending', $order->fresh()->status); // not known to be unpaid yet: kept, as before, for up to three days
+    }
 }

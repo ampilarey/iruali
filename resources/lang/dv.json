@@ -3774,5 +3774,6 @@
     "No need to sign in. We send the eSIM to this email and mobile number, and make you an iruali account with them, so you can find your eSIM and top it up later.": "ސައިން އިން ވާކަށް ނުޖެހޭ. އީސިމް ފޮނުވޭނީ މި އީމެއިލާއި މޯބައިލް ނަންބަރަށް. އަދި ފަހުން އީސިމް ހޯދައި ޓޮޕްއަޕް ކުރެވޭނެ ގޮތަށް، މި މަޢުލޫމާތުން އިރުއަލީ އެކައުންޓެއް ހެދޭނެ.",
     "We made you an iruali account with this email and your mobile number. To sign in at iruali.mv, enter either one and we send you a code: by email it works abroad too.": "މި އީމެއިލާއި ތިބާގެ މޯބައިލް ނަންބަރުން އިރުއަލީ އެކައުންޓެއް ހެދިއްޖެ. iruali.mv އަށް ސައިން އިން ވުމަށް މިއިން އެއް މަޢުލޫމާތެއް ޖަހާ، އަޅުގަނޑުމެން ކޯޑެއް ފޮނުވާނަން. އީމެއިލުން ރާއްޖެއިން ބޭރުގައިވެސް ލިބޭނެ.",
     "I have checked my email and mobile number, and they are correct.": "އަހަރެންގެ އީމެއިލާއި މޯބައިލް ނަންބަރު ބަލައި، ރަނގަޅުކަން ޔަޤީންކޮށްފިން.",
-    "Please check your email and mobile number, then tick the box to confirm they are correct.": "އީމެއިލާއި މޯބައިލް ނަންބަރު ބަލާފައި، ރަނގަޅުކަން ޔަޤީންކުރުމަށް ފޮށީގައި ފާހަގަ ޖައްސަވާ."
+    "Please check your email and mobile number, then tick the box to confirm they are correct.": "އީމެއިލާއި މޯބައިލް ނަންބަރު ބަލާފައި، ރަނގަޅުކަން ޔަޤީންކުރުމަށް ފޮށީގައި ފާހަގަ ޖައްސަވާ.",
+    "The link to your eSIM is sent to this email and by SMS to this number. If either is wrong, you may not receive it.": "އީސިމްގެ ލިންކު ފޮނުވޭނީ މި އީމެއިލަށާއި، މި ނަންބަރަށް އެސްއެމްއެސްއިން. މިއިން އެއްޗެއް ނުބައިނަމަ ނުލިބިދާނެ."
 }

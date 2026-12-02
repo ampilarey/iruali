@@ -381,7 +381,8 @@ class EsimPurchaseTest extends TestCase
 
     public function test_a_buyer_who_is_not_signed_in_must_tick_that_the_email_and_mobile_are_correct(): void
     {
-        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('name="confirm_contact"', false);
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('name="confirm_contact"', false)
+            ->assertSee('The link to your eSIM is sent to this email and by SMS to this number.');
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertSessionHasErrors('confirm_contact');
         $this->assertSame(0, EsimOrder::count());
 

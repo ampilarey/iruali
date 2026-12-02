@@ -147,7 +147,7 @@ class EsimPurchaseTest extends TestCase
     {
         // Nothing is created without the tick box, a plan, or the guest's details
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa', 'email' => 'hawwa@example.mv', 'phone' => '7771234'])->assertSessionHasErrors('agree');
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'phone']);
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'confirm_contact']); // the mobile is optional (a visitor has no Maldivian number)
         $this->assertSame(0, Order::count());
 
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'Hawwa@Example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])
@@ -382,7 +382,7 @@ class EsimPurchaseTest extends TestCase
     public function test_a_buyer_who_is_not_signed_in_must_tick_that_the_email_and_mobile_are_correct(): void
     {
         $this->get(route('esim.show', 'in'))->assertOk()->assertSee('name="confirm_contact"', false)
-            ->assertSee('The link to your eSIM is sent to this email and by SMS to this number.');
+            ->assertSee('The link to your eSIM is sent to this email, and by SMS to a Maldivian number.');
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertSessionHasErrors('confirm_contact');
         $this->assertSame(0, EsimOrder::count());
 
@@ -390,5 +390,36 @@ class EsimPurchaseTest extends TestCase
         $customer = User::factory()->create(['email' => 'ali@example.mv']);
         $this->actingAs($customer)->get(route('esim.show', 'in'))->assertOk()->assertDontSee('name="confirm_contact"', false);
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
+    }
+
+    public function test_a_visitor_without_a_maldivian_number_buys_with_the_email_alone(): void
+    {
+        config(['sms.driver' => 'log']);
+        app(\App\Services\Sms\SmsManager::class)->using(null);
+
+        // No number at all
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'John Smith', 'email' => 'john@example.com', 'confirm_contact' => '1', 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
+        $esim = EsimOrder::sole();
+        app(PaymentService::class)->confirm($esim->order);
+
+        // The eSIM is issued, the account has the email only, and nothing is texted
+        $account = User::where('email', 'john@example.com')->sole();
+        $this->assertSame(['ready', $account->id, null, 'John Smith'], [$esim->fresh()->status, $esim->fresh()->user_id, $account->phone, $account->name]);
+        $this->assertSame(0, \App\Models\SmsMessage::where('type', 'esim_ready')->count());
+        Notification::assertSentTo($account, EsimReady::class);
+        $this->get($esim->order->fresh()->esimLink())->assertOk()->assertSee('data-esim-qr', false);
+    }
+
+    public function test_a_foreign_number_is_kept_on_the_order_but_not_texted_or_put_on_the_account(): void
+    {
+        config(['sms.driver' => 'log']);
+        app(\App\Services\Sms\SmsManager::class)->using(null);
+
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'John Smith', 'email' => 'john@example.com', 'phone' => '+44 7700 900123', 'confirm_contact' => '1', 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
+        $esim = EsimOrder::sole();
+        app(PaymentService::class)->confirm($esim->order);
+
+        $this->assertSame(['+44 7700 900123', null], [$esim->order->fresh()->shipping_phone, User::where('email', 'john@example.com')->sole()->phone]);
+        $this->assertSame(0, \App\Models\SmsMessage::where('type', 'esim_ready')->count());
     }
 }

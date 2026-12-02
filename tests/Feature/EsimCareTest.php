@@ -87,7 +87,7 @@ class EsimCareTest extends TestCase
     /** The customer (or a guest) buys the plan and it is issued. */
     protected function issued(?User $buyer = null): EsimOrder
     {
-        ($buyer ? $this->actingAs($buyer) : $this)->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])
+        ($buyer ? $this->actingAs($buyer) : $this)->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])
             ->assertRedirect('https://pay.bml.test/txn_test');
         $esim = EsimOrder::where('kind', 'new')->latest('id')->first();
         app(PaymentService::class)->confirm($esim->order);
@@ -340,7 +340,7 @@ class EsimCareTest extends TestCase
 
         // USD 1.50 in the balance, the plan costs USD 2.00: not sold, no order, the team is told
         $this->balance = 15000;
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertSessionHasErrors('package');
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])->assertSessionHasErrors('package');
         $this->assertSame(0, Order::count());
         $this->assertSame(1, $alerts());
 

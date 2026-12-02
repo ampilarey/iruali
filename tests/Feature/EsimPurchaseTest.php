@@ -94,7 +94,7 @@ class EsimPurchaseTest extends TestCase
     protected function paidEsim(?User $buyer = null): EsimOrder
     {
         $request = $buyer ? $this->actingAs($buyer) : $this;
-        $request->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])
+        $request->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])
             ->assertRedirect('https://pay.bml.test/txn_test');
         $esim = EsimOrder::latest('id')->first();
         app(PaymentService::class)->confirm($esim->order);
@@ -150,7 +150,7 @@ class EsimPurchaseTest extends TestCase
         $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertSessionHasErrors(['name', 'email', 'phone']);
         $this->assertSame(0, Order::count());
 
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'Hawwa@Example.mv', 'phone' => '7771234', 'agree' => '1'])
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'Hawwa@Example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])
             ->assertRedirect('https://pay.bml.test/txn_test');
         $esim = EsimOrder::sole();
         $order = $esim->order;
@@ -282,7 +282,7 @@ class EsimPurchaseTest extends TestCase
 
     public function test_an_order_left_unpaid_buys_nothing_and_its_esim_is_dropped_when_it_is_cancelled(): void
     {
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1']);
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1']);
         $esim = EsimOrder::sole();
         $this->get($esim->order->guestUrl())->assertOk()->assertDontSee('data-esim=', false);
 
@@ -318,7 +318,7 @@ class EsimPurchaseTest extends TestCase
     {
         $esimCode = \App\Models\Voucher::create(['code' => 'FLY10', 'type' => 'percent', 'amount' => 10, 'is_active' => true, 'for_esim' => true, 'max_uses' => 1]);
         \App\Models\Voucher::create(['code' => 'SHOP10', 'type' => 'percent', 'amount' => 10, 'is_active' => true]);
-        $buy = fn (string $code) => $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1', 'promo' => $code]);
+        $buy = fn (string $code) => $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1', 'promo' => $code]);
 
         // "Apply" says what it takes off, and uses nothing up
         $this->postJson(route('esim.promo', 'in'), ['package' => $this->plan->id, 'promo' => 'fly10'])->assertOk()->assertJson(['ok' => true, 'discount' => 'MVR 4.00', 'total' => 'MVR 36.00']);
@@ -366,7 +366,7 @@ class EsimPurchaseTest extends TestCase
 
     public function test_an_esim_order_left_unpaid_at_the_banks_page_is_cancelled_after_an_hour(): void
     {
-        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertRedirect();
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1'])->assertRedirect();
         $order = EsimOrder::sole()->order;
 
         $this->travel(30)->minutes();
@@ -377,5 +377,17 @@ class EsimPurchaseTest extends TestCase
         $this->artisan('orders:cancel-unpaid-card')->assertSuccessful();
         $this->assertSame(['cancelled', 'cancelled'], [$order->fresh()->status, EsimOrder::sole()->status]);
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '/esim/order')); // nothing was ever bought from eSIM Access
+    }
+
+    public function test_a_buyer_who_is_not_signed_in_must_tick_that_the_email_and_mobile_are_correct(): void
+    {
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('name="confirm_contact"', false);
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'agree' => '1'])->assertSessionHasErrors('confirm_contact');
+        $this->assertSame(0, EsimOrder::count());
+
+        // Signed in: the account's own details are used, and nothing is asked
+        $customer = User::factory()->create(['email' => 'ali@example.mv']);
+        $this->actingAs($customer)->get(route('esim.show', 'in'))->assertOk()->assertDontSee('name="confirm_contact"', false);
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'agree' => '1'])->assertRedirect('https://pay.bml.test/txn_test');
     }
 }

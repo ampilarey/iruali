@@ -90,13 +90,14 @@
         <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 space-y-4">
             <h2 class="text-lg font-semibold text-dark">{{ __('3. Pay') }}</h2>
             @if(! $user)
-                <p class="text-sm text-gray-600">{{ __('No need to sign in. We send the eSIM to this email and mobile number, and make you an iruali account with them, so you can find your eSIM and top it up later.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
+                <p class="text-sm text-gray-600">{{ __('No need to sign in. We send the eSIM to this email (and a Maldivian mobile number, if you give one), and make you an iruali account with them, so you can find your eSIM and top it up later.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div><label for="esim-name" class="block text-sm font-medium text-gray-700">{{ __('Full name') }}</label>
                         <input id="esim-name" name="name" value="{{ old('name') }}" required autocomplete="name" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
                         @error('name')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
-                    <div><label for="esim-phone" class="block text-sm font-medium text-gray-700">{{ __('Mobile number') }}</label>
-                        <input id="esim-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
+                    <div><label for="esim-phone" class="block text-sm font-medium text-gray-700">{{ __('Maldivian mobile number') }} <span class="font-normal text-gray-500">({{ __('optional') }})</span></label>
+                        <input id="esim-phone" name="phone" type="tel" value="{{ old('phone') }}" autocomplete="tel" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
+                        <p class="mt-1 text-xs text-gray-500" data-esim-phone-hint>{{ __('We text the eSIM link to a Maldivian number as well. No Maldivian number? Leave this empty: the email is enough.') }}</p>
                         @error('phone')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
                 </div>
             @endif
@@ -114,8 +115,8 @@
                 {{-- The eSIM, its link and the account all go to these two: a tick that they were read once more --}}
                 <label class="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700" data-esim-confirm-contact>
                     <input type="checkbox" name="confirm_contact" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary" @checked(old('confirm_contact')) required>
-                    <span>{{ __('I have checked my email and mobile number, and they are correct.') }}
-                        <span class="mt-1 block text-xs font-normal text-gray-600" data-esim-confirm-why>{{ __('The link to your eSIM is sent to this email and by SMS to this number. If either is wrong, you may not receive it.') }}</span>
+                    <span>{{ __('I have checked my email (and mobile number, if I gave one), and they are correct.') }}
+                        <span class="mt-1 block text-xs font-normal text-gray-600" data-esim-confirm-why>{{ __('The link to your eSIM is sent to this email, and by SMS to a Maldivian number. If they are wrong, you may not receive it.') }}</span>
                         <span class="mt-1 hidden font-semibold text-dark" data-esim-confirm-echo><span class="block break-all" dir="ltr" data-esim-confirm-email></span><span class="block" dir="ltr" data-esim-confirm-phone></span></span></span>
                 </label>
                 @error('confirm_contact')<p class="text-sm text-danger">{{ $message }}</p>@enderror

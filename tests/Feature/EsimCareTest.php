@@ -357,4 +357,28 @@ class EsimCareTest extends TestCase
         $this->get(route('account.esims'))->assertOk()->assertSee('data-esim-left-bar style="width: 91%"', false);
         $this->get(route('account.esims'))->assertOk()->assertSee('5 days left')->assertSee("\u{1F1EE}\u{1F1F3}");
     }
+
+    public function test_every_esim_has_a_private_link_that_opens_without_signing_in_and_is_texted_too(): void
+    {
+        config(['sms.driver' => 'log']);
+        app(\App\Services\Sms\SmsManager::class)->using(null);
+        $customer = User::factory()->create(['email' => 'ali@example.mv', 'phone' => '7775555', 'phone_verified_at' => now()]);
+        $esim = $this->issued($customer); // bought signed in
+        $order = $esim->order;
+        $this->assertNotNull($order->guest_token);
+
+        // The email's button and the text message carry the private link
+        $link = $order->esimLink();
+        $this->assertStringContainsString('/orders/guest/'.$order->id.'/'.$order->guest_token, $link);
+        $this->assertSame($link, (new \App\Notifications\EsimReady($esim))->toMail($customer)->actionUrl);
+        $text = \App\Models\SmsMessage::where('type', 'esim_ready')->sole();
+        $this->assertStringContainsString($link, (string) $text->message);
+
+        // Abroad, signed out, no SMS code: the link opens the eSIM, its top-up page and nothing else's
+        auth()->logout();
+        $this->get($link)->assertOk()->assertSee('data-esim-qr', false)->assertSee('data-esim-keep-link', false);
+        $this->get(route('esim.topup', ['order' => $order->id, 'token' => $order->guest_token]))->assertOk();
+        $this->get(route('esim.topup', ['order' => $order->id, 'token' => 'wrong']))->assertNotFound();
+        $this->get(route('orders.show', $order))->assertRedirect(); // My Orders itself still needs the sign-in
+    }
 }

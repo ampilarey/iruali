@@ -43,9 +43,7 @@ class EsimRunningLow extends Notification implements ShouldQueue
     {
         $order = $this->esim->order;
 
-        return $this->esim->canBeToppedUp()
-            ? ($order->isGuest() && $order->guest_token ? route('esim.topup', ['order' => $order->id, 'token' => $order->guest_token]) : route('esim.topup', $order))
-            : $order->customerUrl();
+        return $this->esim->canBeToppedUp() ? $order->esimTopUpLink() : $order->esimLink();
     }
 
     public function toMail(object $notifiable): MailMessage

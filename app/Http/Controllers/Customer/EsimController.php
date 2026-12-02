@@ -178,7 +178,8 @@ class EsimController extends Controller
     protected function esimOf(Request $request, Order $order, ?string $token): EsimOrder
     {
         $mine = $request->user() && $order->user_id !== null && (int) $order->user_id === (int) $request->user()->id;
-        $guest = $order->user_id === null && $order->guest_token && $token !== null && hash_equals((string) $order->guest_token, $token);
+        // The private link keeps working after the order joins an account
+        $guest = $order->guest_token && $token !== null && hash_equals((string) $order->guest_token, $token);
         abort_unless($mine || $guest, 404);
         $esim = $order->esim;
         abort_unless($esim !== null && ! $esim->isTopUp(), 404);

@@ -105,7 +105,7 @@ class EsimOrderService
                 'user_id' => $buyer?->id,
                 'guest_email' => $buyer ? null : mb_strtolower(trim((string) ($contact['email'] ?? ''))),
                 'guest_name' => $buyer ? null : trim((string) ($contact['name'] ?? '')),
-                'guest_token' => $buyer ? null : Str::random(40),
+                'guest_token' => Str::random(40), // every eSIM has a private link: abroad, a sign-in code by SMS may never arrive
                 'order_number' => $this->orderNumber(),
                 'status' => 'pending',
                 'total_amount' => $price,
@@ -167,7 +167,7 @@ class EsimOrderService
                 'user_id' => $parentOrder->user_id,
                 'guest_email' => $parentOrder->guest_email,
                 'guest_name' => $parentOrder->guest_name,
-                'guest_token' => $parentOrder->user_id ? null : Str::random(40),
+                'guest_token' => Str::random(40),
                 'order_number' => $this->orderNumber(),
                 'status' => 'pending',
                 'total_amount' => $price,

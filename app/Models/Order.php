@@ -284,6 +284,22 @@ class Order extends Model
     }
 
     /**
+     * The link put in an eSIM's emails and texts: its private page, which opens without signing in (a traveller
+     * abroad may get no SMS code), for an account's eSIM as much as a guest's. Older eSIM orders of an account
+     * have no private link and open under My Orders.
+     */
+    public function esimLink(): string
+    {
+        return $this->guestUrl() ?? route('orders.show', $this);
+    }
+
+    /** The top-up page of this eSIM order, through its private link when it has one. */
+    public function esimTopUpLink(): string
+    {
+        return route('esim.topup', array_filter(['order' => $this->getKey(), 'token' => $this->guest_token]));
+    }
+
+    /**
      * Where the customer views this order: My Orders for accounts, the signed guest page otherwise.
      */
     public function customerUrl(): string

@@ -41,7 +41,7 @@ class EsimReady extends Notification implements ShouldQueue
             ->greeting(__('Hello :name,', ['name' => $notifiable->name ?? $order->customerName() ?? '']))
             ->line(__('Your eSIM for :place is ready (:data, :days days). Open your order to see the QR code and how to install it.', ['place' => $esim->location_name ?: $esim->location_code, 'data' => $esim->dataLabel(), 'days' => $esim->duration]))
             ->line('**'.$esim->flag().' '.($esim->location_name ?: $esim->location_code).' · '.$esim->dataLabel().' · '.trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]).'**')
-            ->action(__('Open my eSIM'), $order->customerUrl())
+            ->action(__('Open my eSIM'), $order->esimLink())
             ->line($esim->active_type === 1
                 ? __('Install it only after you arrive: this plan\'s days start counting as soon as it is installed.')
                 : __('You can install it on Wi-Fi before you travel: the days start counting when it first connects to a network at your destination.'))
@@ -51,6 +51,6 @@ class EsimReady extends Notification implements ShouldQueue
 
     public function toTelegram(object $notifiable): TelegramText
     {
-        return TelegramText::customer('order_updates', __('iruali: your travel eSIM for :place is ready. Open your order for the QR code and install steps.', ['place' => $this->esim->location_name ?: $this->esim->location_code]), $this->esim->order->customerUrl());
+        return TelegramText::customer('order_updates', __('iruali: your travel eSIM for :place is ready. Open your order for the QR code and install steps.', ['place' => $this->esim->location_name ?: $this->esim->location_code]), $this->esim->order->esimLink());
     }
 }

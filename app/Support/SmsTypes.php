@@ -57,6 +57,11 @@ class SmsTypes
                 'text' => 'iruali: to pay :amount for order :number, open :url (works for 48 hours).',
                 'data' => ['number' => 'ORD-7K2M9QX', 'amount' => 'MVR 450.00', 'url' => 'https://iruali.mv/pay/123?signature=…'], 'required' => ['url'],
             ],
+            'esim_ready' => [
+                'group' => 'orders', 'label' => 'Travel eSIM ready (the private link)',
+                'text' => 'iruali: your eSIM for :place is ready. QR code and install steps: :url',
+                'data' => ['place' => 'Sri Lanka', 'url' => 'https://iruali.mv/orders/guest/123/…'], 'required' => ['url'],
+            ],
             'order_placed' => [
                 'group' => 'orders', 'label' => 'Order placed (not paid yet: bank transfer, cash on delivery)',
                 'text' => 'iruali: we have your order :number (:amount). We will text you when it is on its way.',

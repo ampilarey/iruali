@@ -36,7 +36,7 @@ class EsimFailed extends Notification implements ShouldQueue
             ->greeting(__('Hello :name,', ['name' => $notifiable->name ?? $order->customerName() ?? '']))
             ->line(__('Sorry, we could not issue the eSIM you bought (:plan). Order :number has been cancelled and nothing was delivered.', ['plan' => $this->esim->package_name, 'number' => $order->order_number]))
             ->line(__('Your payment of :amount is being refunded to the card you paid with. Card refunds are sent by our team and usually arrive within a few business days.', ['amount' => \App\Support\Money::format($this->esim->price)]))
-            ->action(__('View your order'), $order->customerUrl())
+            ->action(__('View your order'), $order->esimLink())
             ->line(__('You can choose another plan at any time. We are sorry for the trouble.'));
     }
 }

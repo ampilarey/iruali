@@ -3766,5 +3766,9 @@
     "Copy": "ކޮޕީ",
     "Copied": "ކޮޕީވެއްޖެ",
     "An eSIM you bought without signing in shows here once you sign in with the same mobile number or email.": "ސައިން އިން ނުވެ ގަތް އީސިމެއް، ހަމަ އެ މޯބައިލް ނަންބަރުން ނުވަތަ އީމެއިލުން ސައިން އިން ވުމުން މިތަނުން ފެންނާނެ.",
-    "The Maldives' online marketplace": "ދިވެހިރާއްޖޭގެ އޮންލައިން މާކެޓްޕްލޭސް"
+    "The Maldives' online marketplace": "ދިވެހިރާއްޖޭގެ އޮންލައިން މާކެޓްޕްލޭސް",
+    "Keep the email and the text message we sent you. Their link opens this page without signing in, which matters abroad: a sign-in code by SMS may not reach you there.": "އަޅުގަނޑުމެން ފޮނުވި އީމެއިލާއި އެސްއެމްއެސް ބަހައްޓާ. އޭގައިވާ ލިންކުން ސައިން އިން ނުވެ މި ޞަފްޙާ ހުޅުވޭނެ. ރާއްޖެއިން ބޭރުގައި އެސްއެމްއެސް ކޯޑު ނުލިބިދާނެތީ މިކަން މުހިންމު.",
+    "Your eSIM will be sent to:": "އީސިމް ފޮނުވޭނީ:",
+    "Check it is spelled right.": "ރަނގަޅަށް ލިޔެފައިވޭތޯ ބަލާ.",
+    "Did you mean": "ބޭނުންވީ"
 }

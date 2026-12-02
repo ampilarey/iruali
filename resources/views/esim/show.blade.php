@@ -103,6 +103,8 @@
             @if(! $user || blank($user->email))
                 <div><label for="esim-email" class="block text-sm font-medium text-gray-700">{{ __('Email address') }}</label>
                     <input id="esim-email" name="email" type="email" value="{{ old('email') }}" required autocomplete="email" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
+                    <p class="mt-1 hidden text-sm text-gray-700" data-esim-email-check>{{ __('Your eSIM will be sent to:') }} <strong class="break-all" dir="ltr" data-esim-email-echo></strong>. {{ __('Check it is spelled right.') }}</p>
+                    <p class="mt-1 hidden text-sm font-semibold text-danger" data-esim-email-typo>{{ __('Did you mean') }} <button type="button" class="underline" dir="ltr" data-esim-email-fix></button>?</p>
                     @error('email')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
             @else
                 <p class="text-sm text-gray-600">{{ __('Your eSIM will be on your order page and sent to :email.', ['email' => $user->email]) }}</p>
@@ -197,6 +199,28 @@
     draw();
     plain.classList.add('hidden');
     picker.classList.remove('hidden');
+})();
+</script>
+<script @nonce>
+(function () {
+    // The email is the way back to the eSIM: read it back, and catch the usual slips in the well-known domains
+    var input = document.getElementById('esim-email'), check = document.querySelector('[data-esim-email-check]');
+    if (!input || !check) return;
+    var echo = document.querySelector('[data-esim-email-echo]'), typo = document.querySelector('[data-esim-email-typo]'), fix = document.querySelector('[data-esim-email-fix]');
+    var slips = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmaill.com': 'gmail.com',
+        'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'hotmail.co': 'hotmail.com', 'yahooo.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'icloud.con': 'icloud.com', 'iclod.com': 'icloud.com' };
+    function draw() {
+        var value = input.value.trim(), at = value.lastIndexOf('@'), domain = at > 0 ? value.slice(at + 1).toLowerCase() : '';
+        check.classList.toggle('hidden', at < 1 || domain.indexOf('.') < 1);
+        echo.textContent = value;
+        var better = slips[domain] ? value.slice(0, at + 1) + slips[domain] : '';
+        typo.classList.toggle('hidden', !better);
+        fix.textContent = better;
+    }
+    input.addEventListener('input', draw);
+    input.addEventListener('blur', draw);
+    fix.addEventListener('click', function () { input.value = fix.textContent; draw(); });
+    draw();
 })();
 </script>
 <script @nonce>

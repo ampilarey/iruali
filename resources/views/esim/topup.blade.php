@@ -6,7 +6,7 @@
 @php use App\Support\Money; @endphp
 <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
     <header>
-        <a href="{{ $order->customerUrl() }}" class="text-sm text-primary hover:underline">{{ __('Back to my eSIM') }}</a>
+        <a href="{{ $token ? $order->esimLink() : $order->customerUrl() }}" class="text-sm text-primary hover:underline">{{ __('Back to my eSIM') }}</a>
         <h1 class="mt-1 text-3xl font-bold text-dark">{{ __('Top up your eSIM') }}</h1>
         <p class="mt-1 flex items-center gap-2 text-gray-600"><span class="text-2xl leading-none" aria-hidden="true">{{ $esim->flag() }}</span><span>{{ $esim->location_name ?: $esim->location_code }} · {{ __('Order :number', ['number' => $order->order_number]) }}</span></p>
     </header>

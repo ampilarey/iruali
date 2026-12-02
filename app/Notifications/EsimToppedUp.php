@@ -42,12 +42,12 @@ class EsimToppedUp extends Notification implements ShouldQueue
             ->subject(__('Your eSIM top-up is added'))
             ->greeting(__('Hello :name,', ['name' => $notifiable->name ?? $this->esim->order->customerName() ?? '']))
             ->line($this->line())
-            ->action(__('Open my eSIM'), $parentOrder->customerUrl())
+            ->action(__('Open my eSIM'), $parentOrder->esimLink())
             ->line(__('Order :number. If the new data does not show within a few minutes, switch the eSIM off and on again in your phone\'s settings.', ['number' => $this->esim->order->order_number]));
     }
 
     public function toTelegram(object $notifiable): TelegramText
     {
-        return TelegramText::customer('order_updates', 'iruali: '.$this->line(), $this->esim->esimOrderPage()->customerUrl());
+        return TelegramText::customer('order_updates', 'iruali: '.$this->line(), $this->esim->esimOrderPage()->esimLink());
     }
 }

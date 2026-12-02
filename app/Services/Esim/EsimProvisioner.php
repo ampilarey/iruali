@@ -226,6 +226,9 @@ class EsimProvisioner
             app(OrderService::class)->awardRewards($order->fresh());
         }
         $this->tell($order, $esim->isTopUp() ? new \App\Notifications\EsimToppedUp($esim) : new EsimReady($esim));
+        if (! $esim->isTopUp()) {
+            $this->textLink($order, $esim);
+        }
         app(EsimCare::class)->watchBalance();
     }
 
@@ -263,6 +266,26 @@ class EsimProvisioner
      * To the buyer. An account without an email (signed up with a mobile number) gave one when
      * buying: the message goes there, since the eSIM has to reach them somewhere they can open it.
      */
+    /**
+     * The eSIM's private link by SMS as well: an email address typed wrongly would otherwise leave the buyer
+     * with nothing, and the text is on their phone before they fly.
+     */
+    protected function textLink(Order $order, EsimOrder $esim): void
+    {
+        $phone = \App\Services\Sms\PhoneNumber::normalize($order->shipping_phone ?: $order->user?->phone);
+        if (! $phone || ! $order->guest_token) {
+            return;
+        }
+        try {
+            $text = \App\Support\SmsTypes::render('esim_ready', ['place' => $esim->location_name ?: $esim->location_code, 'url' => $order->esimLink()]);
+            if (trim((string) $text) !== '') {
+                app(\App\Services\Sms\SmsManager::class)->send($phone, $text);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     public function tell(Order $order, \Illuminate\Notifications\Notification $notification): void
     {
         try {

@@ -81,6 +81,8 @@
                 </div>
             </div>
 
+            <p class="mt-4 rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700" data-esim-keep-link>{{ __('Keep the email and the text message we sent you. Their link opens this page without signing in, which matters abroad: a sign-in code by SMS may not reach you there.') }}</p>
+
             <div class="mt-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-700">
                 <p class="font-semibold text-dark">{{ __('When you land') }}</p>
                 <ol class="mt-2 list-decimal space-y-1 ps-5">
@@ -131,7 +133,7 @@
             })();
             </script>
             <p class="mt-3 text-xs text-gray-500">{{ __('Do not delete the eSIM from your phone until your trip is over. An installed eSIM cannot be refunded.') }}@if($esim->iccid) <span dir="ltr">ICCID {{ $esim->iccid }}</span>@endif</p>
-            @php $esim = app(\App\Services\Esim\EsimCare::class)->refresh($esim); $tokenParams = array_filter(['order' => $order->id, 'token' => $order->user_id ? null : $order->guest_token]); @endphp
+            @php $esim = app(\App\Services\Esim\EsimCare::class)->refresh($esim); $tokenParams = array_filter(['order' => $order->id, 'token' => request()->route('token') || ! $order->user_id ? $order->guest_token : null]); // on the private link, the buttons stay on it @endphp
             <div class="mt-4 border-t border-gray-100 pt-4 space-y-3">
                 @include('esim._usage', ['esim' => $esim])
                 <div class="flex flex-wrap gap-2">

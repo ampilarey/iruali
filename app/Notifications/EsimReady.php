@@ -46,7 +46,9 @@ class EsimReady extends Notification implements ShouldQueue
                 ? __('Install it only after you arrive: this plan\'s days start counting as soon as it is installed.')
                 : __('You can install it on Wi-Fi before you travel: the days start counting when it first connects to a network at your destination.'))
             ->line(__('Your phone must support eSIM and must not be locked to one operator. An eSIM that has been installed cannot be refunded.'))
-            ->line(__('Order :number. Keep this email: the link is how you get back to your eSIM.', ['number' => $order->order_number]));
+            ->line(__('Order :number. Keep this email: the link is how you get back to your eSIM.', ['number' => $order->order_number]))
+            ->lineIf($notifiable instanceof \App\Models\User && $notifiable->provisional_at !== null,
+                __('We made you an iruali account with this email and your mobile number. To sign in at iruali.mv, enter either one and we send you a code: by email it works abroad too.'));
     }
 
     public function toTelegram(object $notifiable): TelegramText

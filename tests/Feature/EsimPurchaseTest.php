@@ -173,7 +173,11 @@ class EsimPurchaseTest extends TestCase
         // The order is finished (nothing to pack), the guest is emailed, and no shop is asked to pack anything
         $order->refresh();
         $this->assertSame(['delivered', 'paid', 'delivered'], [$order->status, $order->payment_status, $part->fresh()->status]);
-        Notification::assertSentOnDemand(EsimReady::class, fn ($n, $channels, $notifiable) => $notifiable->routes['mail'] === 'hawwa@example.mv');
+        // ...and an account was made for them with what they typed, nothing of it proven and nobody signed in
+        $account = User::where('email', 'hawwa@example.mv')->sole();
+        $this->assertSame(['Hawwa Ali', '+9607771234', null, null, true, $account->id], [$account->name, $account->phone, $account->phone_verified_at, $account->email_verified_at, $account->provisional_at !== null, $order->user_id]);
+        $this->assertGuest();
+        Notification::assertSentTo($account, EsimReady::class);
         Notification::assertNotSentTo($this->shop, NewSellerOrder::class);
 
         // The guest's signed link shows the QR code and the codes to type in; nobody else's link does
@@ -226,7 +230,7 @@ class EsimPurchaseTest extends TestCase
         $this->assertSame('failed', $esim->status);
         $this->assertStringContainsString('balance is too low', (string) $esim->failure);
         $this->assertSame(['cancelled', 'due', 40.0], [$order->status, $order->refund_status, (float) $order->refund_amount]);
-        Notification::assertSentOnDemand(EsimFailed::class);
+        Notification::assertSentTo(User::where('email', 'hawwa@example.mv')->sole(), EsimFailed::class);
         Notification::assertNotSentTo($this->shop, NewSellerOrder::class);
         $this->get($order->guestUrl())->assertOk()->assertSee('data-esim="failed"', false)->assertDontSee('data-esim-qr', false);
     }

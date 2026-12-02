@@ -67,7 +67,12 @@ class AppServiceProvider extends ServiceProvider
         // A guest's cart follows them into their account when they sign in
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, fn ($event) => app(CartService::class)->mergeGuestCart($event->user));
         // What they bought as a guest (their proven email, or an eSIM with their proven mobile) comes to the account
-        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, fn ($event) => $event->user instanceof \App\Models\User ? $event->user->attachGuestOrders() : null);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            if ($event->user instanceof \App\Models\User) {
+                $event->user->endProvisional(); // an account made at an eSIM purchase: its owner is in
+                $event->user->attachGuestOrders();
+            }
+        });
 
         // Dhivehi switched off (Admin → Settings): a notification meant for Dhivehi (a stored alert's
         // language, say) goes out in English. The sender restores the language after it.

@@ -43,6 +43,12 @@ Added after step 3 (2026-12-02), from the owner's use of the live site and a com
 - **Guest purchases:** a guest's eSIM joins the account that has proven the mobile number or email typed
   at checkout (on sign-in and on My eSIMs), and fills that account's empty name and email (the email
   unproven). Ordinary guest orders are still matched by proven email only.
+- **An account for a buyer who was not signed in** (`App\Services\Esim\EsimAccount`, `users.provisional_at`):
+  made when the eSIM is paid for, with the name, mobile and email typed, none of them proven, no password,
+  nobody signed in. Not made when the email or the mobile already has an account (the eSIM joins that one at
+  sign-in). Its owner signs in with a code to the email (typing the mobile sends the code to the email too,
+  since the number is unproven). A mistyped email: "Not you?" at sign-in makes an account from the SMS code,
+  and the eSIM moves to it. Every eSIM order also has a private link (email and SMS) that needs no sign-in.
 - The hidden products behind eSIM and gift-card orders (`Product::SYSTEM_SLUGS`) are not listed or approved.
 
 **One wholesaler only.** The catalogue, ordering, top-ups, cancelling and the balance call eSIM Access

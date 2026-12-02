@@ -90,7 +90,7 @@
         <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 space-y-4">
             <h2 class="text-lg font-semibold text-dark">{{ __('3. Pay') }}</h2>
             @if(! $user)
-                <p class="text-sm text-gray-600">{{ __('No account needed. We send the eSIM to this email.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
+                <p class="text-sm text-gray-600">{{ __('No need to sign in. We send the eSIM to this email and mobile number, and make you an iruali account with them, so you can find your eSIM and top it up later.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div><label for="esim-name" class="block text-sm font-medium text-gray-700">{{ __('Full name') }}</label>
                         <input id="esim-name" name="name" value="{{ old('name') }}" required autocomplete="name" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">

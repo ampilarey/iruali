@@ -37,6 +37,11 @@ class EsimProvisioner
             return;
         }
         $esim->forceFill(['status' => EsimOrder::ORDERING])->save();
+        try {
+            app(EsimAccount::class)->forPaidOrder($order); // bought without signing in: an account to come back to
+        } catch (Throwable $e) {
+            report($e); // the eSIM matters more than the account
+        }
         \App\Jobs\ProvisionEsim::dispatch($esim->id)->afterCommit();
     }
 

@@ -100,6 +100,7 @@ class User extends Authenticatable implements HasLocalePreference
     protected $casts = [
         'email_verified_at' => 'datetime',
         'phone_verified_at' => 'datetime',
+        'provisional_at' => 'datetime',
         'seller_approved_at' => 'datetime',
         'commission_rate' => 'decimal:2',
         'seller_applied_at' => 'datetime',
@@ -873,6 +874,7 @@ class User extends Authenticatable implements HasLocalePreference
                 ->get(['id', 'shipping_phone'])
                 ->filter(fn (Order $order) => \App\Services\Sms\PhoneNumber::normalize($order->shipping_phone) === $phone);
             $ids = array_merge($ids, $byPhone->pluck('id')->all());
+            $this->takeOverProvisionalEsims($phone);
         }
         if ($ids !== []) {
             Order::whereIn('id', $ids)->whereNull('user_id')->update(['user_id' => $this->id]);
@@ -884,6 +886,41 @@ class User extends Authenticatable implements HasLocalePreference
             if ($typed) {
                 $this->fillMissingContact($typed->guest_name, $typed->guest_email);
             }
+        }
+    }
+
+    /**
+     * This account has just proven a mobile number that eSIMs were bought with by someone who never signed in to
+     * the account made for them (an email mistyped at checkout is the usual reason: its code can never be read).
+     * Those eSIMs come here, and the empty account is closed.
+     */
+    protected function takeOverProvisionalEsims(string $phone): void
+    {
+        $orders = Order::whereHas('esim')->where('user_id', '!=', $this->id)
+            ->whereHas('user', fn ($q) => $q->whereNotNull('provisional_at'))
+            ->whereRaw("REPLACE(REPLACE(REPLACE(shipping_phone, ' ', ''), '-', ''), '+', '') LIKE ?", ['%'.substr($phone, -7)])
+            ->get(['id', 'user_id', 'shipping_phone', 'guest_name'])
+            ->filter(fn (Order $order) => \App\Services\Sms\PhoneNumber::normalize($order->shipping_phone) === $phone);
+        if ($orders->isEmpty()) {
+            return;
+        }
+        $from = $orders->pluck('user_id')->unique()->all();
+        Order::whereIn('id', $orders->pluck('id'))->update(['user_id' => $this->id]);
+        EsimOrder::whereIn('order_id', $orders->pluck('id'))->update(['user_id' => $this->id]);
+        $this->fillMissingContact($orders->last()->guest_name, null);
+        foreach (self::whereIn('id', $from)->whereNotNull('provisional_at')->get() as $shell) {
+            if (! Order::where('user_id', $shell->id)->exists()) {
+                $shell->forceFill(['email' => null, 'phone' => null])->save();
+                $shell->delete();
+            }
+        }
+    }
+
+    /** Signed in for the first time: the account made at an eSIM purchase is an ordinary one from now on. */
+    public function endProvisional(): void
+    {
+        if ($this->provisional_at !== null) {
+            $this->forceFill(['provisional_at' => null])->save();
         }
     }
 

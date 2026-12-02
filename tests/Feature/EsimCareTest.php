@@ -353,6 +353,8 @@ class EsimCareTest extends TestCase
 
         $this->profile = ['esimStatus' => 'IN_USE', 'smdpStatus' => 'ENABLED', 'orderUsage' => 100000000, 'totalVolume' => 1073741824, 'expiredTime' => now()->addDays(5)->addHours(3)->toIso8601String()];
         $this->travel(16)->minutes();
+        // 100 MB of 1 GB used: the bar shows the 91% that is left, matching the figure beside it
+        $this->get(route('account.esims'))->assertOk()->assertSee('data-esim-left-bar style="width: 91%"', false);
         $this->get(route('account.esims'))->assertOk()->assertSee('5 days left')->assertSee("\u{1F1EE}\u{1F1F3}");
     }
 }

@@ -21,7 +21,8 @@
                 @if($daysLeft !== null && $stage !== 'cancelled')<p class="font-semibold text-dark">{{ $daysLeft === 0 ? __('Last day') : trans_choice(':count day left|:count days left', $daysLeft, ['count' => $daysLeft]) }}</p>@endif
             </div>
             <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label="{{ __(':used of :total used', ['used' => \App\Models\EsimOrder::bytesLabel($used), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}">
-                <div class="h-2.5 rounded-full {{ $percent >= 90 ? 'bg-red-500' : 'bg-primary' }}" style="width: {{ max(2, $percent) }}%"></div>
+                {{-- The bar is what is LEFT, like the figure above it: full when new, emptying as data is used, red for the last tenth --}}
+                <div class="h-2.5 rounded-full {{ $percent >= 90 ? 'bg-red-500' : 'bg-primary' }}" data-esim-left-bar style="width: {{ $percent >= 100 ? 0 : max(2, 100 - $percent) }}%"></div>
             </div>
         </div>
     @endif

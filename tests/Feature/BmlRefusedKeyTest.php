@@ -76,5 +76,13 @@ class BmlRefusedKeyTest extends TestCase
         $this->assertSame(['INITIATED', 'INITIATED', 'INITIATED'], [$a->fresh()->state, $b->fresh()->state, $c->fresh()->state]);
         $this->assertSame(1, ErrorEvent::count());
         $this->assertStringContainsString('BML refused the API key (HTTP 401) for all 3 open card payment(s)', (string) ErrorEvent::sole()->message);
+
+        // Said once a day, not on every run
+        $this->artisan('payments:reconcile-bml')->assertSuccessful();
+        $this->assertSame(1, (int) ErrorEvent::sole()->count);
+        $this->travel(25)->hours();
+        $this->payment('old4');
+        $this->artisan('payments:reconcile-bml')->assertSuccessful();
+        $this->assertSame(2, (int) ErrorEvent::sole()->count);
     }
 }

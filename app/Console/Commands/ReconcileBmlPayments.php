@@ -63,7 +63,8 @@ class ReconcileBmlPayments extends Command
                 PaymentTransaction::whereKey(collect($refused)->pluck('id'))->update(['state' => PaymentTransaction::UNREADABLE]);
                 \Illuminate\Support\Facades\Log::info('BML payments set aside: made with other API keys', ['transactions' => collect($refused)->pluck('transaction_id')->all()]);
                 $this->line(count($refused).' payment(s) made with other BML keys set aside.');
-            } else {
+            } elseif (\Illuminate\Support\Facades\Cache::add('bml.key_refused_reported', 1, now()->addDay())) {
+                // Once a day, not every five minutes: the key stays refused until someone puts the right one in
                 report(new \RuntimeException('BML refused the API key (HTTP 401) for all '.count($refused).' open card payment(s). Check BML_API_KEY and BML_ENVIRONMENT on the server.'));
             }
         }

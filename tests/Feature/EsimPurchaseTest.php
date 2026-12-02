@@ -402,7 +402,7 @@ class EsimPurchaseTest extends TestCase
         $buy([])->assertSessionHasErrors('phone');
         $buy(['phone' => '+44 7700 900123'])->assertSessionHasErrors('phone');
         $this->assertSame(0, EsimOrder::count());
-        $this->get(route('esim.show', 'in'))->assertSee('name="no_mv_number"', false);
+        $this->get(route('esim.show', 'in'))->assertSee('name="no_mv_number"', false)->assertSee('data-esim-sms-line', false);
 
         // With it, the email is enough (a number typed anyway is left out)
         $buy(['no_mv_number' => '1', 'phone' => '+44 7700 900123'])->assertRedirect('https://pay.bml.test/txn_test');

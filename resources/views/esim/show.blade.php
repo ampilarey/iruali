@@ -97,7 +97,7 @@
                         @error('name')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
                     <div><label for="esim-phone" class="block text-sm font-medium text-gray-700">{{ __('Maldivian mobile number') }}</label>
                         <input id="esim-phone" name="phone" type="tel" inputmode="numeric" value="{{ old('phone') }}" autocomplete="tel" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 disabled:bg-gray-100 disabled:text-gray-400" @required(! old('no_mv_number')) @disabled(old('no_mv_number'))>
-                        <p class="mt-1 text-xs text-gray-500">{{ __('We text the eSIM link to this number as well.') }}</p>
+                        <p class="mt-1 text-xs text-gray-500 @if(old('no_mv_number')) hidden @endif" data-esim-sms-line>{{ __('We text the eSIM link to this number as well.') }}</p>
                         <label class="mt-2 flex items-start gap-2 text-sm text-gray-700" data-esim-no-number>
                             <input type="checkbox" name="no_mv_number" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary" @checked(old('no_mv_number'))>
                             <span>{{ __('I don\'t have a Maldivian number. Send it to my email only.') }}</span>
@@ -252,6 +252,8 @@
             phone.disabled = none.checked;
             phone.required = !none.checked;
             if (none.checked) phone.value = '';
+            var line = document.querySelector('[data-esim-sms-line]');
+            if (line) line.classList.toggle('hidden', none.checked); // no text is sent then
             confirmDraw(changed);
         };
         none.addEventListener('change', function () { noNumber(true); });

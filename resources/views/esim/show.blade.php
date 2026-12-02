@@ -110,6 +110,16 @@
                 <p class="text-sm text-gray-600">{{ __('Your eSIM will be on your order page and sent to :email.', ['email' => $user->email]) }}</p>
             @endif
 
+            @if(! $user)
+                {{-- The eSIM, its link and the account all go to these two: a tick that they were read once more --}}
+                <label class="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700" data-esim-confirm-contact>
+                    <input type="checkbox" name="confirm_contact" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary" @checked(old('confirm_contact')) required>
+                    <span>{{ __('I have checked my email and mobile number, and they are correct.') }}
+                        <span class="mt-1 hidden font-semibold text-dark" data-esim-confirm-echo><span class="block break-all" dir="ltr" data-esim-confirm-email></span><span class="block" dir="ltr" data-esim-confirm-phone></span></span></span>
+                </label>
+                @error('confirm_contact')<p class="text-sm text-danger">{{ $message }}</p>@enderror
+            @endif
+
             <div data-esim-promo data-url="{{ route('esim.promo', strtolower($location->code)) }}">
                 <label for="esim-promo" class="block text-sm font-medium text-gray-700">{{ __('Promo code') }} <span class="font-normal text-gray-500">({{ __('optional') }})</span></label>
                 <div class="mt-1 flex gap-2">
@@ -217,10 +227,21 @@
         typo.classList.toggle('hidden', !better);
         fix.textContent = better;
     }
-    input.addEventListener('input', draw);
+    // The tick box shows both once more, and is cleared when either changes after it was ticked
+    var phone = document.getElementById('esim-phone'), box = document.querySelector('[data-esim-confirm-contact] input'), both = document.querySelector('[data-esim-confirm-echo]');
+    function confirmDraw(changed) {
+        if (!box || !both) return;
+        document.querySelector('[data-esim-confirm-email]').textContent = input.value.trim();
+        document.querySelector('[data-esim-confirm-phone]').textContent = phone ? phone.value.trim() : '';
+        both.classList.toggle('hidden', !input.value.trim() && !(phone && phone.value.trim()));
+        if (changed) box.checked = false;
+    }
+    input.addEventListener('input', function () { draw(); confirmDraw(true); });
     input.addEventListener('blur', draw);
-    fix.addEventListener('click', function () { input.value = fix.textContent; draw(); });
+    if (phone) phone.addEventListener('input', function () { confirmDraw(true); });
+    fix.addEventListener('click', function () { input.value = fix.textContent; draw(); confirmDraw(true); });
     draw();
+    confirmDraw(false);
 })();
 </script>
 <script @nonce>

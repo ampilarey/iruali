@@ -101,8 +101,10 @@ class EsimController extends Controller
             'email' => [$guest ? 'required' : 'nullable', 'email:rfc', 'max:255'],
             'phone' => [$guest ? 'required' : 'nullable', 'string', 'max:20', 'regex:/^[0-9+ ]{7,20}$/'],
             'promo' => ['nullable', 'string', 'max:50'],
+            'confirm_contact' => $guest ? ['accepted'] : ['nullable'],
             'agree' => ['accepted'],
         ], [
+            'confirm_contact.accepted' => __('Please check your email and mobile number, then tick the box to confirm they are correct.'),
             'agree.accepted' => __('Please tick the box to accept the terms and that an installed eSIM cannot be refunded.'),
             'package.required' => __('Choose a plan first.'),
         ]);

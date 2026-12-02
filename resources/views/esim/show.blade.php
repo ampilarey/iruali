@@ -90,14 +90,18 @@
         <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 space-y-4">
             <h2 class="text-lg font-semibold text-dark">{{ __('3. Pay') }}</h2>
             @if(! $user)
-                <p class="text-sm text-gray-600">{{ __('No need to sign in. We send the eSIM to this email (and a Maldivian mobile number, if you give one), and make you an iruali account with them, so you can find your eSIM and top it up later.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
+                <p class="text-sm text-gray-600">{{ __('No need to sign in. We send the eSIM to this email and mobile number, and make you an iruali account with them, so you can find your eSIM and top it up later.') }} <a href="{{ route('login') }}" class="text-primary underline">{{ __('Sign in') }}</a></p>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div><label for="esim-name" class="block text-sm font-medium text-gray-700">{{ __('Full name') }}</label>
                         <input id="esim-name" name="name" value="{{ old('name') }}" required autocomplete="name" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
                         @error('name')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
-                    <div><label for="esim-phone" class="block text-sm font-medium text-gray-700">{{ __('Maldivian mobile number') }} <span class="font-normal text-gray-500">({{ __('optional') }})</span></label>
-                        <input id="esim-phone" name="phone" type="tel" value="{{ old('phone') }}" autocomplete="tel" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
-                        <p class="mt-1 text-xs text-gray-500" data-esim-phone-hint>{{ __('We text the eSIM link to a Maldivian number as well. No Maldivian number? Leave this empty: the email is enough.') }}</p>
+                    <div><label for="esim-phone" class="block text-sm font-medium text-gray-700">{{ __('Maldivian mobile number') }}</label>
+                        <input id="esim-phone" name="phone" type="tel" inputmode="numeric" value="{{ old('phone') }}" autocomplete="tel" dir="ltr" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 disabled:bg-gray-100 disabled:text-gray-400" @required(! old('no_mv_number')) @disabled(old('no_mv_number'))>
+                        <p class="mt-1 text-xs text-gray-500">{{ __('We text the eSIM link to this number as well.') }}</p>
+                        <label class="mt-2 flex items-start gap-2 text-sm text-gray-700" data-esim-no-number>
+                            <input type="checkbox" name="no_mv_number" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary" @checked(old('no_mv_number'))>
+                            <span>{{ __('I don\'t have a Maldivian number. Send it to my email only.') }}</span>
+                        </label>
                         @error('phone')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror</div>
                 </div>
             @endif
@@ -241,6 +245,18 @@
     input.addEventListener('input', function () { draw(); confirmDraw(true); });
     input.addEventListener('blur', draw);
     if (phone) phone.addEventListener('input', function () { confirmDraw(true); });
+    // "I don't have a Maldivian number": the number box is switched off and no longer needed
+    var none = document.querySelector('[data-esim-no-number] input');
+    if (none && phone) {
+        var noNumber = function (changed) {
+            phone.disabled = none.checked;
+            phone.required = !none.checked;
+            if (none.checked) phone.value = '';
+            confirmDraw(changed);
+        };
+        none.addEventListener('change', function () { noNumber(true); });
+        noNumber(false);
+    }
     fix.addEventListener('click', function () { input.value = fix.textContent; draw(); confirmDraw(true); });
     draw();
     confirmDraw(false);

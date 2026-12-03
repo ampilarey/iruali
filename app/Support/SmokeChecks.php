@@ -45,7 +45,7 @@ final class SmokeChecks
      *                              a sitemap without products is then expected, so those checks are skipped, not failed
      * @param  string|null  $orderSkipped  why the order round trip was asked for but cannot run (nothing in stock to order)
      * @param  (Closure(): bool)|null  $bmlRefusesKey  asked only when the order landed on its own page instead of BML's:
-     *                                               true when BML refuses the site's API key (BmlConnect::keyRefused())
+     *                                                 true when BML refuses the site's API key (BmlConnect::keyRefused())
      */
     public function __construct(
         private readonly SmokeFetcher $fetcher,

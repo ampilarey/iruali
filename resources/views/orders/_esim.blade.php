@@ -21,7 +21,7 @@
             <span class="text-4xl leading-none" aria-hidden="true">{{ $esim->flag() }}</span>
             <div class="min-w-0">
                 <h2 class="text-lg font-semibold">{{ __('Your travel eSIM') }}</h2>
-                <p class="text-sm text-white/80">{{ $esim->location_name ?: $esim->location_code }} · {{ $esim->dataLabel() }} · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }}</p>
+                <p class="text-sm text-white/80">{{ $esim->location_name ?: $esim->location_code }} · <bdi dir="ltr">{{ $esim->dataLabel() }}</bdi> · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }}</p>
             </div>
         </div>
         <div class="p-4 sm:p-6">

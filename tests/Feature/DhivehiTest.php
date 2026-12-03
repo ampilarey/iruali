@@ -78,7 +78,7 @@ class DhivehiTest extends TestCase
     }
 
     /**
-     * Every __('...') string (without parameters) in the given files must have a dv.json entry.
+     * Every __('...') and trans_choice('...') string in the given files must have a dv.json entry.
      * Dotted keys ("products.name") live in the PHP translation files and are skipped.
      */
     private function assertNoMissingDhivehi(array $files): void
@@ -87,8 +87,8 @@ class DhivehiTest extends TestCase
         $missing = [];
 
         foreach ($files as $file) {
-            // __('...') and __('...', [...]) alike: the key is the first single-quoted argument.
-            preg_match_all("/__\\('((?:[^'\\\\]|\\\\.)*)'\\s*[,)]/", file_get_contents($file), $m);
+            // __('...'), __('...', [...]) and trans_choice('...', $n) alike: the key is the first single-quoted argument.
+            preg_match_all("/(?<![\\w>:])(?:__|trans_choice)\\('((?:[^'\\\\]|\\\\.)*)'\\s*[,)]/", file_get_contents($file), $m);
             foreach ($m[1] as $key) {
                 $key = stripslashes($key);
                 // Dotted keys ("products.name") live in the PHP translation files.

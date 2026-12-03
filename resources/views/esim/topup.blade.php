@@ -31,7 +31,7 @@
                 @foreach($plans as $plan)
                     <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                         <input type="radio" name="plan" value="{{ $plan['packageCode'] }}" class="h-5 w-5 text-primary focus:ring-primary" @checked(old('plan') === $plan['packageCode'] || ($loop->first && ! old('plan'))) required>
-                        <span class="min-w-0 flex-1 font-semibold text-dark">{{ \App\Models\EsimOrder::bytesLabel((int) ($plan['volume'] ?? 0)) }} <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', (int) ($plan['duration'] ?? 0), ['count' => (int) ($plan['duration'] ?? 0)]) }}</span></span>
+                        <span class="min-w-0 flex-1 font-semibold text-dark"><bdi dir="ltr">{{ \App\Models\EsimOrder::bytesLabel((int) ($plan['volume'] ?? 0)) }}</bdi> <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', (int) ($plan['duration'] ?? 0), ['count' => (int) ($plan['duration'] ?? 0)]) }}</span></span>
                         <span class="shrink-0 font-bold text-dark">{{ Money::format($plan['sell']) }}</span>
                     </label>
                 @endforeach

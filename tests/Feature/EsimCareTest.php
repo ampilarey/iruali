@@ -494,4 +494,16 @@ class EsimCareTest extends TestCase
         $this->assertNotNull($account->fresh()->erased_at);
         $this->assertSame(1, \App\Models\SmsMessage::where('to', '+9607771234')->where('message', 'their code')->count());
     }
+
+    public function test_my_esims_and_the_order_page_count_days_in_dhivehi(): void
+    {
+        $customer = User::factory()->create(['email' => 'ali@example.mv', 'preferred_language' => 'dv']);
+        $esim = $this->issued($customer);
+        $this->profile = ['esimStatus' => 'IN_USE', 'smdpStatus' => 'ENABLED', 'orderUsage' => 100000000, 'totalVolume' => 1073741824, 'expiredTime' => now()->addDays(5)->addHours(3)->toIso8601String()];
+        $this->travel(16)->minutes();
+
+        $dv = $this->withSession(['locale' => 'dv']);
+        $dv->get(route('account.esims'))->assertOk()->assertSee('7 ދުވަސް')->assertSee('5 ދުވަސް ބާކީ')->assertDontSee('7 days');
+        $dv->get(route('orders.show', $esim->order_id))->assertOk()->assertSee('7 ދުވަސް')->assertDontSee('7 days');
+    }
 }

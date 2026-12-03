@@ -191,4 +191,70 @@ class SmokeChecksTest extends TestCase
         $this->assertSame('fail', $statuses['Stock restored']);
         $this->assertStringContainsString('before 3, after 2', collect($results)->firstWhere('name', 'Stock restored')['detail']);
     }
+
+    /** The site when BML will not create the payment: the order is saved and its page offers "Pay now". */
+    private function bmlRefusedSite(): FakeSmokeFetcher
+    {
+        return $this->withOrderFlow($this->healthySite())
+            ->on('POST /orders', 302, '', ['Location' => 'http://smoke.test/orders/42'])
+            ->on('GET /orders/42', 200, '<html><form action="http://smoke.test/orders/42/pay"></form> Cancelled</html>');
+    }
+
+    public function test_bml_refusing_the_key_skips_the_pay_page_and_still_cancels_the_order(): void
+    {
+        $asked = 0;
+        $results = (new SmokeChecks(
+            $this->bmlRefusedSite(),
+            'http://smoke.test',
+            ['email' => 'x', 'password' => 'y', 'product_id' => 1, 'variant_id' => null],
+            fn () => 3, // stock the same before and after
+            bmlRefusesKey: function () use (&$asked) {
+                $asked++;
+
+                return true;
+            },
+        ))->run();
+        $row = collect($results)->firstWhere('name', 'BML pay page loads');
+        $statuses = $this->statuses($results);
+
+        $this->assertSame('skip', $row['status']);
+        $this->assertStringStartsWith(SmokeChecks::BML_KEY_REFUSED, $row['detail']);
+        $this->assertSame(['pass', 'pass', 'pass'], [$statuses['Order under My Orders'], $statuses['Cancel order'], $statuses['Stock restored']]);
+        $this->assertSame(0, SmokeChecks::failures($results));
+        $this->assertSame(1, $asked);
+    }
+
+    public function test_bml_accepting_the_key_or_failing_to_say_keeps_the_pay_page_a_failure(): void
+    {
+        foreach ([fn () => false, fn () => throw new \RuntimeException('BML timed out')] as $answer) {
+            $results = (new SmokeChecks($this->bmlRefusedSite(), 'http://smoke.test', ['email' => 'x', 'password' => 'y', 'product_id' => 1, 'variant_id' => null], bmlRefusesKey: $answer))->run();
+
+            $this->assertSame('fail', collect($results)->firstWhere('name', 'BML pay page loads')['status']);
+            $this->assertSame(1, SmokeChecks::failures($results));
+        }
+    }
+
+    public function test_bml_is_not_asked_when_the_order_reached_bml_or_landed_somewhere_odd(): void
+    {
+        $asked = 0;
+        $count = function () use (&$asked) {
+            $asked++;
+
+            return true;
+        };
+        $order = ['email' => 'x', 'password' => 'y', 'product_id' => 1, 'variant_id' => null];
+
+        // Reached BML's page: nothing to ask
+        $results = (new SmokeChecks($this->withOrderFlow($this->healthySite()), 'http://smoke.test', $order, bmlRefusesKey: $count))->run();
+        $this->assertSame('pass', $this->statuses($results)['BML pay page loads']);
+
+        // Landed on a page that does not offer "Pay now": a failure of ours, whatever BML says
+        $odd = $this->withOrderFlow($this->healthySite())
+            ->on('POST /orders', 302, '', ['Location' => 'http://smoke.test/orders/42'])
+            ->on('GET /orders/42', 200, '<html>Cancelled</html>');
+        $results = (new SmokeChecks($odd, 'http://smoke.test', $order, bmlRefusesKey: $count))->run();
+        $this->assertSame('fail', $this->statuses($results)['BML pay page loads']);
+
+        $this->assertSame(0, $asked);
+    }
 }

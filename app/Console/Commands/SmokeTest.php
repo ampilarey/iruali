@@ -67,6 +67,7 @@ class SmokeTest extends Command
                 : (int) Product::whereKey($productId)->value('stock_quantity'),
             catalogEmpty: ! Product::query()->active()->exists(),
             orderSkipped: $orderSkipped,
+            bmlRefusesKey: fn (): bool => app(\App\Services\BmlConnect::class)->keyRefused(),
         ))->run();
 
         $this->line("Smoke test against {$baseUrl}");
@@ -74,6 +75,12 @@ class SmokeTest extends Command
             ['Check', 'Status', 'Detail'],
             array_map(fn ($r) => [$r['name'], strtoupper($r['status']), $r['detail']], $results),
         );
+
+        // Not a failure (a rollback cannot fix the bank's side), but nobody can pay by card: said where it is seen
+        if (collect($results)->contains(fn ($r) => $r['status'] === SmokeChecks::SKIP && str_starts_with($r['detail'], SmokeChecks::BML_KEY_REFUSED))) {
+            $this->warn('WARNING: BML refused the API key. The code is fine, but customers cannot pay by card.');
+            $this->warn('Check BML_API_KEY and BML_ENVIRONMENT in .env, or switch card payment off in Admin → Settings → Payment methods.');
+        }
 
         $failures = SmokeChecks::failures($results);
         if ($failures > 0) {

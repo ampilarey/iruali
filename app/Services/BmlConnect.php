@@ -121,6 +121,25 @@ class BmlConnect
     }
 
     /**
+     * Does BML refuse this site's API key outright? Asked with a transaction that cannot exist: HTTP 401 or 403
+     * means the key itself was turned away (switched off, regenerated, or meant for the other environment).
+     * False for any other answer and when BML does not answer: a bank that is down is not this case.
+     */
+    public function keyRefused(): bool
+    {
+        if ($this->isFake() || ! $this->enabled()) {
+            return false;
+        }
+        try {
+            $status = $this->http()->get('/v2/transactions/'.bin2hex(random_bytes(12)))->status();
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return in_array($status, [401, 403], true);
+    }
+
+    /**
      * Accept a webhook signed either way BML signs them:
      *  - X-BML-Signature: HMAC-SHA256 of the raw body with the portal webhook secret (BML_WEBHOOK_SECRET)
      *  - X-Signature: SHA-256 of nonce + timestamp + API key (BML Connect v2)

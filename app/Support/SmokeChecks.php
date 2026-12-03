@@ -21,6 +21,13 @@ final class SmokeChecks
 
     public const SKIP = 'skip';
 
+    /**
+     * Why "BML pay page loads" is skipped when BML turns the site's API key away. Rolling the code back cannot
+     * repair a key the bank refuses, so it does not fail the smoke test (and roll back the deploy); the
+     * command says it loudly instead.
+     */
+    public const BML_KEY_REFUSED = 'BML refused the API key';
+
     /** @var list<array{name: string, status: string, detail: string}> */
     private array $results = [];
 
@@ -37,6 +44,8 @@ final class SmokeChecks
      * @param  bool  $catalogEmpty  the database has no product on sale (a new site, or the sample data removed):
      *                              a sitemap without products is then expected, so those checks are skipped, not failed
      * @param  string|null  $orderSkipped  why the order round trip was asked for but cannot run (nothing in stock to order)
+     * @param  (Closure(): bool)|null  $bmlRefusesKey  asked only when the order landed on its own page instead of BML's:
+     *                                               true when BML refuses the site's API key (BmlConnect::keyRefused())
      */
     public function __construct(
         private readonly SmokeFetcher $fetcher,
@@ -45,6 +54,7 @@ final class SmokeChecks
         private readonly ?Closure $stockReader = null,
         private readonly bool $catalogEmpty = false,
         private readonly ?string $orderSkipped = null,
+        private readonly ?Closure $bmlRefusesKey = null,
     ) {
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->baseHost = (string) parse_url($this->baseUrl, PHP_URL_HOST);
@@ -209,7 +219,12 @@ final class SmokeChecks
         } else {
             $page = $this->fetch('GET', $location);
             $offersPay = $page && $page->status() === 200 && preg_match('#/orders/\d+/pay"#', $page->body());
-            $this->result('BML pay page loads', self::FAIL, $offersPay ? 'BML did not answer; the order page offers "Pay now" instead' : 'landed on '.$location);
+            if ($offersPay && $this->bmlRefusesTheKey()) {
+                // The order and its cancelling are still checked below, as for any other order
+                $this->result('BML pay page loads', self::SKIP, self::BML_KEY_REFUSED.' (HTTP 401/403): card payments do not work until the right key is in .env');
+            } else {
+                $this->result('BML pay page loads', self::FAIL, $offersPay ? 'BML did not answer; the order page offers "Pay now" instead' : 'landed on '.$location);
+            }
         }
 
         $list = $this->fetch('GET', '/orders');
@@ -348,6 +363,18 @@ final class SmokeChecks
     private function isExternal(string $url): bool
     {
         return $this->isAbsolute($url) && strcasecmp((string) parse_url($url, PHP_URL_HOST), $this->baseHost) !== 0;
+    }
+
+    private function bmlRefusesTheKey(): bool
+    {
+        if (! $this->bmlRefusesKey) {
+            return false;
+        }
+        try {
+            return (bool) ($this->bmlRefusesKey)();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function stock(): ?int

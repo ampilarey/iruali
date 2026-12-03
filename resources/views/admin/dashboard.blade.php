@@ -209,7 +209,7 @@
             <ul class="divide-y divide-gray-100 text-sm">
                 @foreach($sortedChecks as $check)
                     @php $tone = ['pass' => 'bg-green-500', 'warn' => 'bg-amber-500', 'fail' => 'bg-red-500', 'skip' => 'bg-gray-300'][$check['status']] ?? 'bg-gray-300'; @endphp
-                    <li class="flex items-start gap-2.5 py-2" data-status="{{ $check['status'] }}">
+                    <li class="flex items-start gap-2.5 py-2" data-status="{{ $check['status'] }}" data-check="{{ \Illuminate\Support\Str::slug($check['name']) }}">
                         <span class="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full {{ $tone }}" title="{{ $check['status'] }}"></span>
                         <div class="min-w-0 flex-1">
                             <span class="font-medium text-gray-900">{{ $check['name'] }}</span>

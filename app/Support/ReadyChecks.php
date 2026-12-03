@@ -70,6 +70,7 @@ class ReadyChecks
     protected function checkMethods(): array
     {
         return [
+            'Version' => 'checkVersion',
             'App key' => 'checkAppKey',
             'Database' => 'checkDatabase',
             'Environment' => 'checkEnvironment',
@@ -86,6 +87,12 @@ class ReadyChecks
             'SMS' => 'checkSms',
             'Logs' => 'checkLogs',
         ];
+    }
+
+    /** Which version is live, and whether the last deploy went through or was rolled back (DeployStatus). */
+    protected function checkVersion(): array
+    {
+        return (new DeployStatus)->check();
     }
 
     protected function pass(string $detail, string $fix = ''): array

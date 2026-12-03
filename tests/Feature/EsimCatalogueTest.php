@@ -190,6 +190,12 @@ class EsimCatalogueTest extends TestCase
         $this->put(route('admin.esim.settings'), ['esim_margins' => 'thirty percent for India'] + $settings)->assertSessionHasErrors('esim_margins');
         $this->put(route('admin.esim.settings'), $settings)->assertSessionHasNoErrors();
         $this->assertSame([15.5, 30.0, 20.0, ['SA', 'IN']], [EsimPricing::usdRate(), EsimPricing::marginPercent('IN'), EsimPricing::marginPercent('LK'), EsimCatalogue::featured()]);
+        // "Countries listed first": empty is the usual list, a value is cleaned up like the featured ones, a bad one refused
+        $this->assertSame(config('esim.common'), EsimCatalogue::common());
+        $this->put(route('admin.esim.settings'), $settings + ['esim_common' => 'Thailand and Sri Lanka'])->assertSessionHasErrors(['esim_common' => 'Write country codes separated by commas, like "LK, TH, SG, AE".']);
+        $this->put(route('admin.esim.settings'), $settings + ['esim_common' => ' th, lk ,sg'])->assertSessionHasNoErrors();
+        $this->assertSame(['TH', 'LK', 'SG'], EsimCatalogue::common());
+        $this->get(route('admin.esim'))->assertOk()->assertSee('Countries listed first')->assertSee('>TH, LK, SG</textarea>', false);
 
         $this->keys();
         $this->post(route('admin.esim.sync'))->assertRedirect(route('admin.esim'))->assertSessionHas('success');

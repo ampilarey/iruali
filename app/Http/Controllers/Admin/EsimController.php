@@ -54,6 +54,7 @@ class EsimController extends Controller
             'margins' => (string) Setting::get('esim_margins'),
             'sale' => EsimPricing::salePercent(),
             'featured' => implode(', ', EsimCatalogue::featured()),
+            'common' => implode(', ', EsimCatalogue::common()),
             'syncedAt' => Setting::get('esim_synced_at') ? \Illuminate\Support\Carbon::parse((string) Setting::get('esim_synced_at')) : null,
             'counts' => ['packages' => EsimPackage::where('available', true)->count(), 'locations' => $locations->count()],
             'locations' => $locations,
@@ -109,11 +110,13 @@ class EsimController extends Controller
             'esim_round_to' => ['required', 'numeric', 'in:0.01,0.5,1,5,10'],
             'esim_margins' => ['nullable', 'string', 'max:2000', 'regex:/^(\s*[A-Za-z0-9!-]{2,30}\s*[=:\s]\s*[0-9]+(\.[0-9]+)?\s*%?\s*(\R|$))*\s*$/'],
             'esim_featured' => ['nullable', 'string', 'max:300', 'regex:/^\s*([A-Za-z0-9!-]{2,30}\s*(,\s*|$))*$/'],
+            'esim_common' => ['nullable', 'string', 'max:600', 'regex:/^\s*([A-Za-z0-9!-]{2,30}\s*(,\s*|$))*$/'],
             'esim_low_balance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'esim_sale_percent' => ['nullable', 'numeric', 'min:0', 'max:90'],
         ], [
             'esim_margins.regex' => 'Write one destination per line, like "IN 30".',
             'esim_featured.regex' => 'Write destination codes separated by commas, like "SA, IN, MY, LK".',
+            'esim_common.regex' => 'Write country codes separated by commas, like "LK, TH, SG, AE".',
         ]);
         $enable = $request->boolean('esim_enabled');
         if ($enable && (! EsimAccessClient::configured() || ! OwnShop::get())) {
@@ -127,6 +130,7 @@ class EsimController extends Controller
             'esim_round_to' => (float) $data['esim_round_to'],
             'esim_margins' => trim((string) ($data['esim_margins'] ?? '')),
             'esim_featured' => implode(',', array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) ($data['esim_featured'] ?? ''))))),
+            'esim_common' => implode(',', array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) ($data['esim_common'] ?? ''))))),
             'esim_low_balance' => ($data['esim_low_balance'] ?? null) === null ? '' : (float) $data['esim_low_balance'],
             'esim_sale_percent' => (float) ($data['esim_sale_percent'] ?? 0),
         ]);

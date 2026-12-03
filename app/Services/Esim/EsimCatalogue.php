@@ -131,4 +131,17 @@ class EsimCatalogue
 
         return $saved !== [] ? $saved : (array) config('esim.featured');
     }
+
+    /**
+     * The countries "All destinations" on /esim starts with, in order (Admin → Travel eSIMs, "Countries listed
+     * first"); empty means the list in config/esim.php. The featured ones are left out there: they are cards above.
+     *
+     * @return list<string>
+     */
+    public static function common(): array
+    {
+        $saved = array_values(array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) Setting::get('esim_common')))));
+
+        return $saved !== [] ? $saved : array_values((array) config('esim.common'));
+    }
 }

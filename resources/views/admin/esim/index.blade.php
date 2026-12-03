@@ -74,6 +74,9 @@
                     <div><label for="esim_featured" class="block font-medium text-gray-700">Destinations shown first</label>
                         <input id="esim_featured" name="esim_featured" value="{{ old('esim_featured', $featured) }}" dir="ltr" class="{{ $field }}">
                         <p class="mt-1 text-xs text-gray-500">Codes in the order to show them, separated by commas.</p></div>
+                    <div class="sm:col-span-2"><label for="esim_common" class="block font-medium text-gray-700">Countries listed first</label>
+                        <textarea id="esim_common" name="esim_common" rows="2" dir="ltr" class="{{ $field }}">{{ old('esim_common', $common) }}</textarea>
+                        <p class="mt-1 text-xs text-gray-500">Where "All destinations" starts, before "Show all": codes in order, separated by commas. Destinations shown first are skipped there (they are already cards above). Leave empty for the usual list.</p></div>
                 </div>
                 <div class="max-w-xs"><label for="esim_sale_percent" class="block font-medium text-gray-700">Sale: % off every plan</label>
                     <input id="esim_sale_percent" name="esim_sale_percent" type="number" step="1" min="0" max="90" value="{{ old('esim_sale_percent', $sale) }}" class="{{ $field }}">

@@ -17,7 +17,7 @@
     @if($showData)
         <div class="rounded-xl bg-gray-50 p-3">
             <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <p class="text-gray-700"><span class="text-2xl font-bold text-dark">{{ \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()) }}</span> <span class="sr-only">{{ __(':left left of :total', ['left' => \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span><span aria-hidden="true">{{ __('left of :total', ['total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span></p>
+                <p class="text-gray-700"><bdi class="text-2xl font-bold text-dark" dir="ltr">{{ \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()) }}</bdi> <span class="sr-only">{{ __(':left left of :total', ['left' => \App\Models\EsimOrder::bytesLabel($esim->remainingBytes()), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span><span aria-hidden="true">{{ __('left of :total', ['total' => \App\Models\EsimOrder::bytesLabel($total)]) }}</span></p>
                 @if($daysLeft !== null && $stage !== 'cancelled')<p class="font-semibold text-dark">{{ $daysLeft === 0 ? __('Last day') : trans_choice(':count day left|:count days left', $daysLeft, ['count' => $daysLeft]) }}</p>@endif
             </div>
             <div class="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-gray-200" role="img" aria-label="{{ __(':used of :total used', ['used' => \App\Models\EsimOrder::bytesLabel($used), 'total' => \App\Models\EsimOrder::bytesLabel($total)]) }}">

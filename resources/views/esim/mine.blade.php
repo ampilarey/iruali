@@ -18,7 +18,7 @@
                 <span class="text-4xl leading-none" aria-hidden="true">{{ $esim->flag() }}</span>
                 <div class="min-w-0 flex-1">
                     <h2 class="text-lg font-semibold text-dark">{{ $esim->location_name ?: $esim->location_code }}</h2>
-                    <p class="text-sm text-gray-600">{{ $esim->dataLabel() }} · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }}</p>
+                    <p class="text-sm text-gray-600"><bdi dir="ltr">{{ $esim->dataLabel() }}</bdi> · {{ trans_choice(':count day|:count days', $esim->duration, ['count' => $esim->duration]) }}</p>
                     <p class="text-xs text-gray-500">{{ __('Order :number', ['number' => $esim->order->order_number]) }} · {{ $esim->created_at->translatedFormat('j M Y') }}</p>
                 </div>
             </div>

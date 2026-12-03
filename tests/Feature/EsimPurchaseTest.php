@@ -422,4 +422,16 @@ class EsimPurchaseTest extends TestCase
         Notification::assertSentTo($account, EsimReady::class);
         $this->get($esim->order->fresh()->esimLink())->assertOk()->assertSee('data-esim-qr', false);
     }
+
+    public function test_day_and_country_counts_are_in_dhivehi_on_the_esim_pages(): void
+    {
+        $dv = $this->withSession(['locale' => 'dv']);
+        $dv->get(route('esim'))->assertOk()->assertSee('1 ޤައުމު')->assertDontSee('1 country');
+        $dv->get(route('esim.show', 'in'))->assertOk()->assertSee('data-days-label="7 ދުވަސް"', false)->assertDontSee('7 days')
+            // "1 GB" kept left-to-right inside Dhivehi text (it showed as "GB 1"), in the list and in the picker's buttons and summary
+            ->assertSee('<bdi dir="ltr">1 GB</bdi>', false)->assertSee("if (name === 'vol') b.dir = 'ltr';", false)->assertSee("'\\u2066' + plan.volLabel + '\\u2069", false);
+
+        // English is unchanged
+        $this->withSession(['locale' => 'en'])->get(route('esim.show', 'in'))->assertSee('data-days-label="7 days"', false);
+    }
 }

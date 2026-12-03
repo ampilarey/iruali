@@ -3784,5 +3784,7 @@
     "Enter the mobile number with digits only, or leave it empty.": "މޯބައިލް ނަންބަރު ހަމައެކަނި ނަންބަރުން ލިޔޭ، ނުވަތަ ހުސްކޮށް ބަހައްޓާ.",
     "We text the eSIM link to this number as well.": "އީސިމްގެ ލިންކު މި ނަންބަރަށްވެސް އެސްއެމްއެސްއިން ފޮނުވާނަން.",
     "I don't have a Maldivian number. Send it to my email only.": "އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް. ހަމައެކަނި އީމެއިލަށް ފޮނުވާ.",
-    "Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick \"I don't have a Maldivian number\".": "ދިވެހި މޯބައިލް ނަންބަރެއް ޖައްސަވާ (7 ނުވަތަ 9 އިން ފެށޭ 7 އަދަދު)، ނުވަތަ \"އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް\" ގައި ފާހަގަ ޖައްސަވާ."
+    "Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick \"I don't have a Maldivian number\".": "ދިވެހި މޯބައިލް ނަންބަރެއް ޖައްސަވާ (7 ނުވަތަ 9 އިން ފެށޭ 7 އަދަދު)، ނުވަތަ \"އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް\" ގައި ފާހަގަ ޖައްސަވާ.",
+    ":count day|:count days": ":count ދުވަސް|:count ދުވަސް",
+    ":count country|:count countries": ":count ޤައުމު|:count ޤައުމު"
 }

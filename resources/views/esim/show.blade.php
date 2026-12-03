@@ -68,7 +68,7 @@
                         data-price="{{ Money::format($pricing->price($package)) }}" data-was="{{ $was }}" data-off="{{ $off }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$note }}">
                         <input type="radio" name="package" value="{{ $package->id }}" class="h-5 w-5 text-primary focus:ring-primary" @checked($chosen === $package->id) required>
                         <span class="min-w-0 flex-1">
-                            <span class="block font-semibold text-dark">{{ $package->dataLabel() }} <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}</span></span>
+                            <span class="block font-semibold text-dark"><bdi dir="ltr">{{ $package->dataLabel() }}</bdi> <span class="font-normal text-gray-600">· {{ trans_choice(':count day|:count days', $package->duration, ['count' => $package->duration]) }}</span></span>
                             <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $note }}</span>
                         </span>
                         <span class="shrink-0 text-end font-bold text-dark">@if($off)<span class="mb-0.5 inline-block rounded-full bg-coral px-2 py-0.5 text-xs font-bold text-white">{{ $off }}</span>@endif @if($was)<span class="block text-xs font-normal text-gray-500 line-through">{{ $was }}</span>@endif{{ Money::format($pricing->price($package)) }}</span>
@@ -181,6 +181,7 @@
             b.className = (o.value === current ? on : off) + (wide ? ' text-start' : '');
             b.setAttribute('aria-pressed', o.value === current ? 'true' : 'false');
             b.dataset.esimChoice = name;
+            if (name === 'vol') b.dir = 'ltr'; // "3 GB", not "GB 3", in Dhivehi
             b.textContent = o.label;
             b.addEventListener('click', function () { state[name] = o.value; draw(); });
             box.appendChild(b);
@@ -208,7 +209,7 @@
         sum('off', plan.off || '');
         picker.querySelector('[data-esim-sum="off"]').classList.toggle('hidden', !plan.off);
         document.dispatchEvent(new CustomEvent('esim:plan'));
-        sum('plan', plan.volLabel + ' · ' + plan.daysLabel);
+        sum('plan', '\u2066' + plan.volLabel + '\u2069 · ' + plan.daysLabel); // the amount kept left-to-right inside a Dhivehi line
         sum('net', plan.net);
         sum('note', plan.note);
     }

@@ -362,6 +362,12 @@ class EsimPurchaseTest extends TestCase
         }
         // India is featured (a card above), so it waits in the A to Z part
         $this->get(route('esim'))->assertOk()->assertViewHas('countries', fn ($list) => $list->pluck('code')->all() === ['TH', 'SG', 'AL', 'IN', 'ZM']);
+
+        // Set in Admin: that order instead (still without the featured India); empty goes back to the usual list
+        Setting::set(['esim_common' => 'ZM,IN,AL']);
+        $this->get(route('esim'))->assertViewHas('countries', fn ($list) => $list->pluck('code')->all() === ['ZM', 'AL', 'IN', 'SG', 'TH']);
+        Setting::set(['esim_common' => '']);
+        $this->get(route('esim'))->assertViewHas('countries', fn ($list) => $list->pluck('code')->all() === ['TH', 'SG', 'AL', 'IN', 'ZM']);
     }
 
     public function test_an_esim_order_left_unpaid_at_the_banks_page_is_cancelled_after_an_hour(): void

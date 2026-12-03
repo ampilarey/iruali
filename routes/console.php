@@ -90,6 +90,8 @@ Schedule::command('esim:sync')->cron('17 */'.max(1, (int) config('esim.sync_hour
 
 // Paid eSIMs not issued yet (normally done within seconds by the job and the order page)
 Schedule::command('esim:provision')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Esim\EsimAccessClient::configured());
+// Accounts made at an eSIM purchase and never signed in to, once their eSIMs are over (after 180 days)
+Schedule::command('accounts:purge-provisional')->dailyAt('04:20')->withoutOverlapping(60)->name('accounts-purge-provisional');
 
 // Overseeing the shops (team alerts): shops with many cancellations and popular products out of stock
 // each morning; the day's summary each evening

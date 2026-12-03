@@ -407,4 +407,91 @@ class EsimCareTest extends TestCase
         $this->get(route('esim.topup', ['order' => $order->id, 'token' => 'wrong']))->assertNotFound();
         $this->get(route('orders.show', $order))->assertRedirect(); // My Orders itself still needs the sign-in
     }
+
+    /** A guest's eSIM, with the account made for them at payment, over and old enough to clear. */
+    protected function oldProvisional(): array
+    {
+        $esim = $this->issued(); // not signed in: an account is made with hawwa@example.mv and 7771234
+        $account = User::where('email', 'hawwa@example.mv')->sole();
+        $esim->forceFill(['esim_status' => 'USED_EXPIRED', 'plan_expires_at' => now()->addDays(7)])->save();
+        $this->travel(200)->days();
+
+        return [$esim->fresh(), $account->fresh()];
+    }
+
+    public function test_an_old_account_made_at_an_esim_purchase_and_never_used_is_cleared_and_its_order_kept(): void
+    {
+        [$esim, $account] = $this->oldProvisional();
+        $order = $esim->order;
+        $link = $order->esimLink();
+
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('Cleared 1 account(s)')->assertSuccessful();
+
+        $account->refresh();
+        $this->assertNotNull($account->erased_at);
+        $this->assertSame([null, null], [$account->phone, User::where('email', 'hawwa@example.mv')->first()]);
+        // The order is a guest order again, with what was typed at checkout, and its private link still opens it
+        $order->refresh();
+        $this->assertSame([null, null, 'hawwa@example.mv', 'Hawwa Ali'], [$order->user_id, $esim->fresh()->user_id, $order->guest_email, $order->guest_name]);
+        $this->get($link)->assertOk()->assertSee('India');
+        // The audit row has a count and nothing personal
+        $audit = \App\Models\AuditLog::where('action', 'accounts.provisional_purged')->sole();
+        $this->assertSame(['count' => 1, 'days' => 180], $audit->changes);
+        $this->assertStringNotContainsString('hawwa', json_encode($audit->toArray()));
+    }
+
+    public function test_accounts_that_are_still_needed_are_kept(): void
+    {
+        // A running eSIM
+        [$esim, $account] = $this->oldProvisional();
+        $esim->forceFill(['esim_status' => 'IN_USE', 'plan_expires_at' => now()->addDays(5)])->save();
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('an eSIM still running')->assertSuccessful();
+        $this->assertNull($account->fresh()->erased_at);
+        $esim->forceFill(['esim_status' => 'USED_EXPIRED', 'plan_expires_at' => now()->subDay()])->save();
+
+        // An order that is not an eSIM
+        $other = Order::factory()->create(['user_id' => $account->id]);
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('an order that is not an eSIM')->assertSuccessful();
+        $this->assertNull($account->fresh()->erased_at);
+        $other->delete();
+
+        // Signed in once: an ordinary account from then on
+        $account->forceFill(['provisional_at' => null])->save();
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('Cleared 0 account(s)')->assertSuccessful();
+        $this->assertNull($account->fresh()->erased_at);
+
+        // Not old enough
+        $account->forceFill(['provisional_at' => now()->subDays(10)])->save();
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('Cleared 0 account(s)')->assertSuccessful();
+        $this->assertNull($account->fresh()->erased_at);
+        $this->assertSame($account->id, $esim->fresh()->user_id);
+    }
+
+    public function test_a_dry_run_changes_nothing(): void
+    {
+        [$esim, $account] = $this->oldProvisional();
+
+        $this->artisan('accounts:purge-provisional --dry-run')->expectsOutputToContain('Would clear #'.$account->id)->expectsOutputToContain('Would clear 1 account(s)')->assertSuccessful();
+
+        $this->assertNull($account->fresh()->erased_at);
+        $this->assertSame([$account->id, $account->id], [$esim->fresh()->user_id, $esim->order->fresh()->user_id]);
+        $this->assertSame(0, \App\Models\AuditLog::where('action', 'accounts.provisional_purged')->count());
+    }
+
+    public function test_texts_to_a_number_someone_else_has_proven_since_are_left_alone(): void
+    {
+        config(['sms.driver' => 'log']);
+        app(\App\Services\Sms\SmsManager::class)->using(null);
+        [$esim, $account] = $this->oldProvisional();
+        // The number turns out to be someone else's, proven by them (the eSIM stayed with the shell meanwhile)
+        $account->forceFill(['phone' => '+9607771234'])->save();
+        $esim->order->forceFill(['shipping_phone' => null])->save();
+        User::factory()->create(['phone' => '+9607771234', 'phone_verified_at' => now()]);
+        \App\Models\SmsMessage::create(['type' => 'login_code', 'to' => '+9607771234', 'message' => 'their code', 'status' => 'sent']);
+
+        $this->artisan('accounts:purge-provisional')->expectsOutputToContain('Cleared 1 account(s)')->assertSuccessful();
+
+        $this->assertNotNull($account->fresh()->erased_at);
+        $this->assertSame(1, \App\Models\SmsMessage::where('to', '+9607771234')->where('message', 'their code')->count());
+    }
 }

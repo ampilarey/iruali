@@ -49,6 +49,10 @@ Added after step 3 (2026-12-02), from the owner's use of the live site and a com
   sign-in). Its owner signs in with a code to the email (typing the mobile sends the code to the email too,
   since the number is unproven). A mistyped email: "Not you?" at sign-in makes an account from the SMS code,
   and the eSIM moves to it. Every eSIM order also has a private link (email and SMS) that needs no sign-in.
+  **Cleared when never used** (`accounts:purge-provisional`, daily): 180 days after it was made, once every
+  eSIM on it is over and it has no other order, refund due, wallet or points, its orders become guest orders
+  again (the private link still opens them) and the account is erased the usual way
+  (`CustomerAccountService::erase()`). `--dry-run` lists what would go.
 - The hidden products behind eSIM and gift-card orders (`Product::SYSTEM_SLUGS`) are not listed or approved.
 
 **One wholesaler only.** The catalogue, ordering, top-ups, cancelling and the balance call eSIM Access

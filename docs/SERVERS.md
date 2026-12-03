@@ -38,6 +38,14 @@ That is the whole routine. `~/deploy-live.sh` (made once, content in `PRODUCTION
   are not reversed), and so does the terminal closing or Ctrl-C half way;
 - every run is a line in `~/iruali/storage/app/deploys.log`.
 
+**When BML refuses the key** (switched off, regenerated, or meant for the other environment), the
+smoke test's order lands on its own page with "Pay now" instead of BML's. The smoke test then asks BML
+itself: on a plain 401 or 403 it marks "BML pay page loads" as SKIP, still cancels the test order and
+checks the stock, prints `WARNING: BML refused the API key`, and the deploy goes through, because
+rolling the code back cannot fix the bank's side. Customers cannot pay by card until the key in `.env`
+is right (or card payment is switched off in Admin). BML down, slow or answering anything else still
+fails the deploy and rolls it back.
+
 On an unreliable connection run it inside `screen` (or `nohup bash ~/deploy-live.sh &`), so a
 dropped terminal does not stop it. If a deploy did stop half way, running it again carries on from
 the maintenance page.

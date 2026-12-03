@@ -187,4 +187,61 @@ class SmokeCommandTest extends TestCase
         $this->assertSame(0, Order::withoutSmokeTests()->count());
         $this->assertSame(1, Order::count());
     }
+
+    /**
+     * Card payment on, a product in stock, and the site answering as it does when BML will not create the
+     * payment: the order is saved and its page offers "Pay now".
+     */
+    private function cardOrderLandingOnItsOwnPage(): FakeSmokeFetcher
+    {
+        $site = $this->fakeSite();
+        config(['services.smoke.email' => 'smoke@iruali.test', 'services.smoke.password' => 'pw']);
+        $this->artisan('iruali:smoke --setup')->assertExitCode(0);
+        Product::factory()->create(['is_active' => true, 'price' => 12, 'stock_quantity' => 3]);
+        config(['services.bml.api_key' => 'live-key', 'services.bml.environment' => 'production', 'services.bml.base_uri' => 'https://bml.test/public']);
+
+        $site->on('POST /login', 302, '', ['Location' => 'http://smoke.test/'])
+            ->on('POST /cart/add', 302, '', ['Location' => 'http://smoke.test/'])
+            ->on('GET /checkout', 200, self::HTML)
+            ->on('POST /orders', 302, '', ['Location' => 'http://smoke.test/orders/7'])
+            ->on('GET /orders', 200, '<a href="http://smoke.test/orders/7">o</a>')
+            ->on('POST /orders/7/cancel', 302, '', ['Location' => 'http://smoke.test/orders/7'])
+            ->on('GET /orders/7', 200, '<form action="http://smoke.test/orders/7/pay"></form> Cancelled');
+
+        return $site;
+    }
+
+    public function test_bml_refusing_the_key_does_not_fail_the_smoke_test_and_says_so_loudly(): void
+    {
+        $site = $this->cardOrderLandingOnItsOwnPage();
+        \Illuminate\Support\Facades\Http::fake(['bml.test/*' => \Illuminate\Support\Facades\Http::response(['message' => 'Unauthorized'], 401)]);
+
+        $this->artisan('iruali:smoke --base-url=http://smoke.test --place-order')
+            ->expectsOutputToContain('BML refused the API key (HTTP 401/403)') // the table row
+            ->expectsOutputToContain('WARNING: BML refused the API key. The code is fine, but customers cannot pay by card.')
+            ->expectsOutputToContain('SMOKE OK')
+            ->assertExitCode(0);
+
+        // The smoke order was still cancelled, and its stock is as it was
+        $this->assertNotNull($site->sent('POST', '/orders/7/cancel'));
+        $this->assertSame(3, (int) Product::sole()->stock_quantity);
+    }
+
+    public function test_bml_down_or_answering_500_is_still_a_failure(): void
+    {
+        $this->cardOrderLandingOnItsOwnPage();
+        $status = 500;
+        \Illuminate\Support\Facades\Http::fake(['bml.test/*' => function () use (&$status) {
+            return \Illuminate\Support\Facades\Http::response(['message' => 'x'], $status);
+        }]);
+
+        foreach ([500, 404] as $status) { // 404: BML accepts the key, so the payment failed for another reason
+
+            $this->artisan('iruali:smoke --base-url=http://smoke.test --place-order')
+                ->expectsOutputToContain('BML did not answer; the order page offers "Pay now" instead')
+                ->doesntExpectOutputToContain('WARNING: BML refused the API key')
+                ->expectsOutputToContain('SMOKE FAILED (1 failures)')
+                ->assertExitCode(1);
+        }
+    }
 }

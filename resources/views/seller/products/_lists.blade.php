@@ -13,7 +13,7 @@
         <p class="text-xs text-gray-500">{{ $section['hint'] }}</p>
         @foreach(['en' => null, 'dv' => __('Dhivehi')] as $locale => $folded)
             @php $items = $saved[$locale] ?? []; $items = array_merge($items, array_fill(0, max(1, min(2, $section['limits']['items'] - count($items))), '')); @endphp
-            @if($folded)<details class="rounded-lg border border-gray-200 px-3 py-2" @if(($saved['dv'] ?? []) !== []) open @endif><summary class="cursor-pointer text-sm font-medium text-gray-700">{{ $folded }}</summary><div class="mt-2 space-y-2">@endif
+            @if($folded)<details class="rounded-lg border border-gray-200 px-3 py-2" @if(($saved['dv'] ?? []) !== []) open @endif><summary class="cursor-pointer text-sm font-medium text-gray-700">{{ $folded }} @include('seller.products._ai_mark', ['field' => $listKey.'_dv'])</summary><div class="mt-2 space-y-2">@endif
             <div class="space-y-2" data-list-rows data-max="{{ $section['limits']['items'] }}">
                 @foreach($items as $item)
                     <div class="flex items-center gap-2" data-list-row>

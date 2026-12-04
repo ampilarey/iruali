@@ -111,9 +111,12 @@ class ListingHelperLookupTest extends TestCase
         $this->assertStringContainsString('GC1740', $this->fake->searched[0]);
         $this->assertSame([['field' => 'specifications', 'value' => '2000 W, 200 ml water tank', 'url' => 'https://www.philips.test/gc1740']], $listing->found['facts']);
         $this->assertSame('https://www.philips.test/gc1740', $listing->found['maker_url']);
-        $this->assertStringContainsString('Specifications: 2000 W, 200 ml water tank', $listing->draft['fields']['description_en']);
-        $this->assertStringNotContainsString('measuring cup', $listing->draft['fields']['description_en']);
-        $this->assertSame('web', $listing->draft['marks']['description_en']);
+        // The web's facts go to the specification rows (Product page Part 5), with their page, not to the description
+        $this->assertContains(['label' => 'Specifications', 'value' => '2000 W, 200 ml water tank'], $listing->draft['fields']['specs']);
+        $this->assertContains(['from' => 'web', 'url' => 'https://www.philips.test/gc1740'], $listing->draft['spec_sources']);
+        $this->assertStringNotContainsString('measuring cup', json_encode($listing->draft['fields']));
+        $this->assertArrayNotHasKey('in_the_box', $listing->draft['fields']);
+        $this->assertSame('web', $listing->draft['marks']['specs']);
 
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
             ->assertSee('data-ai-mark="web"', false)->assertSee('data-ai-web', false)->assertSee('https://www.philips.test/gc1740', false);
@@ -135,8 +138,8 @@ class ListingHelperLookupTest extends TestCase
 
         $this->assertSame([], $listing->found['facts']);
         $this->assertSame([['field' => 'origin', 'label' => 'Indonesia', 'web' => 'China', 'url' => 'https://shop.example.test/philips-gc1740']], $listing->found['differences']);
-        $this->assertStringContainsString('Made in: Indonesia', $listing->draft['fields']['description_en']);
-        $this->assertStringNotContainsString('China', $listing->draft['fields']['description_en']);
+        $this->assertContains(['label' => 'Country of origin', 'value' => 'Indonesia'], $listing->draft['fields']['specs']);
+        $this->assertStringNotContainsString('China', json_encode($listing->draft['fields']));
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertSee('data-ai-differences', false);
     }
 

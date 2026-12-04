@@ -97,7 +97,7 @@ class ListingHelperWriteTest extends TestCase
         $this->assertSame(['coconut oil', 'cooking oil', 'sri lanka'], $fields['tags']);
         $this->assertSame('ކާށިތެޔޮ 500 ml', $fields['name_dv']);
         $this->assertSame(['dv', 'dv', 'written'], [$listing->draft['marks']['name_dv'], $listing->draft['marks']['description_dv'], $listing->draft['marks']['description_en']]);
-        $this->assertStringContainsString('Write the Dhivehi name and description too.', $this->fake->sent[1]['messages'][0]['content'][0]['text']);
+        $this->assertStringContainsString('Write the Dhivehi name, description and key points too.', $this->fake->sent[1]['messages'][0]['content'][0]['text']);
 
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
             ->assertSee('ކާށިތެޔޮ 500 ml')->assertSee('data-ai-mark="dv"', false)->assertSee('Draft: have a Dhivehi speaker check');
@@ -128,8 +128,8 @@ class ListingHelperWriteTest extends TestCase
         $this->fake->answers = [$this->read(), new \App\Services\Ai\AiUnavailable('The helper is busy just now. Try again in a minute.', retry: true)];
         $second = $this->upload();
         $this->assertSame(AiListing::READY, $second->status);
-        $this->assertStringContainsString('Ingredients: 100% coconut oil', $second->draft['fields']['description_en']);
-        $this->assertSame('label', $second->draft['marks']['description_en']);
+        $this->assertContains(['label' => 'Ingredients', 'value' => '100% coconut oil'], $second->draft['fields']['specs']);
+        $this->assertSame('label', $second->draft['marks']['specs']);
     }
 
     public function test_the_admin_sees_what_was_read_and_found_for_a_helper_product_and_nobody_else_does(): void

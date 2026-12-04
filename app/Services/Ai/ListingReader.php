@@ -24,6 +24,12 @@ class ListingReader
         'ingredients' => 2000, 'specifications' => 2000, 'origin' => 80, 'warnings' => 1000,
     ];
 
+    /** What was read, as specification rows: field => label (the common labels of App\Support\ProductSpecs where one fits). */
+    public const SPEC_ROWS = [
+        'size' => 'Size', 'variant' => 'Variety', 'model' => 'Model number', 'specifications' => 'Specifications',
+        'ingredients' => 'Ingredients', 'origin' => 'Country of origin', 'warnings' => 'Warnings',
+    ];
+
     public const INSTRUCTIONS = <<<'TXT'
         You read product photos for iruali, an online marketplace in the Maldives, so that a shop does not have to type a new listing. You are given one to ten photos of ONE product (front, back label, barcode, box) and sometimes a short note from the shop.
 
@@ -126,10 +132,11 @@ class ListingReader
 
     /**
      * The product form's fields from what was read, with a mark per filled field: "label" (read from the
-     * label) or "unsure" (check this). Price and stock are never part of it.
+     * label) or "unsure" (check this). The facts become specification rows, with where each came from in
+     * spec_sources (same order). Price and stock are never part of it.
      *
      * @param  array<string, mixed>  $read
-     * @return array{fields: array<string, mixed>, marks: array<string, string>}
+     * @return array{fields: array<string, mixed>, marks: array<string, string>, spec_sources: list<array{from: string, url?: string}>}
      */
     public function draft(array $read): array
     {
@@ -142,15 +149,18 @@ class ListingReader
             $fields['name_en'] = $read['name'];
             $marks['name_en'] = $mark('name');
         }
-        $lines = [];
-        foreach (['size' => 'Size', 'variant' => 'Variety', 'model' => 'Model', 'specifications' => 'Specifications', 'ingredients' => 'Ingredients', 'origin' => 'Made in', 'warnings' => 'Warnings'] as $key => $label) {
+        // The label's facts as specification rows (App\Support\ProductSpecs), each with where it came from
+        $specs = [];
+        $sources = [];
+        foreach (self::SPEC_ROWS as $key => $label) {
             if ($read[$key] !== '') {
-                $lines[] = $label.': '.$read[$key];
+                $specs[] = ['label' => $label, 'value' => $read[$key]];
+                $sources[] = ['from' => in_array($key, $unsure, true) ? 'unsure' : 'label'];
             }
         }
-        if ($lines !== []) {
-            $fields['description_en'] = mb_substr(implode("\n", $lines), 0, 5000);
-            $marks['description_en'] = $mark('size', 'variant', 'model', 'specifications', 'ingredients', 'origin', 'warnings');
+        if ($specs !== []) {
+            $fields['specs'] = \App\Support\ProductSpecs::clean($specs);
+            $marks['specs'] = $mark(...array_keys(self::SPEC_ROWS));
         }
         if ($read['brand'] !== '') {
             $fields['brand'] = $read['brand'];
@@ -165,7 +175,7 @@ class ListingReader
             $marks['category_id'] = $mark('category_id');
         }
 
-        return ['fields' => $fields, 'marks' => $marks];
+        return ['fields' => $fields, 'marks' => $marks, 'spec_sources' => $sources];
     }
 
     public static function text(mixed $value, int $max): string

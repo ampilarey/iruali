@@ -26,12 +26,12 @@ class ProductCsvService
 {
     public const COLUMNS = [
         'sku', 'product_sku', 'product_name_en', 'product_name_dv', 'category_slug', 'brand', 'price', 'sale_price',
-        'stock', 'variant_attributes', 'is_active', 'description_en', 'description_dv', 'image_urls',
+        'stock', 'variant_attributes', 'is_active', 'description_en', 'description_dv', 'image_urls', 'specs',
     ];
 
     public const MAX_ROWS = 2000;
 
-    public const UPDATABLE = ['name', 'description', 'price', 'sale_price', 'stock', 'is_active', 'brand'];
+    public const UPDATABLE = ['name', 'description', 'price', 'sale_price', 'stock', 'is_active', 'brand', 'specs'];
 
     public function __construct(protected ProductReviewService $review) {}
 
@@ -52,6 +52,8 @@ class ProductCsvService
                 'brand' => $product->brand,
                 'description_en' => $product->getTranslation('description', 'en', false),
                 'description_dv' => $product->getTranslation('description', 'dv', false),
+                // "Label: value | Label: value" (App\Support\ProductSpecs)
+                'specs' => \App\Support\ProductSpecs::toCell($product->specs),
             ];
 
             if ($product->has_variants && $product->variants->isNotEmpty()) {
@@ -86,7 +88,7 @@ class ProductCsvService
     public function sample(): string
     {
         return $this->toCsv([
-            ['sku' => 'TEE-001', 'product_sku' => '', 'product_name_en' => 'Reef T-shirt', 'product_name_dv' => 'ރީފް ޓީޝާޓު', 'category_slug' => 'clothing', 'brand' => 'Iruali', 'price' => '150.00', 'sale_price' => '', 'stock' => '20', 'variant_attributes' => '', 'is_active' => '1', 'description_en' => 'Soft cotton tee.', 'description_dv' => '', 'image_urls' => ''],
+            ['sku' => 'TEE-001', 'product_sku' => '', 'product_name_en' => 'Reef T-shirt', 'product_name_dv' => 'ރީފް ޓީޝާޓު', 'category_slug' => 'clothing', 'brand' => 'Iruali', 'price' => '150.00', 'sale_price' => '', 'stock' => '20', 'variant_attributes' => '', 'is_active' => '1', 'description_en' => 'Soft cotton tee.', 'description_dv' => '', 'image_urls' => '', 'specs' => 'Material: Cotton | Care instructions: Wash cold'],
             ['sku' => 'HOOD-001-M', 'product_sku' => 'HOOD-001', 'product_name_en' => 'Island Hoodie', 'product_name_dv' => '', 'category_slug' => 'clothing', 'brand' => 'Iruali', 'price' => '300.00', 'sale_price' => '', 'stock' => '5', 'variant_attributes' => 'Size=M;Colour=Blue', 'is_active' => '1', 'description_en' => 'Warm hoodie.', 'description_dv' => '', 'image_urls' => ''],
             ['sku' => 'HOOD-001-L', 'product_sku' => 'HOOD-001', 'product_name_en' => 'Island Hoodie', 'product_name_dv' => '', 'category_slug' => 'clothing', 'brand' => 'Iruali', 'price' => '320.00', 'sale_price' => '', 'stock' => '3', 'variant_attributes' => 'Size=L;Colour=Blue', 'is_active' => '1', 'description_en' => 'Warm hoodie.', 'description_dv' => '', 'image_urls' => ''],
         ]);
@@ -408,6 +410,10 @@ class ProductCsvService
         if ($row['brand'] !== null && $row['brand'] !== '' && \App\Models\Brand::keyFor($row['brand']) !== \App\Models\Brand::keyFor($product->brand)) {
             $changes[] = __('brand: :from → :to', ['from' => $product->brand ?: '—', 'to' => $row['brand']]);
         }
+        // Specifications: an empty cell leaves them alone
+        if (($row['specs'] ?? '') !== '' && \App\Support\ProductSpecs::fromCell((string) $row['specs']) !== \App\Support\ProductSpecs::clean($product->specs)) {
+            $changes[] = __('specifications updated');
+        }
         if ($price !== null && abs($price - (float) $product->price) >= 0.005) {
             $changes[] = __('price: :from → :to', ['from' => $this->money($product->price), 'to' => $this->money($price)]);
         }
@@ -473,6 +479,9 @@ class ProductCsvService
                 if ($row['brand'] !== null && $row['brand'] !== '') {
                     $payload['product']['brand'] = $row['brand'];
                 }
+                if (($row['specs'] ?? '') !== '') {
+                    $payload['product']['specs'] = \App\Support\ProductSpecs::fromCell((string) $row['specs']);
+                }
                 if ($price !== null) {
                     $payload['product']['price'] = $this->money($price);
                 }
@@ -498,6 +507,9 @@ class ProductCsvService
         }
         if ($row['brand'] !== null && $row['brand'] !== '') {
             $product->brand = $row['brand'];
+        }
+        if (($row['specs'] ?? '') !== '') {
+            $product->specs = \App\Support\ProductSpecs::fromCell((string) $row['specs']);
         }
         if ($price !== null) {
             $product->price = $price;
@@ -597,6 +609,7 @@ class ProductCsvService
             'has_variants' => $hasVariants,
             'reorder_point' => 5,
             'brand' => $row['brand'] ?: null,
+            'specs' => ($row['specs'] ?? '') !== '' ? \App\Support\ProductSpecs::fromCell((string) $row['specs']) : null,
             'is_active' => false, // new listings wait for admin approval
         ]);
         $product->seller_id = $seller->id;

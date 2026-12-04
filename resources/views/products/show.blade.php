@@ -28,16 +28,27 @@
         'label' => $v->displayName(),
     ])->values();
     $anyVariantOut = $variants->contains(fn ($v) => $v->stock_quantity <= 0);
-    $specs = array_filter([
-        __('Brand') => $product->brandModel?->localizedName() ?? $product->brand,
-        __('Model') => $product->model,
-        __('SKU') => $product->sku,
-        __('Department') => $product->category?->localized_name,
-        __('Weight') => $product->weight ? rtrim(rtrim(number_format((float) $product->weight, 2), '0'), '.').' kg' : null,
-        __('Dimensions') => $product->dimensions,
-        __('Sold by') => $sellerName,
-        __('Ships from') => $seller?->city,
-    ]);
+    // The shop's own specifications first (App\Support\ProductSpecs), then the rows every product has; a fixed row
+    // whose label the shop already gave is left out (the shop's "Weight" beats the computed one)
+    $specs = [];
+    foreach (\App\Support\ProductSpecs::clean($product->specs) as $row) {
+        $specs[\App\Support\ProductSpecs::label($row['label'])] = $row['value'];
+    }
+    $givenLabels = array_map('mb_strtolower', array_merge(array_column(\App\Support\ProductSpecs::clean($product->specs), 'label'), array_keys($specs)));
+    foreach ([
+        'Brand' => $product->brandModel?->localizedName() ?? $product->brand,
+        'Model' => $product->model,
+        'SKU' => $product->sku,
+        'Department' => $product->category?->localized_name,
+        'Weight' => $product->weight ? rtrim(rtrim(number_format((float) $product->weight, 2), '0'), '.').' kg' : null,
+        'Dimensions' => $product->dimensions,
+        'Sold by' => $sellerName,
+        'Ships from' => $seller?->city,
+    ] as $fixedLabel => $fixedValue) {
+        if (filled($fixedValue) && ! in_array(mb_strtolower($fixedLabel), $givenLabels, true) && ! in_array(mb_strtolower(__($fixedLabel)), $givenLabels, true)) {
+            $specs[__($fixedLabel)] = $fixedValue;
+        }
+    }
 @endphp
 
 @section('content')

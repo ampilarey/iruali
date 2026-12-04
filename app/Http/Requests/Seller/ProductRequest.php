@@ -71,6 +71,10 @@ class ProductRequest extends FormRequest
             'original.products.*' => 'nullable|integer|min:0|max:999999',
             'original.variants.*' => 'nullable|integer|min:0|max:999999',
             'brand' => 'nullable|string|max:120',
+            // Specifications (App\Support\ProductSpecs): rows of label and value; empty rows are dropped
+            'specs' => ['nullable', 'array', 'max:60'],
+            'specs.*.label' => ['nullable', 'string', 'max:'.\App\Support\ProductSpecs::MAX_LABEL],
+            'specs.*.value' => ['nullable', 'string', 'max:'.\App\Support\ProductSpecs::MAX_VALUE],
             'weight' => 'nullable|numeric|min:0|max:999.99',
             // Bulk quotes: the smallest quantity a customer can ask a quote for (empty: the default)
             'quote_min_quantity' => 'nullable|integer|min:2|max:'.\App\Services\QuoteService::MAX_QUANTITY,
@@ -178,6 +182,7 @@ class ProductRequest extends FormRequest
             'reorder_point' => $data['reorder_point'] ?? 5,
             'brand' => $data['brand'] ?? null,
             'weight' => $data['weight'] ?? null,
+            'specs' => \App\Support\ProductSpecs::clean($data['specs'] ?? []),
         ];
 
         if (array_key_exists('stock_quantity', $data)) {

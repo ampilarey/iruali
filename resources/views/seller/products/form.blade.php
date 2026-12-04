@@ -58,6 +58,8 @@
                 </div>
             </div>
 
+            @include('seller.products._specs', ['product' => $product])
+
             {{-- The photo first: it is what shoppers see --}}
             <div>
                 <label for="main_image" class="block text-sm font-medium text-gray-700">Main image</label>

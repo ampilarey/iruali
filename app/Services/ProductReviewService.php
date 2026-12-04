@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\ProductChangeReviewed;
 use App\Support\Audit;
+use App\Support\ProductSpecs;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,7 @@ class ProductReviewService
         'has_variants', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
         'preorder_enabled', 'preorder_ship_date', 'preorder_limit', 'preorder_note', 'preorder_closes_on', 'quote_min_quantity',
         'preorder_lead_days', 'preorder_deposit_type', 'preorder_deposit_value', 'preorder_confirm_first', 'preorder_balance_days', 'preorder_late_days', 'source_url',
+        'specs',
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
@@ -354,6 +356,7 @@ class ProductReviewService
             'preorder_late_days' => (int) $product->preorder_late_days > 0 ? (int) $product->preorder_late_days : null,
             'source_url' => filled($product->getAttribute('source_url')) ? (string) $product->getAttribute('source_url') : null,
             'quote_min_quantity' => $product->getAttribute('quote_min_quantity') !== null ? (int) $product->getAttribute('quote_min_quantity') : null,
+            'specs' => ProductSpecs::clean($product->specs),
         ];
     }
 
@@ -743,6 +746,7 @@ class ProductReviewService
         $add(__('Pre-order'), $preorder($before), $preorder($after));
         $add(__('Where the shop buys it'), $before['source_url'] ?? null, $after['source_url'] ?? null);
         $add(__('Smallest quantity for a quote'), $before['quote_min_quantity'] ?? null, $after['quote_min_quantity'] ?? null);
+        array_push($fields, ...$this->specChanges((array) ($before['specs'] ?? []), (array) ($after['specs'] ?? [])));
         $add(__('Multi-buy offer'), $this->describeMultibuy((array) $live['multibuy']), $this->describeMultibuy((array) ($payload['multibuy'] ?? [])));
         if (($payload['main_image'] ?? null) && ($payload['main_image'] ?? null) !== $live['main_image']) {
             $fields[] = ['label' => __('Main image'), 'before' => $live['main_image'], 'after' => $payload['main_image'], 'type' => 'image'];
@@ -766,6 +770,37 @@ class ProductReviewService
         }
 
         return ['fields' => $fields, 'variants' => $variants];
+    }
+
+    /**
+     * Specification rows added, removed or changed, by label (any case), one line each.
+     *
+     * @param  list<array{label: string, value: string}>  $before
+     * @param  list<array{label: string, value: string}>  $after
+     * @return list<array{label: string, before: string|null, after: string|null, type: string}>
+     */
+    protected function specChanges(array $before, array $after): array
+    {
+        $fields = [];
+        $old = collect(ProductSpecs::clean($before))->keyBy(fn ($r) => mb_strtolower($r['label']));
+        $new = collect(ProductSpecs::clean($after))->keyBy(fn ($r) => mb_strtolower($r['label']));
+        foreach ($new as $key => $row) {
+            $was = $old->get($key);
+            if (! $was || $was['value'] !== $row['value'] || $was['label'] !== $row['label']) {
+                $fields[] = ['label' => __('Specification: :label', ['label' => $row['label']]), 'before' => $was['value'] ?? null, 'after' => $row['value'], 'type' => 'text'];
+            }
+        }
+        foreach ($old as $key => $row) {
+            if (! $new->has($key)) {
+                $fields[] = ['label' => __('Specification: :label', ['label' => $row['label']]), 'before' => $row['value'], 'after' => null, 'type' => 'text'];
+            }
+        }
+        // The same rows in another order: still a change the shop asked for
+        if ($old->all() == $new->all() && $old->keys()->all() !== $new->keys()->all()) {
+            $fields[] = ['label' => __('Specifications'), 'before' => null, 'after' => __('Rows in a new order'), 'type' => 'text'];
+        }
+
+        return $fields;
     }
 
     /**

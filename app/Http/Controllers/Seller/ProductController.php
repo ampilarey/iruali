@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductChangeRequest;
 use App\Models\ProductVariant;
+use App\Services\Ai\ListingDrafts;
 use App\Services\ProductEditService;
 use App\Services\ProductImportService;
 use App\Services\ProductReviewService;
@@ -58,12 +59,21 @@ class ProductController extends Controller
             }
         }
 
+        // Filled from photos by the listing helper (docs/AI_LISTING_BUILD.md): price and stock stay empty
+        $aiListing = $draft === null && $request->filled('ai_listing') ? app(ListingDrafts::class)->forShop(CurrentShop::get(), $request->query('ai_listing')) : null;
+        if ($aiListing !== null) {
+            app(ListingDrafts::class)->fill($product, $aiListing);
+            unset($product->stock_quantity); // the shop types the stock: the box starts empty
+        }
+
         return view('seller.products.form', [
             'product' => $product,
             'categories' => $this->categories(),
             'variants' => $variants,
             'brandOptions' => \App\Models\Brand::orderBy('name')->pluck('name'),
             'imported' => $draft,
+            'aiListing' => $aiListing,
+            'aiMarks' => $aiListing ? app(ListingDrafts::class)->marks($aiListing) : [],
         ]);
     }
 
@@ -72,12 +82,18 @@ class ProductController extends Controller
         $product = new Product;
         $product->seller_id = CurrentShop::id();
         $product->is_active = false; // new listings wait for admin approval
+        $aiListing = $request->filled('ai_listing') ? app(ListingDrafts::class)->forShop(CurrentShop::get(), $request->input('ai_listing')) : null;
         $editor->apply($product, $editor->formFromRequest($request));
         $this->attachImportedImages($request, $product, $editor);
+        if ($aiListing !== null) {
+            $keep = array_values(array_unique(array_map('intval', array_filter((array) $request->input('ai_photos', []), 'is_numeric'))));
+            app(ListingDrafts::class)->attach($product, $aiListing, $keep, $request->hasFile('main_image'), $editor);
+        }
         app(\App\Services\OnboardingService::class)->refresh(CurrentShop::get()->fresh());
 
-        // A trusted shop (an admin turned on auto-approval for it) goes live at once
-        if ($review->publishIfTrusted($product, CurrentShop::get())) {
+        // A trusted shop (an admin turned on auto-approval for it) goes live at once, except a product the
+        // listing helper filled in: that always waits for an admin (docs/AI_LISTING_PLAN.md)
+        if ($aiListing === null && $review->publishIfTrusted($product, CurrentShop::get())) {
             return redirect()->route('seller.products.index')
                 ->with('success', __('Product published. It is live in the shop now.'));
         }

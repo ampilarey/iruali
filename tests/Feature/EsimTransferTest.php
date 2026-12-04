@@ -116,6 +116,21 @@ class EsimTransferTest extends EsimPurchaseTest
             ->assertSee('data-paymv-save', false)->assertSee('MVR 40.00');
     }
 
+    public function test_buy_again_on_an_esim_order_opens_that_destinations_plans_not_the_cart(): void
+    {
+        $buyer = User::factory()->create(['email' => 'buyer@example.mv']);
+        $esim = $this->paidEsim($buyer);
+        $this->actingAs($buyer)->post(route('orders.buyAgain', $esim->order))->assertRedirect(route('esim.show', 'in'));
+        $this->assertSame(0, \App\Models\CartItem::count());
+
+        // The destination is no longer sold: the eSIM page; eSIMs switched off: a message, and still no cart
+        \App\Models\EsimPackage::query()->update(['enabled' => false]);
+        $this->post(route('orders.buyAgain', $esim->order))->assertRedirect(route('esim'));
+        Setting::set(['esim_enabled' => 0]);
+        $this->from(route('orders.show', $esim->order))->post(route('orders.buyAgain', $esim->order))->assertRedirect(route('orders.show', $esim->order));
+        $this->assertSame(0, \App\Models\CartItem::count());
+    }
+
     public function test_an_esim_order_with_no_slip_is_cancelled_and_never_issued(): void
     {
         $this->transferOnly();

@@ -196,6 +196,25 @@ class OrderController extends Controller
     {
         abort_unless($order->user_id === Auth::id(), 403);
 
+        // A travel eSIM is not a cart product: "Buy again" opens that destination's plans (the top-up page for a
+        // top-up of an eSIM that can still take one), or the eSIM page when the destination is no longer sold
+        if ($order->isEsimOrder()) {
+            $esim = $order->esim;
+            if ($esim?->isTopUp() && $esim->parent?->order && $esim->parent->canBeToppedUp()) {
+                return redirect()->to($esim->parent->order->esimTopUpLink());
+            }
+            if (! \App\Services\Esim\EsimOrderService::selling()) {
+                \App\Services\NotificationService::error(__('Travel eSIMs are not on sale right now.'));
+
+                return back();
+            }
+            $code = (string) $esim?->location_code;
+            $sold = $code !== '' && \App\Models\EsimLocation::where('code', $code)->where('available', true)->exists()
+                && \App\Models\EsimPackage::sellable()->where('location_code', $code)->where('data_type', 1)->exists();
+
+            return $sold ? redirect()->route('esim.show', strtolower($code)) : redirect()->route('esim');
+        }
+
         $added = 0;
         foreach ($order->items()->with('product')->get() as $item) {
             $product = $item->product;

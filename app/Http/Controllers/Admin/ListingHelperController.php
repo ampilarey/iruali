@@ -3,16 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiListing;
 use App\Models\AiUsage;
+use App\Models\Product;
 use App\Models\Setting;
 use App\Services\Ai\AiBudget;
 use App\Services\Ai\AiSettings;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Assistant;
+use App\Services\Ai\ListingPhotos;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 /**
@@ -149,6 +154,37 @@ class ListingHelperController extends Controller
         Audit::record('settings.listing_helper', null, ['changed' => ['ai_service', 'ai_model_claude', 'ai_model_gemini'], 'service' => $data['ai_service']]);
 
         return redirect()->route('admin.listing-helper')->with('success', AiSettings::SERVICES[$data['ai_service']]['label'].' now does the work.');
+    }
+
+    /**
+     * "Made with the listing helper" for one product (docs/AI_LISTING_BUILD.md, Part 4): the shop's photos,
+     * what was read, each fact found online with its page, where the product's photos came from, any
+     * restricted mark and any difference between the label and the web.
+     */
+    public function product(Product $product): View
+    {
+        $listing = $product->ai_listing_id ? AiListing::find($product->ai_listing_id) : null;
+        abort_if($listing === null, 404);
+        $usedWeb = (array) ($listing->found['used_maker_photos'] ?? []);
+
+        return view('admin.listing-helper.product', [
+            'product' => $product,
+            'listing' => $listing,
+            'images' => $product->images()->orderBy('sort_order')->get()->map(fn ($image) => [
+                'url' => $image->url,
+                'from' => collect($usedWeb)->contains(fn ($path) => Storage::url((string) $path) === $image->url) ? 'maker' : 'shop',
+            ]),
+        ]);
+    }
+
+    /** One of a draft's private photos (kept 30 days), for the admin's panel. */
+    public function photo(AiListing $listing, int $n, ListingPhotos $photos): Response
+    {
+        $list = (array) $listing->photos;
+        $bytes = isset($list[$n]) ? $photos->bytes((string) $list[$n]) : null;
+        abort_if($bytes === null, 404);
+
+        return response($bytes, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /** Section 5: the limits. */

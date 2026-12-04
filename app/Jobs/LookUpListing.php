@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\AiListing;
-use App\Notifications\ListingDraftReady;
 use App\Services\Ai\ListingLookup;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,8 +13,8 @@ use Throwable;
 
 /**
  * The second step after a listing's label was read (docs/AI_LISTING_BUILD.md, Part 3): looking the product
- * up online. Whatever happens, the draft from the label then becomes ready: a look-up that fails or finds
- * nothing only adds a line saying so. Kept under the queue's 90-second retry time like ReadListingPhotos.
+ * up online. Whatever happens, the draft then goes on to be written (WriteListing): a look-up that fails or
+ * finds nothing only adds a line saying so. Kept under the queue's 90-second retry time like ReadListingPhotos.
  */
 class LookUpListing implements ShouldQueue
 {
@@ -48,11 +47,7 @@ class LookUpListing implements ShouldQueue
     /** @param array<string, mixed> $found  @param array<string, mixed> $draft */
     protected function ready(AiListing $listing, array $found, array $draft): void
     {
-        $listing->update(['found' => $found, 'draft' => $draft, 'status' => AiListing::READY]);
-        try {
-            $listing->startedBy?->notify(new ListingDraftReady($listing));
-        } catch (Throwable $e) {
-            report($e);
-        }
+        $listing->update(['found' => $found, 'draft' => $draft]);
+        WriteListing::dispatch($listing);
     }
 }

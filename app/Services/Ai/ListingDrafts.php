@@ -36,6 +36,11 @@ class ListingDrafts
         if (($fields['description_en'] ?? '') !== '') {
             $product->setTranslation('description', 'en', (string) $fields['description_en']);
         }
+        foreach (['name_dv' => 'name', 'description_dv' => 'description'] as $field => $column) {
+            if (($fields[$field] ?? '') !== '') {
+                $product->setTranslation($column, 'dv', (string) $fields[$field]);
+            }
+        }
         $product->fill(array_intersect_key($fields, array_flip(['brand', 'weight', 'category_id'])));
     }
 
@@ -82,7 +87,9 @@ class ListingDrafts
             $product->images()->create(['url' => Storage::url($path), 'alt_text' => $product->getTranslation('name', 'en', false), 'is_main' => false, 'sort_order' => ++$order]);
         }
 
-        $product->forceFill(['ai_listing_id' => $listing->id])->save();
-        $listing->update(['status' => AiListing::USED, 'product_id' => $product->id]);
+        $tags = array_values(array_filter((array) ($listing->draft['fields']['tags'] ?? []), 'is_string'));
+        $product->forceFill(['ai_listing_id' => $listing->id] + ($tags !== [] && empty($product->tags) ? ['tags' => $tags] : []))->save();
+        // Which of the maker's photos went on the product, for the admin's panel
+        $listing->update(['status' => AiListing::USED, 'product_id' => $product->id, 'found' => $listing->found === null ? null : array_merge((array) $listing->found, ['used_maker_photos' => $usedWeb])]);
     }
 }

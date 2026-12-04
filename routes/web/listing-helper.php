@@ -17,6 +17,9 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
         ->whereIn('service', ['claude', 'gemini']);
     Route::put('/listing-helper/service', [ListingHelperController::class, 'saveService'])->name('listing-helper.service');
     Route::put('/listing-helper/limits', [ListingHelperController::class, 'saveLimits'])->name('listing-helper.limits');
+    // What the helper read and found for a product, for the admin who approves it
+    Route::get('/listing-helper/products/{product}', [ListingHelperController::class, 'product'])->name('listing-helper.product');
+    Route::get('/listing-helper/drafts/{listing}/photos/{n}', [ListingHelperController::class, 'photo'])->name('listing-helper.photo')->whereNumber('n');
 });
 
 // Seller Centre → Products → Add from photos (a 404 for a shop that may not use the helper)

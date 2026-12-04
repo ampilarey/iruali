@@ -118,8 +118,8 @@ class ListingHelperLookupTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
             ->assertSee('data-ai-mark="web"', false)->assertSee('data-ai-web', false)->assertSee('https://www.philips.test/gc1740', false);
 
-        // Every step's tokens are kept: the read, the search (with its searches) and the shaping call
-        $this->assertSame(['read', 'lookup', 'lookup'], AiUsage::orderBy('id')->pluck('step')->all());
+        // Every step's tokens are kept: the read, the search (with its searches), the shaping call and the writing (Part 4)
+        $this->assertSame(['read', 'lookup', 'lookup', 'write'], AiUsage::orderBy('id')->pluck('step')->all());
         $this->assertSame(3, (int) AiUsage::where('step', 'lookup')->sum('searches'));
     }
 
@@ -147,7 +147,8 @@ class ListingHelperLookupTest extends TestCase
             'www.philips.test/gc1740' => Http::response($page, 200, ['Content-Type' => 'text/html']),
             'www.philips.test/img/*' => Http::response(base64_decode(self::PNG), 200, ['Content-Type' => 'image/png']),
         ]);
-        $this->fake->answers = [$this->read(), $this->shaped([]), $this->read(), $this->shaped([])];
+        $nothing = ['description_en' => '', 'tags' => [], 'name_dv' => '', 'description_dv' => '']; // the writing step (Part 4)
+        $this->fake->answers = [$this->read(), $this->shaped([]), $nothing, $this->read(), $this->shaped([]), $nothing];
         $this->fake->searches = [$this->search(), $this->search()];
         $category = $this->category->id;
         $save = fn (AiListing $l, string $sku, array $extra) => $this->actingAs($this->shop)->post(route('seller.products.store'), [
@@ -215,6 +216,6 @@ class ListingHelperLookupTest extends TestCase
         $this->assertNull($listing->found);
         $this->assertSame([], $this->fake->searched);
         $this->assertSame('Philips Steam Iron GC1740', $listing->draft['fields']['name_en']);
-        $this->assertSame(['gemini'], AiUsage::pluck('service')->all());
+        $this->assertSame(['gemini', 'gemini'], AiUsage::pluck('service')->all());
     }
 }

@@ -49,6 +49,9 @@
                                                 {{-- Where the shop buys this pre-order abroad (ProductImportService) --}}
                                                 <a href="{{ $product->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="mt-0.5 block max-w-xs truncate text-xs text-primary-700 underline" data-source-url>Bought from: {{ parse_url($product->source_url, PHP_URL_HOST) }} ↗</a>
                                             @endif
+                                            @if($product->ai_listing_id && \App\Support\StaffAccess::can('admin.listing-helper.product'))
+                                                <a href="{{ route('admin.listing-helper.product', $product) }}" class="mt-0.5 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-900 hover:underline" data-made-with-helper>Made with the listing helper</a>
+                                            @endif
                                             @if($product->has_variants)
                                                 <div class="mt-1 text-xs text-gray-500">
                                                     {{ trans_choice(':count variant|:count variants', $product->variants->count(), ['count' => $product->variants->count()]) }}:

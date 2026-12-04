@@ -116,6 +116,7 @@ class Setting extends Model
         'transfer_account_name' => '',
         'transfer_account_number' => '',
         'transfer_note' => '',
+        'transfer_qr_payload' => '', // the account's PayMV QR text (App\Support\PayMvQr)
         'transfer_pay_within_hours' => 24,
         // "Import from a link": the MVR price suggested to shops (ProductImportService)
         'import_exchange_rates' => '',

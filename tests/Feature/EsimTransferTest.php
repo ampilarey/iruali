@@ -103,6 +103,19 @@ class EsimTransferTest extends EsimPurchaseTest
         $this->get($order->fresh()->esimLink())->assertOk()->assertSee('data-esim="ready"', false)->assertDontSee('data-transfer-box', false);
     }
 
+    public function test_the_order_page_shows_the_qr_only_when_one_is_saved(): void
+    {
+        $this->transferOnly();
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1']);
+        $order = EsimOrder::sole()->order;
+        $this->get($order->customerUrl())->assertOk()->assertSee('data-transfer-box', false)->assertDontSee('data-paymv-qr', false);
+
+        Setting::set(['transfer_qr_payload' => PayMvQrTest::TEXT]);
+        $this->get($order->customerUrl())->assertOk()->assertSee('data-paymv-qr', false)
+            ->assertSee('src="'.\App\Support\PayMvQr::image(PayMvQrTest::WITH_40).'"', false) // MVR 40.00, this order's amount
+            ->assertSee('data-paymv-save', false)->assertSee('MVR 40.00');
+    }
+
     public function test_an_esim_order_with_no_slip_is_cancelled_and_never_issued(): void
     {
         $this->transferOnly();

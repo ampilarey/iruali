@@ -3947,5 +3947,10 @@
     "Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.": "ފައިސާ ލިބުނުކަން ކަށަވަރުވުމާއެކު eSIM އީމެއިލުން ފޮނުވޭނެ، އަދި މި ޞަފްޙާގައި ފެންނާނެ.",
     "No roaming bill and no SIM to swap: scan a QR code and you are online when you land. Plans for one country or a whole region.": "ރޯމިންގ ބިލެއް ނެތް، ސިމް ބަދަލުކުރާކަށް ނުޖެހޭ: QR ކޯޑެއް ސްކޭންކުރުމުން ފުރައިގެން ދިޔުމާއެކު އޮންލައިންވެވޭނެ. އެއް ޤައުމަކަށް ނުވަތަ މުޅި ސަރަހައްދަކަށް ޕްލޭންތައް ލިބޭނެ.",
     "Then upload a photo or PDF of the transfer slip here within 1 hour, or the order is cancelled.": "ދެން 1 ގަޑިއިރު ތެރޭގައި ޓްރާންސްފަރ ސްލިޕްގެ ފޮޓޯއެއް ނުވަތަ PDF އެއް މިތަނުން ފޮނުއްވާ، އެހެން ނޫނީ އޯޑަރ ކެންސަލް ވާނެ.",
-    "Tip: copy the account number, open your bank's app to send the money, then come back to this page with the slip.": "އެކައުންޓް ނަންބަރު ކޮޕީކޮށް، ބޭންކުގެ އެޕް ހުޅުވައިގެން ފައިސާ ފޮނުއްވުމަށްފަހު، ސްލިޕާއެކު މި ޞަފްޙާއަށް އަނބުރާ ވަޑައިގަންނަވާ."
+    "Tip: copy the account number, open your bank's app to send the money, then come back to this page with the slip.": "އެކައުންޓް ނަންބަރު ކޮޕީކޮށް، ބޭންކުގެ އެޕް ހުޅުވައިގެން ފައިސާ ފޮނުއްވުމަށްފަހު، ސްލިޕާއެކު މި ޞަފްޙާއަށް އަނބުރާ ވަޑައިގަންނަވާ.",
+    "Or scan to pay (PayMV QR)": "ނުވަތަ ސްކޭންކޮށްގެން ފައިސާ ދައްކަވާ (PayMV QR)",
+    "PayMV QR code for this payment": "މި ފައިސާ ދެއްކުމަށް PayMV QR ކޯޑު",
+    "Open your bank's app, choose \"Scan QR\" and scan this code: the account and the amount (:amount) are filled in for you. On this phone? Press and hold the code to save it to your photos, then pick it from the app's scanner.": "ބޭންކުގެ އެޕް ހުޅުވައި \"Scan QR\" ޚިޔާރުކޮށް މި ކޯޑު ސްކޭން ކުރައްވާ: އެކައުންޓާއި އަދަދު (:amount) އަމިއްލައަށް ފުރިގެންދާނެ. މި ފޯނުންތޯ؟ ކޯޑުގައި ފިއްތައިގެން ހުރެ ފޮޓޯތަކަށް ރައްކާކުރުމަށްފަހު، އެޕްގެ ސްކޭނަރުން އެ ފޮޓޯ ނަންގަވާ.",
+    "Save QR code": "QR ކޯޑު ރައްކާކުރައްވާ",
+    "Type the order number :number as the remarks if the app asks.": "އެޕުން ރިމާކްސް އެހިއްޖެނަމަ އޯޑަރު ނަންބަރު :number ޖައްސަވާ."
 }

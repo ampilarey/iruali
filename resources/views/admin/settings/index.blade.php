@@ -149,6 +149,11 @@
                             <div><label for="transfer_pay_within_hours" class="block text-xs font-medium text-gray-700">Cancel if no slip after (hours)</label>
                                 <input id="transfer_pay_within_hours" name="transfer_pay_within_hours" type="number" min="1" max="168" class="{{ $field }}" value="{{ old('transfer_pay_within_hours', $settings['transfer_pay_within_hours'] ?? 24) }}"></div>
                         </div>
+                        <div><label for="transfer_qr_payload" class="block text-xs font-medium text-gray-700">PayMV QR text (optional)</label>
+                            <textarea id="transfer_qr_payload" name="transfer_qr_payload" rows="3" maxlength="600" dir="ltr" spellcheck="false" autocomplete="off" class="{{ $field }} break-all font-mono text-xs">{{ old('transfer_qr_payload', $settings['transfer_qr_payload'] ?? '') }}</textarea>
+                            <p class="mt-1 text-xs text-gray-500">The text inside this account's PayMV QR code (it starts with 000201). With it, a customer paying by transfer sees a QR code with the order's amount already set. Leave empty for no QR code.</p>
+                            @error('transfer_qr_payload')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                            @if(\App\Support\PayMvQr::saved())<p class="mt-1 text-xs text-green-700" data-qr-saved>A valid PayMV QR is saved.</p>@endif</div>
                     </div>
 
                     <div class="{{ $box }}">

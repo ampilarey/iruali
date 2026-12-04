@@ -25,3 +25,8 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     Route::post('/product-changes/{change}/reject', [ProductChangeController::class, 'reject'])->name('product-changes.reject')->whereNumber('change');
     Route::post('/sellers/{seller}/auto-approve', [ProductChangeController::class, 'autoApprove'])->name('sellers.auto-approve')->whereNumber('seller');
 });
+
+// The product form's "Goes well with" search: the shop's own products only (docs/PRODUCT_PAGE_BUILD.md, Part 4)
+Route::middleware(['auth', 'role:seller'])->prefix('seller')->name('seller.')->group(function () {
+    Route::get('/products/accessory-search', [\App\Http\Controllers\Seller\ProductAccessoryController::class, 'search'])->name('products.accessory-search')->middleware('throttle:60,1,seller.products.accessory-search');
+});

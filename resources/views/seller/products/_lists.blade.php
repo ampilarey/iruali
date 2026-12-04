@@ -8,7 +8,7 @@
 @endphp
 @foreach($listSections as $listKey => $section)
     @php $saved = \App\Support\ProductLists::clean(old($listKey, $product->getAttribute($listKey)), $section['limits']); @endphp
-    <fieldset class="space-y-2" data-list="{{ $listKey }}">
+    <fieldset class="min-w-0 space-y-2" data-list="{{ $listKey }}">
         <legend class="text-sm font-medium text-gray-700">{{ $section['title'] }} @include('seller.products._ai_mark', ['field' => $listKey])</legend>
         <p class="text-xs text-gray-500">{{ $section['hint'] }}</p>
         @foreach(['en' => null, 'dv' => __('Dhivehi')] as $locale => $folded)

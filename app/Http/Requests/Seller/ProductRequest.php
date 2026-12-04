@@ -92,6 +92,10 @@ class ProductRequest extends FormRequest
             // Up to three more videos after the first (App\Support\ProductVideo::MAX_EXTRA)
             'extra_video_urls' => ['nullable', 'array', 'max:'.\App\Support\ProductVideo::MAX_EXTRA],
             'extra_video_urls.*' => ['nullable', 'string', 'max:500', new \App\Rules\ProductVideoUrl],
+            // "Goes well with": the shop's own products (App\Support\ProductAccessories); accessories_form says the section was sent
+            'accessories_form' => ['nullable', 'boolean'],
+            'accessories' => ['nullable', 'array', 'max:'.\App\Support\ProductAccessories::MAX],
+            'accessories.*' => ['integer'],
 
             'variants' => ['exclude_if:has_variants,false', 'required', 'array', 'min:1', 'max:'.self::MAX_VARIANTS],
             'variants.*.id' => 'nullable|integer',
@@ -222,6 +226,22 @@ class ProductRequest extends FormRequest
      *
      * @return array{video_provider?: string|null, video_id?: string|null}
      */
+    /**
+     * The accessories the form asks for, or null when the form had no such section (nothing changes then).
+     *
+     * @return list<int>|null
+     */
+    public function accessoryIds(): ?array
+    {
+        $data = $this->validated();
+        if (empty($data['accessories_form'])) {
+            return null;
+        }
+        $product = $this->route('product');
+
+        return \App\Support\ProductAccessories::clean($data['accessories'] ?? [], (int) \App\Support\CurrentShop::id(), $product instanceof Product ? (int) $product->id : null);
+    }
+
     public function videoAttributes(): array
     {
         $data = $this->validated();

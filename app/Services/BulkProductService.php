@@ -143,6 +143,7 @@ class BulkProductService
             }
 
             $copy->syncStockFromVariants();
+            \App\Support\ProductAccessories::sync($copy, \App\Support\ProductAccessories::ids($product)); // "Goes well with"
 
             return $copy;
         });

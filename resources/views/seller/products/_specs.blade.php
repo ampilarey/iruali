@@ -6,7 +6,7 @@
     $blank = max(3 - count($specRows), 1);
     for ($i = 0; $i < $blank; $i++) { $specRows[] = ['label' => '', 'value' => '']; }
 @endphp
-<fieldset class="space-y-2" data-specs data-max="{{ \App\Support\ProductSpecs::MAX_ROWS }}">
+<fieldset class="min-w-0 space-y-2" data-specs data-max="{{ \App\Support\ProductSpecs::MAX_ROWS }}">
     <legend class="text-sm font-medium text-gray-700">{{ __('Specifications') }} @include('seller.products._ai_mark', ['field' => 'specs'])</legend>
     <p class="text-xs text-gray-500">{{ __('Facts a shopper compares: one per row, for example "Capacity" and "1 L". Leave a row empty to skip it.') }}</p>
     <datalist id="spec-labels">

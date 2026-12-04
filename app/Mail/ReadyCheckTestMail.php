@@ -19,6 +19,6 @@ class ReadyCheckTestMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(htmlString: '<p>This is a test email from iruali. Mail is configured correctly.</p>');
+        return new Content(view: 'mail.ops.ready-check-test');
     }
 }

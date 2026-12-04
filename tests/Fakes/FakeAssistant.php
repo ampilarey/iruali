@@ -22,6 +22,12 @@ class FakeAssistant extends Assistant
     /** @var list<array<string, mixed>> what was sent to claudeMessage() */
     public array $sent = [];
 
+    /** @var list<array{text: string, sources: list<array{url: string, title: string}>}|AiUnavailable> web searches to give, in order */
+    public array $searches = [];
+
+    /** @var list<string> prompts sent to claudeSearch() */
+    public array $searched = [];
+
     /** Key check: true accepts, false refuses (as Anthropic does with a 401). */
     public bool $acceptKey = true;
 
@@ -47,6 +53,17 @@ class FakeAssistant extends Assistant
         $this->settings->markKey('claude', 'ok');
 
         return ['text' => json_encode($next), 'stop' => 'end_turn', 'model' => (string) $args['model'], 'in' => $this->inTokens, 'out' => $this->outTokens];
+    }
+
+    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout): array
+    {
+        $this->searched[] = $prompt;
+        $next = array_shift($this->searches) ?? ['text' => '', 'sources' => []];
+        if ($next instanceof AiUnavailable) {
+            throw $next;
+        }
+
+        return ['text' => $next['text'], 'model' => $model, 'in' => 30000, 'out' => 1500, 'searches' => 3, 'sources' => $next['sources']];
     }
 
     protected function claudeCheck(string $key, string $model): void

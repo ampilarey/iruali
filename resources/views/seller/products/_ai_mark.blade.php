@@ -4,7 +4,7 @@
 @if($aiMark === 'unsure')
     <span class="ms-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900" data-ai-mark="unsure">{{ __('Not sure: check this') }}</span>
 @elseif($aiMark === 'web')
-    <span class="ms-1 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900" data-ai-mark="web">{{ __('From the web') }}</span>
+    <span class="ms-1 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-xs font-medium text-sky-900" data-ai-mark="web"><a href="#ai-sources" class="underline">{{ __('From the web') }}</a></span>
 @elseif($aiMark === 'written')
     <span class="ms-1 inline-block rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-900" data-ai-mark="written">{{ __('Written by the helper') }}</span>
 @elseif($aiMark === 'label')

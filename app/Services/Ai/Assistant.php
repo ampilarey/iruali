@@ -79,6 +79,31 @@ class Assistant
     }
 
     /**
+     * Claude with its web search tool: a plain-text answer and the pages the searches returned
+     * (docs/AI_LISTING_BUILD.md, Part 3). Only Claude can search.
+     *
+     * @throws AiUnavailable
+     */
+    public function search(string $instructions, string $prompt, int $maxSearches = 5, ?User $shop = null, ?int $listingId = null, int $timeout = 55): AiAnswer
+    {
+        $key = $this->settings->key('claude');
+        $model = $this->settings->model('claude');
+        if ($key === '' || $this->settings->keyStatus('claude') === 'refused') {
+            throw new AiUnavailable('Looking products up online needs a working Claude key.');
+        }
+
+        try {
+            $result = $this->claudeSearch($instructions, $prompt, $maxSearches, $key, $model, $timeout);
+        } catch (AiUnavailable $e) {
+            $this->record('lookup', 'claude', $model, $shop, $listingId, 0, 0, 0, $e->getMessage());
+            throw $e;
+        }
+        $cost = $this->record('lookup', 'claude', $result['model'], $shop, $listingId, $result['in'], $result['out'], $result['searches'], null);
+
+        return new AiAnswer(['text' => $result['text']], 'claude', $result['model'], $result['in'], $result['out'], $result['searches'], $cost, $result['sources']);
+    }
+
+    /**
      * Whether a key works, by asking the service about the model (free; no text is generated).
      *
      * @return string|null a warning when the key works but the model name is not known
@@ -190,6 +215,68 @@ class Assistant
             'in' => $this->inputTokens($message->usage),
             'out' => (int) $message->usage->outputTokens,
         ];
+    }
+
+    /**
+     * Claude with the web search tool, until it ends its turn (a turn the API paused is sent back so it
+     * carries on, at most twice). Tests replace this method.
+     *
+     * @return array{text: string, model: string, in: int, out: int, searches: int, sources: list<array{url: string, title: string}>}
+     *
+     * @throws AiUnavailable
+     */
+    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout): array
+    {
+        $messages = [['role' => 'user', 'content' => $prompt]];
+        $text = '';
+        $in = $out = $searches = 0;
+        $sources = [];
+        $served = $model;
+
+        for ($round = 0; $round < 3; $round++) {
+            try {
+                $message = $this->client($key)->beta->messages->create(
+                    maxTokens: 8000,
+                    messages: $messages,
+                    model: $model,
+                    system: [['type' => 'text', 'text' => $instructions, 'cacheControl' => ['type' => 'ephemeral']]],
+                    outputConfig: ['effort' => 'low'],
+                    tools: [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches]],
+                    betas: ['server-side-fallback-2026-07-01'],
+                    fallbacks: 'default',
+                    requestOptions: ['timeout' => (float) $timeout, 'maxRetries' => 0],
+                );
+            } catch (Throwable $e) {
+                throw $this->claudeError($e, $model);
+            }
+            $served = (string) $message->model;
+            $in += $this->inputTokens($message->usage);
+            $out += (int) $message->usage->outputTokens;
+            $searches += (int) ($message->usage->serverToolUse->webSearchRequests ?? 0);
+
+            foreach ($message->content as $block) {
+                if ($block->type === 'text') {
+                    $text .= $block->text;
+                } elseif ($block->type === 'web_search_tool_result' && is_array($block->content)) {
+                    foreach ($block->content as $result) {
+                        if (is_object($result) && ($result->type ?? null) === 'web_search_result') {
+                            $sources[] = ['url' => (string) $result->url, 'title' => (string) $result->title];
+                        }
+                    }
+                }
+            }
+            if ($message->stopReason === 'refusal') {
+                throw new AiUnavailable('The helper would not look this product up.');
+            }
+            if ($message->stopReason !== 'pause_turn') {
+                break;
+            }
+            // A paused turn goes back as it is, with no new user message: the API carries on where it stopped
+            $messages[] = ['role' => 'assistant', 'content' => $message->content];
+        }
+        $this->settings->markKey('claude', 'ok');
+
+        return ['text' => trim($text), 'model' => $served, 'in' => $in, 'out' => $out, 'searches' => $searches, 'sources' => $sources];
     }
 
     /** Tests replace this method. */

@@ -87,7 +87,8 @@ class ProductController extends Controller
         $this->attachImportedImages($request, $product, $editor);
         if ($aiListing !== null) {
             $keep = array_values(array_unique(array_map('intval', array_filter((array) $request->input('ai_photos', []), 'is_numeric'))));
-            app(ListingDrafts::class)->attach($product, $aiListing, $keep, $request->hasFile('main_image'), $editor);
+            $keepWeb = array_values(array_unique(array_map('intval', array_filter((array) $request->input('ai_web_photos', []), 'is_numeric'))));
+            app(ListingDrafts::class)->attach($product, $aiListing, $keep, $request->hasFile('main_image'), $editor, $keepWeb, $request->boolean('ai_photos_allowed'));
         }
         app(\App\Services\OnboardingService::class)->refresh(CurrentShop::get()->fresh());
 

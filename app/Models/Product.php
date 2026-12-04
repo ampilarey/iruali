@@ -60,6 +60,7 @@ class Product extends Model
         'meta_description',
         'flash_sale_ends_at',
         'delivery_surcharge',
+        'specs', // App\Support\ProductSpecs
     ];
 
     protected $casts = [
@@ -67,6 +68,7 @@ class Product extends Model
         'description' => 'array',
         'images' => 'array',
         'tags' => 'array',
+        'specs' => 'array',
         'wholesale_pricing' => 'array',
         'is_active' => 'boolean',
         'has_variants' => 'boolean',
@@ -437,7 +439,8 @@ class Product extends Model
      * Boot method to automatically generate slug
      */
     /**
-     * Everything a search may match, lower-cased: both names, brand, model, SKU and the start of the description.
+     * Everything a search may match, lower-cased: both names, brand, model, SKU, the start of the description
+     * and the specifications' values.
      */
     public function buildSearchText(): string
     {
@@ -447,6 +450,8 @@ class Product extends Model
         // relation whenever it links a product, so saving a list of products adds no query per product.
         $brandDv = $this->brand_id ? $this->brandModel?->name_dv : null;
         $parts = array_merge(array_values($names), [$this->brand, $brandDv, $this->model, $this->sku], array_map(fn ($d) => mb_substr(strip_tags((string) $d), 0, 300), array_values($descriptions)));
+        // The specifications' values, so "1.5 L" or "2000 W" finds the product
+        $parts = array_merge($parts, array_column(\App\Support\ProductSpecs::clean($this->specs), 'value'));
 
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', implode(' ', array_filter($parts, fn ($p) => filled($p))))));
     }
@@ -466,7 +471,7 @@ class Product extends Model
         static::saving(function ($product) {
             app(\App\Services\BrandService::class)->syncProduct($product);
 
-            if ($product->isDirty(['name', 'description', 'brand', 'model', 'sku']) || $product->search_text === null) {
+            if ($product->isDirty(['name', 'description', 'brand', 'model', 'sku', 'specs']) || $product->search_text === null) {
                 $product->search_text = $product->buildSearchText();
             }
 

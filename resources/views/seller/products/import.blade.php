@@ -31,6 +31,7 @@
             <p class="mt-1 text-sm text-gray-600">{{ __('Use the same columns as the export. Rows are matched to your products and variants by SKU: known SKUs are updated (price, stock, names, descriptions, active), new SKUs create products that wait for approval. Nothing changes until you confirm the preview.') }}</p>
             <ul class="mt-2 list-disc ps-5 text-xs text-gray-500 space-y-0.5">
                 <li>{{ __('Variant rows need variant_attributes (e.g. "Size=M;Colour=Blue") and product_sku, the SKU of the product they belong to.') }}</li>
+                <li>{{ __('specs holds specifications as "Label: value | Label: value" (e.g. "Capacity: 1 L | Material: Glass"). An empty cell leaves them as they are.') }}</li>
                 <li>{{ __('Up to :max rows per file. Image URLs are only kept when they are already your uploads; nothing is downloaded.', ['max' => \App\Services\ProductCsvService::MAX_ROWS]) }}</li>
                 <li><a href="{{ route('seller.products.import.sample') }}" class="font-medium text-primary-600 hover:underline">{{ __('Download the sample CSV') }}</a></li>
             </ul>

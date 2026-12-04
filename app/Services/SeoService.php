@@ -292,6 +292,11 @@ class SeoService
         if ($product->brand) {
             $schema['brand'] = ['@type' => 'Brand', 'name' => $product->brand];
         }
+        // The shop's specifications (App\Support\ProductSpecs)
+        $properties = array_map(fn ($row) => ['@type' => 'PropertyValue', 'name' => $row['label'], 'value' => $row['value']], \App\Support\ProductSpecs::clean($product->specs));
+        if ($properties !== []) {
+            $schema['additionalProperty'] = $properties;
+        }
 
         // "Coming soon": not on sale yet, from its launch day when it has one
         if ($product->isComingSoon()) {

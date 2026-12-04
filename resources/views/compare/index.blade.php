@@ -23,6 +23,16 @@
             unset($rows[$key]);
         }
     }
+    // A row for every specification label any of the products has (App\Support\ProductSpecs), in the order first seen
+    $specValues = [];   // product id => [lower-case label => value]
+    $specLabels = [];   // lower-case label => label as shown
+    foreach ($products as $p) {
+        foreach (\App\Support\ProductSpecs::clean($p->specs) as $row) {
+            $key = mb_strtolower($row['label']);
+            $specValues[$p->id][$key] = $row['value'];
+            $specLabels[$key] ??= \App\Support\ProductSpecs::label($row['label']);
+        }
+    }
 @endphp
 
 @section('content')
@@ -81,6 +91,14 @@
                                             @case('dimensions') {{ $product->dimensions ?: '—' }} @break
                                         @endswitch
                                     </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                        @foreach($specLabels as $specKey => $specLabel)
+                            <tr class="align-top odd:bg-gray-50" data-compare-spec>
+                                <th scope="row" class="p-4 text-start font-medium text-gray-600 sticky start-0 bg-inherit">{{ $specLabel }}</th>
+                                @foreach($products as $product)
+                                    <td class="p-4 border-s border-gray-100 break-words">{{ $specValues[$product->id][$specKey] ?? '—' }}</td>
                                 @endforeach
                             </tr>
                         @endforeach

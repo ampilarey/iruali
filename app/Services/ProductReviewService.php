@@ -46,7 +46,7 @@ class ProductReviewService
         'has_variants', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
         'preorder_enabled', 'preorder_ship_date', 'preorder_limit', 'preorder_note', 'preorder_closes_on', 'quote_min_quantity',
         'preorder_lead_days', 'preorder_deposit_type', 'preorder_deposit_value', 'preorder_confirm_first', 'preorder_balance_days', 'preorder_late_days', 'source_url',
-        'specs', 'highlights', 'in_the_box',
+        'specs', 'highlights', 'in_the_box', 'extra_videos',
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
@@ -360,6 +360,7 @@ class ProductReviewService
             'specs' => ProductSpecs::clean($product->specs),
             'highlights' => ProductLists::clean($product->highlights, ProductLists::HIGHLIGHTS),
             'in_the_box' => ProductLists::clean($product->in_the_box, ProductLists::IN_THE_BOX),
+            'extra_videos' => \App\Support\ProductVideo::toList(\App\Support\ProductVideo::extrasFromProduct($product)),
         ];
     }
 
@@ -746,6 +747,8 @@ class ProductReviewService
         $add(__('Extra delivery charge per item (MVR)'), $before['delivery_surcharge'] ?? null, $after['delivery_surcharge'] ?? null);
         $add(__('Sold in variants'), isset($before['has_variants']) ? ($before['has_variants'] ? __('Yes') : __('No')) : null, ($after['has_variants'] ?? false) ? __('Yes') : __('No'));
         $add(__('Video link'), $video($before), $video($after), 'link');
+        $extraVideos = fn ($cols) => implode("\n", array_map(fn ($v) => $v->watchUrl(), \App\Support\ProductVideo::fromList($cols['extra_videos'] ?? []))) ?: null;
+        $add(__('More videos'), $extraVideos($before), $extraVideos($after), 'long');
         $add(__('Pre-order'), $preorder($before), $preorder($after));
         $add(__('Where the shop buys it'), $before['source_url'] ?? null, $after['source_url'] ?? null);
         $add(__('Smallest quantity for a quote'), $before['quote_min_quantity'] ?? null, $after['quote_min_quantity'] ?? null);

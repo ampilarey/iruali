@@ -51,6 +51,7 @@
                 <div>
                     <label for="description_en" class="block text-sm font-medium text-gray-700">Description (English) @include('seller.products._ai_mark', ['field' => 'description_en'])</label>
                     <textarea id="description_en" name="description_en" rows="4" class="{{ $field }}">{{ old('description_en', $product->getTranslation('description', 'en', false)) }}</textarea>
+                    <p class="mt-1 text-xs text-gray-500" data-description-help>{{ __('Start a line with ## for a heading, or - for a bullet point.') }}</p>
                 </div>
                 <div>
                     <label for="description_dv" class="block text-sm font-medium text-gray-700">Description (Dhivehi) @include('seller.products._ai_mark', ['field' => 'description_dv'])</label>
@@ -139,7 +140,7 @@
 
 
             {{-- Optional extras, folded so the form stays short on a phone (open again when something in them needs fixing) --}}
-            <details class="rounded-lg border border-gray-200 p-4" data-more-options @if($errors->hasAny(['weight', 'delivery_surcharge', 'video_url', 'quote_min_quantity']) || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'multibuy')) || isset(($aiMarks ?? [])['weight'])) open @endif>
+            <details class="rounded-lg border border-gray-200 p-4" data-more-options @if($errors->hasAny(['weight', 'delivery_surcharge', 'video_url', 'quote_min_quantity']) || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'multibuy') || str_starts_with($k, 'extra_video_urls')) || isset(($aiMarks ?? [])['weight'])) open @endif>
                 <summary class="cursor-pointer text-sm font-semibold text-gray-900">{{ __('More options') }} <span class="font-normal text-gray-500">({{ __('multi-buy offer, weight, extra delivery charge, video, bulk quotes') }})</span></summary>
                 <div class="mt-4 space-y-6">
                     @include('seller.products._multibuy', ['product' => $product])

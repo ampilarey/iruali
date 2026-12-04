@@ -98,6 +98,17 @@ class ProductDescriptionVideosTest extends TestCase
         $this->get(route('products.show', Product::factory()->create(['is_active' => true])))->assertDontSee('data-more-videos', false);
     }
 
+    public function test_with_no_first_video_the_next_one_becomes_it_and_a_repeat_of_the_first_is_left_out(): void
+    {
+        $this->actingAs($this->shop)->post(route('seller.products.store'), $this->form(['sku' => 'V-1', 'video_url' => '', 'extra_video_urls' => [self::YT[1], self::YT[2]]]))->assertSessionHasNoErrors();
+        $product = Product::where('sku', 'V-1')->sole();
+        $this->assertSame(self::YT[1], \App\Support\ProductVideo::fromProduct($product)?->watchUrl());
+        $this->assertSame([\App\Support\ProductVideo::parse(self::YT[2])?->watchUrl()], array_map(fn ($v) => $v->watchUrl(), \App\Support\ProductVideo::extrasFromProduct($product)));
+
+        $this->post(route('seller.products.store'), $this->form(['sku' => 'V-2', 'video_url' => self::YT[0], 'extra_video_urls' => [self::YT[0], self::YT[3]]]))->assertSessionHasNoErrors();
+        $this->assertSame([\App\Support\ProductVideo::parse(self::YT[3])?->watchUrl()], array_map(fn ($v) => $v->watchUrl(), \App\Support\ProductVideo::extrasFromProduct(Product::where('sku', 'V-2')->sole())));
+    }
+
     public function test_a_live_products_change_to_videos_waits_for_review(): void
     {
         $product = Product::factory()->create(['seller_id' => $this->shop->id, 'category_id' => $this->category->id, 'sku' => 'SANDAL-1', 'name' => ['en' => 'Reef sandals'], 'price' => 250, 'compare_price' => null,

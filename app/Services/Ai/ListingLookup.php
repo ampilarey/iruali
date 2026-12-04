@@ -193,6 +193,14 @@ class ListingLookup
                 continue;
             }
             $label = self::SPEC_LABELS[$fact['field']] ?? 'Details';
+            if (mb_strlen($fact['value']) > \App\Support\ProductSpecs::MAX_VALUE) {
+                // Too long for a row: whole, under its own heading in the description (kept there by the writer)
+                $draft['long_facts'] = trim(($draft['long_facts'] ?? '')."\n\n## ".$label."\n".$fact['value']);
+                $draft['fields']['description_en'] = mb_substr($draft['long_facts'], 0, 5000);
+                $draft['marks']['description_en'] = ($draft['marks']['description_en'] ?? null) === 'unsure' ? 'unsure' : 'web';
+
+                continue;
+            }
             $at = array_search(mb_strtolower($label), $taken, true);
             if ($at !== false && ($sources[$at]['from'] ?? '') === 'web' && ($sources[$at]['url'] ?? '') === $fact['url']) {
                 $specs[$at]['value'] .= '; '.$fact['value']; // a second fact of the same kind from the same page

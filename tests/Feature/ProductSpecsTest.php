@@ -62,6 +62,24 @@ class ProductSpecsTest extends TestCase
         return $user;
     }
 
+    public function test_a_less_than_sign_is_text_not_a_tag_and_helper_labels_are_translated(): void
+    {
+        $this->assertSame('Under <5 kg', \App\Support\ProductSpecs::text('Under <5 kg', 300));
+        $this->assertSame('5<6 and 7>3', \App\Support\ProductSpecs::text('5<6 and 7>3', 300));
+        $this->assertSame('Store below <25°C', \App\Services\Ai\ListingReader::text('Store below <25°C', 300));
+        $this->assertSame('alert(1) bold', \App\Support\ProductSpecs::text('<script>alert(1)</script> <b>bold</b><!-- hidden -->', 300));
+        $this->assertSame([['label' => 'Net weight', 'value' => '<5 kg']], \App\Support\ProductSpecs::clean([['label' => 'Net weight', 'value' => '<5 kg']]));
+
+        // A colon in a label does not break the CSV cell
+        $cell = \App\Support\ProductSpecs::toCell([['label' => 'Size: outer', 'value' => '10:20 cm']]);
+        $this->assertSame([['label' => 'Size - outer', 'value' => '10:20 cm']], \App\Support\ProductSpecs::fromCell($cell));
+
+        app()->setLocale('dv');
+        $this->assertSame(__('Warnings'), \App\Support\ProductSpecs::label('Warnings'));
+        $this->assertNotSame('Warnings', \App\Support\ProductSpecs::label('warnings'));
+        $this->assertSame('My own label', \App\Support\ProductSpecs::label('My own label'));
+    }
+
     public function test_rows_are_saved_cleaned(): void
     {
         $rows = [

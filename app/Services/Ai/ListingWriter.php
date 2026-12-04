@@ -82,6 +82,11 @@ class ListingWriter
 
         $unsure = array_intersect((array) ($read['unsure'] ?? []), ['size', 'variant', 'model', 'specifications', 'ingredients', 'origin', 'warnings']) !== [];
         $description = ListingReader::text($data['description_en'] ?? '', 5000);
+        // Facts too long for a specification row stay whole under the overview (ListingReader::draft())
+        $long = trim((string) ($draft['long_facts'] ?? ''));
+        if ($description !== '' && $long !== '') {
+            $description = mb_substr($description."\n\n".$long, 0, 5000);
+        }
         if ($description !== '') {
             $draft['fields']['description_en'] = $description;
             $draft['marks']['description_en'] = $unsure ? 'unsure' : ($facts !== [] ? 'web' : 'written');
@@ -142,8 +147,8 @@ class ListingWriter
      * The writer's specification rows and box items, kept only when each says where it came from: "label", or
      * the page of a fact found online. A row the writer cannot trace is dropped, so it never reaches the form.
      * The label beats the web row by row: a web row whose label a label row also gives is dropped, and a
-     * different value is listed (draft "differences"). Label rows from the earlier steps that the writer left
-     * out are kept after its own. With no traceable row the earlier steps' rows stay as they were.
+     * different value is listed (draft "differences"). Rows from the earlier steps that the writer left out are
+     * kept after its own. With no traceable row the earlier steps' rows stay as they were.
      *
      * @param  array<string, mixed>  $draft
      * @param  array<string, mixed>  $data
@@ -161,10 +166,10 @@ class ListingWriter
         $web = [];
         foreach ((array) ($data['specs'] ?? []) as $row) {
             $name = ProductSpecs::text(is_array($row) ? ($row['label'] ?? '') : '', ProductSpecs::MAX_LABEL);
-            $value = ProductSpecs::text(is_array($row) ? ($row['value'] ?? '') : '', ProductSpecs::MAX_VALUE);
+            $value = ProductSpecs::text(is_array($row) ? ($row['value'] ?? '') : '', ProductSpecs::MAX_VALUE + 1);
             $from = trim((string) (is_array($row) ? ($row['from'] ?? '') : ''));
-            if ($name === '' || $value === '') {
-                continue;
+            if ($name === '' || $value === '' || mb_strlen($value) > ProductSpecs::MAX_VALUE) {
+                continue; // a value too long for a row is never cut off: it is in the description, whole
             }
             if ($from === 'label') {
                 $label[mb_strtolower($name)] ??= [$name, $value, ['from' => $unsure ? 'unsure' : 'label']];
@@ -182,15 +187,21 @@ class ListingWriter
         }
         $rows = array_values($label + $web);
         if ($rows !== []) {
-            // the earlier steps' label rows the writer left out
+            // The earlier steps' rows the writer left out: a label row unless its value is already there, a web
+            // row only when the writer used nothing from its page (else it has split that fact into its own rows)
             $values = mb_strtolower(implode(' ', array_column($rows, 1)));
+            $usedPages = array_column(array_column($web, 2), 'url');
             $earlierSources = array_values((array) ($draft['spec_sources'] ?? []));
             foreach (ProductSpecs::clean($draft['fields']['specs'] ?? []) as $i => $row) {
-                $from = $earlierSources[$i]['from'] ?? 'label';
+                $source = (array) ($earlierSources[$i] ?? ['from' => 'label']);
                 $key = mb_strtolower($row['label']);
-                if ($from !== 'web' && ! isset($label[$key]) && ! isset($web[$key]) && ! str_contains($values, mb_strtolower($row['value']))) {
-                    $rows[] = [$row['label'], $row['value'], ['from' => $from]];
+                if (isset($label[$key]) || isset($web[$key]) || str_contains($values, mb_strtolower($row['value']))) {
+                    continue;
                 }
+                if (($source['from'] ?? '') === 'web' && in_array($source['url'] ?? '', $usedPages, true)) {
+                    continue;
+                }
+                $rows[] = [$row['label'], $row['value'], $source];
             }
             $rows = array_slice($rows, 0, ProductSpecs::MAX_ROWS);
             $draft['fields']['specs'] = array_map(fn ($r) => ['label' => $r[0], 'value' => $r[1]], $rows);

@@ -136,7 +136,7 @@ class ListingReader
      * spec_sources (same order). Price and stock are never part of it.
      *
      * @param  array<string, mixed>  $read
-     * @return array{fields: array<string, mixed>, marks: array<string, string>, spec_sources: list<array{from: string, url?: string}>}
+     * @return array{fields: array<string, mixed>, marks: array<string, string>, spec_sources: list<array{from: string, url?: string}>, long_facts: string}
      */
     public function draft(array $read): array
     {
@@ -150,13 +150,27 @@ class ListingReader
             $marks['name_en'] = $mark('name');
         }
         // The label's facts as specification rows (App\Support\ProductSpecs), each with where it came from
+        // A fact too long for a row (a full ingredients list) goes to the description under its own heading,
+        // whole, instead of being cut off; the writer keeps it there (long_facts).
         $specs = [];
         $sources = [];
+        $long = [];
+        $longFrom = [];
         foreach (self::SPEC_ROWS as $key => $label) {
-            if ($read[$key] !== '') {
+            if ($read[$key] === '') {
+                continue;
+            }
+            if (mb_strlen($read[$key]) > \App\Support\ProductSpecs::MAX_VALUE) {
+                $long[] = '## '.$label."\n".$read[$key];
+                $longFrom[] = $key;
+            } else {
                 $specs[] = ['label' => $label, 'value' => $read[$key]];
                 $sources[] = ['from' => in_array($key, $unsure, true) ? 'unsure' : 'label'];
             }
+        }
+        if ($long !== []) {
+            $fields['description_en'] = mb_substr(implode("\n\n", $long), 0, 5000);
+            $marks['description_en'] = $mark(...$longFrom);
         }
         if ($specs !== []) {
             $fields['specs'] = \App\Support\ProductSpecs::clean($specs);
@@ -175,13 +189,13 @@ class ListingReader
             $marks['category_id'] = $mark('category_id');
         }
 
-        return ['fields' => $fields, 'marks' => $marks, 'spec_sources' => $sources];
+        return ['fields' => $fields, 'marks' => $marks, 'spec_sources' => $sources, 'long_facts' => $fields['description_en'] ?? ''];
     }
 
     public static function text(mixed $value, int $max): string
     {
         $text = is_scalar($value) ? (string) $value : '';
-        $text = strip_tags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $text = \App\Support\ProductSpecs::withoutTags(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')); // keeps "<5 kg"
         $text = preg_replace('/[^\P{C}\n]+/u', '', $text) ?? ''; // control characters, but keep new lines
         $text = trim(preg_replace("/[ \t]+/", ' ', $text) ?? '');
 

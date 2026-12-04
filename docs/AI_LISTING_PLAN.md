@@ -212,6 +212,8 @@ The helper no longer puts everything into the description. It fills:
   Dhivehi is on).
 - **In the box**: only from a web fact about what is in the box.
 - **Description**: a short overview of two to four sentences that does not repeat the specifications.
+  A fact too long for a row (over 300 characters, such as a full ingredients list) is not cut off: it stays
+  whole in the description under its own `## ` heading.
 
 When writing fails, the label's facts still arrive as specification rows. One mark per form section says where
 it came from. The admin's "Made with the listing helper" page lists the rows with their source. Price and stock

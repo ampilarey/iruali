@@ -221,12 +221,6 @@ class ProductRequest extends FormRequest
     }
 
     /**
-     * The video columns from the form's video link (both null when it was emptied), or nothing
-     * when the form did not send the field, so the video stays as it was.
-     *
-     * @return array{video_provider?: string|null, video_id?: string|null}
-     */
-    /**
      * The accessories the form asks for, or null when the form had no such section (nothing changes then).
      *
      * @return list<int>|null
@@ -242,6 +236,14 @@ class ProductRequest extends FormRequest
         return \App\Support\ProductAccessories::clean($data['accessories'] ?? [], (int) \App\Support\CurrentShop::id(), $product instanceof Product ? (int) $product->id : null);
     }
 
+    /**
+     * The video columns from the form's video link (both null when it was emptied), or nothing
+     * when the form did not send the field, so the video stays as it was.
+     *
+     * extra_videos (when the form sent them) are the videos after the first.
+     *
+     * @return array<string, mixed>
+     */
     public function videoAttributes(): array
     {
         $data = $this->validated();
@@ -258,6 +260,12 @@ class ProductRequest extends FormRequest
                     $extras[] = $video;
                 }
             }
+            // No first video but more given: the first of them becomes the main one. One equal to the main is left out.
+            if (array_key_exists('video_url', $data) && $out['video_provider'] === null && $extras !== []) {
+                $first = array_shift($extras);
+                $out = ['video_provider' => $first->provider, 'video_id' => $first->id];
+            }
+            $extras = array_values(array_filter($extras, fn ($v) => ! (($out['video_provider'] ?? null) === $v->provider && ($out['video_id'] ?? null) === $v->id)));
             $out['extra_videos'] = \App\Support\ProductVideo::toList(array_slice($extras, 0, \App\Support\ProductVideo::MAX_EXTRA));
         }
 

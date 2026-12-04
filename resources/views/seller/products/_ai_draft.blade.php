@@ -4,6 +4,10 @@
     $aiRead = (array) ($aiListing->read ?? []);
     $aiPhotoCount = count((array) $aiListing->photos);
     $aiKept = array_map('intval', (array) old('ai_photos', range(0, max(0, $aiPhotoCount - 1))));
+    $aiFound = (array) ($aiListing->found ?? []);
+    $aiWebPhotos = array_values((array) ($aiFound['maker_photos'] ?? []));
+    $aiWebKept = array_map('intval', (array) old('ai_web_photos', []));
+    $aiFieldNames = \App\Services\Ai\ListingLookup::FIELDS;
     $aiRestricted = match ($aiRead['restricted'] ?? '') {
         'medicine' => __('medicine'), 'tobacco' => __('tobacco'), 'alcohol' => __('alcohol'),
         'pork' => __('pork'), 'weapon' => __('weapons'), 'adult' => __('adult goods'), default => '',
@@ -30,6 +34,44 @@
                     </label>
                 @endfor
             </div>
+        </fieldset>
+    @endif
+    @if(($aiFound['facts'] ?? []) !== [] || ($aiFound['differences'] ?? []) !== [])
+        <div id="ai-sources" data-ai-web>
+            <h3 class="font-medium text-gray-900">{{ __('Found online') }}</h3>
+            <ul class="mt-1 space-y-1 text-xs text-gray-700">
+                @foreach($aiFound['facts'] ?? [] as $fact)
+                    <li><span class="font-medium">{{ __($aiFieldNames[$fact['field']] ?? 'Details') }}:</span> {{ \Illuminate\Support\Str::limit($fact['value'], 160) }}
+                        <a href="{{ $fact['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all text-primary-700 underline" dir="ltr">{{ parse_url($fact['url'], PHP_URL_HOST) }}</a></li>
+                @endforeach
+            </ul>
+            @if(($aiFound['differences'] ?? []) !== [])
+                <p class="mt-2 text-xs font-medium text-amber-900">{{ __('The web says something different from the label. The label was kept; check which is right:') }}</p>
+                <ul class="mt-1 space-y-1 text-xs text-amber-900" data-ai-differences>
+                    @foreach($aiFound['differences'] as $diff)
+                        <li>{{ __($aiFieldNames[$diff['field']] ?? 'Details') }}: {{ __('label') }} "{{ \Illuminate\Support\Str::limit($diff['label'], 80) }}", {{ __('web') }} "{{ \Illuminate\Support\Str::limit($diff['web'], 80) }}"
+                            <a href="{{ $diff['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all underline" dir="ltr">{{ parse_url($diff['url'], PHP_URL_HOST) }}</a></li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    @elseif(in_array($aiFound['skipped'] ?? null, ['failed', 'not found'], true))
+        <p class="text-xs text-gray-600" data-ai-not-looked-up>{{ __('The product could not be looked up online, so everything here comes from the label.') }}</p>
+    @endif
+    @if($aiWebPhotos !== [])
+        <fieldset data-ai-web-photos>
+            <legend class="font-medium text-gray-900">{{ __('Photos from the maker\'s page') }}</legend>
+            <p class="text-xs text-gray-600">{{ __('From :site. They are added after your own photos, only if you tick them and confirm below.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
+            <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                @foreach($aiWebPhotos as $n => $path)
+                    <label class="block cursor-pointer rounded-lg border border-gray-200 bg-white p-1">
+                        <img src="{{ \Illuminate\Support\Facades\Storage::url($path) }}" alt="" class="aspect-square w-full rounded object-cover">
+                        <span class="mt-1 flex items-center justify-center"><input type="checkbox" name="ai_web_photos[]" value="{{ $n }}" @checked(in_array($n, $aiWebKept, true)) class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" aria-label="{{ __('Use this photo') }}"></span>
+                    </label>
+                @endforeach
+            </div>
+            <label class="mt-2 flex items-start gap-2"><input type="checkbox" name="ai_photos_allowed" value="1" @checked(old('ai_photos_allowed')) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                <span class="text-xs text-gray-700">{{ __('I am allowed to use these photos (for example, the maker lets its sellers use them).') }}</span></label>
         </fieldset>
     @endif
 </section>

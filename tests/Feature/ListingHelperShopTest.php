@@ -111,7 +111,7 @@ class ListingHelperShopTest extends TestCase
         $this->assertSame('image/jpeg', $sent['messages'][0]['content'][0]['source']['mediaType']);
         $this->assertStringContainsString('the 400 g tin', $sent['messages'][0]['content'][2]['text']);
         $this->assertStringContainsString($this->category->id.': Groceries', $sent['system'][1]['text']);
-        $this->assertSame($this->shop->id, AiUsage::sole()->user_id);
+        $this->assertSame($this->shop->id, AiUsage::where('step', 'read')->sole()->user_id);
 
         $this->get(route('seller.products.from-photos.show', $listing))->assertOk()->assertSee('data-ready', false)->assertSee('Anchor Full Cream Milk Powder 400 g')
             ->assertSee(route('seller.products.create', ['ai_listing' => $listing->id]), false);

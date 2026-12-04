@@ -3854,5 +3854,19 @@
     "Product from photos": "ފޮޓޯއިން ހެދި ޕްރޮޑަކްޓް",
     "No product could be read from these photos. Take a clear photo of the front and of the label.": "މި ފޮޓޯތަކުން އެއްވެސް ޕްރޮޑަކްޓެއް ކިޔޭކަށް ނެތް. ކުރިމަތީގެ އަދި ލޭބަލްގެ ސާފު ފޮޓޯއެއް ނަގާލައްވާ.",
     "The helper could not finish reading these photos. Try again in a few minutes.": "ހެލްޕަރަށް މި ފޮޓޯތައް ކިޔައި ނުނިމުނު. މިނެޓެއްހާ ފަހުން އަލުން މަސައްކަތްކުރައްވާ.",
-    "The photos could not be opened. Please upload them again.": "ފޮޓޯތައް ހުޅުވޭކަށް ނެތް. އަލުން އަޕްލޯޑް ކުރައްވާ."
+    "The photos could not be opened. Please upload them again.": "ފޮޓޯތައް ހުޅުވޭކަށް ނެތް. އަލުން އަޕްލޯޑް ކުރައްވާ.",
+    "Found online": "އޮންލައިންކޮށް ފެނުނު",
+    "The web says something different from the label. The label was kept; check which is right:": "ވެބުގައި ލިޔެފައިވަނީ ލޭބަލާ ތަފާތަށް. ބާއްވާފައިވަނީ ލޭބަލުގައިވާ ގޮތް؛ ރަނގަޅީ ކޮބައިކަން ބައްލަވާ:",
+    "label": "ލޭބަލް",
+    "web": "ވެބް",
+    "The product could not be looked up online, so everything here comes from the label.": "ޕްރޮޑަކްޓް އޮންލައިންކޮށް ހޯދޭކަށް ނެތް، އެހެންކަމުން މިތާގައިވާ ހުރިހާ އެއްޗެއް ލިބިފައިވަނީ ލޭބަލުން.",
+    "Photos from the maker's page": "ހަދާ ކުންފުނީގެ ޞަފްޙާގެ ފޮޓޯ",
+    "From :site. They are added after your own photos, only if you tick them and confirm below.": ":site އިން. މިއީ ތިޔަބޭފުޅާގެ އަމިއްލަ ފޮޓޯތަކުގެ ފަހުން އިތުރުކުރެވޭނީ، ޓިކްޖައްސަވައި ތިރީގައި ކަށަވަރުކޮށްދެއްވައިފިނަމަ އެކަނި.",
+    "Use this photo": "މި ފޮޓޯ ބޭނުންކުރޭ",
+    "I am allowed to use these photos (for example, the maker lets its sellers use them).": "މި ފޮޓޯތައް ބޭނުންކުރުމުގެ ހުއްދަ އަޅުގަނޑަށް ލިބިފައިވޭ (މިސާލަކަށް، ހަދާ ކުންފުނިން އެމީހުންގެ ވިއްކާ ފަރާތްތަކަށް ބޭނުންކުރުމުގެ ހުއްދަ ދީފައިވޭ).",
+    "Specifications": "ތަފްޞީލު",
+    "In the box": "ފޮށީގައިވާ ތަކެތި",
+    "How to use": "ބޭނުންކުރާނެ ގޮތް",
+    "Ingredients": "ހިމެނޭ ތަކެތި",
+    "Warnings": "އިންޒާރު"
 }

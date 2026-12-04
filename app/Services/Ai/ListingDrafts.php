@@ -6,6 +6,7 @@ use App\Models\AiListing;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\ProductEditService;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A ready listing-helper draft and the product form (docs/AI_LISTING_BUILD.md, Part 2): filling a new product
@@ -48,9 +49,13 @@ class ListingDrafts
      * The saved product gets the photos the shop kept (in its order; the first is the main image unless the
      * shop uploaded one) and is linked to the draft, which is then used.
      *
+     * The maker's photos found online (Part 3) are added after the shop's own, only the ones ticked and only
+     * when the shop confirmed it may use them; the others are deleted.
+     *
      * @param  list<int>  $keep  indexes into the draft's photos
+     * @param  list<int>  $keepWeb  indexes into the maker's photos
      */
-    public function attach(Product $product, AiListing $listing, array $keep, bool $uploadedMain, ProductEditService $editor): void
+    public function attach(Product $product, AiListing $listing, array $keep, bool $uploadedMain, ProductEditService $editor, array $keepWeb = [], bool $webAllowed = false): void
     {
         $paths = (array) $listing->photos;
         $public = [];
@@ -59,12 +64,22 @@ class ListingDrafts
                 $public[] = $path;
             }
         }
+        $web = array_values((array) ($listing->found['maker_photos'] ?? []));
+        $usedWeb = [];
+        if ($webAllowed) {
+            foreach ($keepWeb as $n) {
+                if (isset($web[$n]) && is_string($web[$n]) && Storage::disk('public')->exists($web[$n])) {
+                    $usedWeb[] = $public[] = $web[$n];
+                }
+            }
+        }
+        ListingLookup::deletePhotos((array) $listing->found, $usedWeb);
         if (! $uploadedMain && $public !== []) {
             $editor->storeImage($product, array_shift($public));
         }
         $order = (int) $product->images()->max('sort_order');
         foreach ($public as $path) {
-            $product->images()->create(['url' => \Illuminate\Support\Facades\Storage::url($path), 'alt_text' => $product->getTranslation('name', 'en', false), 'is_main' => false, 'sort_order' => ++$order]);
+            $product->images()->create(['url' => Storage::url($path), 'alt_text' => $product->getTranslation('name', 'en', false), 'is_main' => false, 'sort_order' => ++$order]);
         }
 
         $product->forceFill(['ai_listing_id' => $listing->id])->save();

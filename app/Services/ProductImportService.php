@@ -409,8 +409,8 @@ class ProductImportService
         ];
     }
 
-    /** Download a picture and store it like an upload: its path, or null when it is not a usable picture. */
-    protected function downloadImage(string $url): ?string
+    /** Download a picture and store it like an upload: its path, or null when it is not a usable picture. Also used by the listing helper for a maker's photos. */
+    public function downloadImage(string $url): ?string
     {
         $image = SafeHttp::get($url, self::MAX_IMAGE_BYTES);
         if ($image === null) {

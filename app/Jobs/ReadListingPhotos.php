@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\AiListing;
 use App\Notifications\ListingDraftReady;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\ListingLookup;
 use App\Services\Ai\ListingReader;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -55,6 +56,13 @@ class ReadListingPhotos implements ShouldQueue
             return;
         }
 
+        // Looked up online next when it can be (Part 3); the draft is ready to the shop only after that
+        if (app(ListingLookup::class)->canRun($read)) {
+            $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'failure' => null]);
+            LookUpListing::dispatch($listing);
+
+            return;
+        }
         $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'status' => AiListing::READY, 'failure' => null]);
         $this->tell($listing);
     }

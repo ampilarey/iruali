@@ -126,7 +126,8 @@ class ListingHelperController extends Controller
         $this->own($listing);
         if ($listing->status !== AiListing::USED) {
             $photos->deleteAll($listing);
-            $listing->update(['status' => AiListing::DISCARDED, 'photos' => []]);
+            \App\Services\Ai\ListingLookup::deletePhotos((array) $listing->found);
+            $listing->update(['status' => AiListing::DISCARDED, 'photos' => [], 'found' => array_merge((array) $listing->found, ['maker_photos' => []])]);
         }
 
         return redirect()->route('seller.products.from-photos')->with('success', __('The draft was deleted.'));

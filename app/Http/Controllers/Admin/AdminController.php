@@ -359,6 +359,11 @@ class AdminController extends Controller
             'transfer_account_name' => 'sometimes|nullable|string|max:150',
             'transfer_account_number' => ['sometimes', 'nullable', 'string', 'max:40', \Illuminate\Validation\Rule::requiredIf($request->boolean('payment_transfer_enabled'))],
             'transfer_note' => 'sometimes|nullable|string|max:300',
+            'transfer_qr_payload' => ['sometimes', 'nullable', 'string', 'max:600', function (string $attribute, mixed $value, \Closure $fail) {
+                if (filled($value) && ! \App\Support\PayMvQr::valid(trim((string) $value))) {
+                    $fail('This is not the text of a PayMV QR code. Paste it exactly as given, with nothing added or left out.');
+                }
+            }],
             'transfer_pay_within_hours' => 'sometimes|required|integer|min:1|max:168',
             'payment_cod_enabled' => 'sometimes|boolean',
             'cod_max_amount' => 'sometimes|required|numeric|min:0|max:1000000',

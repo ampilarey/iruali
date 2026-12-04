@@ -60,8 +60,9 @@
                     <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Account name') }}</dt><dd class="font-medium text-dark">{{ $bank['name'] }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Account number') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span class="select-all whitespace-nowrap" dir="ltr">{{ $bank['number'] }}</span><x-copy-button :value="preg_replace('/\s+/', '', $bank['number'])" :what="__('Account number')" /></dd></div>
                     <div class="flex items-center justify-between gap-3"><dt class="text-gray-600">{{ __('Amount') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span dir="ltr">{{ $amount }}</span><x-copy-button :value="number_format($order->cardAmount(), 2, '.', '')" :what="__('Amount')" /></dd></div>
-                    <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Reference') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span class="select-all whitespace-nowrap" dir="ltr">{{ $order->order_number }}</span><x-copy-button :value="$order->order_number" :what="__('Reference')" /></dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Reference') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span class="select-all break-all" dir="ltr">{{ $order->order_number }}</span><x-copy-button :value="$order->order_number" :what="__('Reference')" /></dd></div>
                 </dl>
+                @include('orders._paymv_qr', ['order' => $order])
                 <form method="POST" action="{{ $slipAction }}" enctype="multipart/form-data" class="space-y-2">
                     @csrf
                     <label for="slip" class="block font-medium text-gray-900">{{ __('Then send us the transfer slip') }}</label>

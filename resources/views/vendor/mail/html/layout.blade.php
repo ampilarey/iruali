@@ -10,6 +10,7 @@
 <title>{{ config('app.name') }}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="x-apple-disable-message-reformatting">
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
 <style>
@@ -38,17 +39,21 @@ direction: rtl;
 {!! $head ?? '' !!}
 </head>
 <body dir="{{ $dir }}" style="direction: {{ $dir }};">
+{{-- The line a mail app shows under the subject in the inbox (hidden in the message itself) --}}
+@if (filled(trim(strip_tags((string) ($preheader ?? '')))))
+<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #F5F8F7; opacity: 0;">{{ \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $preheader))), 140) }}&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
+@endif
 
 <table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation" dir="{{ $dir }}">
 <tr>
 <td align="center">
 <table class="content" width="100%" cellpadding="0" cellspacing="0" role="presentation">
-{!! $header ?? '' !!}
 
-<!-- Email Body -->
+<!-- Email Body: the band with the logo, the message, the help strip, all one card -->
 <tr>
 <td class="body" width="100%" cellpadding="0" cellspacing="0" style="border: hidden !important;">
 <table class="inner-body" align="center" width="570" cellpadding="0" cellspacing="0" role="presentation" dir="{{ $dir }}">
+{!! $header ?? '' !!}
 <!-- Body content -->
 <tr>
 <td class="content-cell" dir="{{ $dir }}" style="direction: {{ $dir }}; text-align: {{ $align }};">
@@ -57,6 +62,7 @@ direction: rtl;
 {!! $subcopy ?? '' !!}
 </td>
 </tr>
+{!! $help ?? '' !!}
 </table>
 </td>
 </tr>

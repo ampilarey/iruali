@@ -41,11 +41,15 @@ class SignInCode extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->salutation(__('The iruali team'))
+        $mail = (new MailMessage)->salutation(__('The iruali team'))
             ->subject(__('Your iruali sign-in code'))
-            ->line(__('Your sign-in code is:'))
-            ->line('# '.$this->code)
-            ->line(__('It expires in 10 minutes. Never share it with anyone: iruali will never ask you for it.'))
+            ->greeting(__('Your sign-in code'))
+            ->line(\App\Support\EmailParts::code((string) $this->code, __('Your code')))
+            ->line(__('It expires in 10 minutes and works once. Never share it with anyone: iruali will never ask you for it.'))
             ->line(__('If you did not try to sign in, you can ignore this email; your account is safe.'));
+        // In the inbox: the code and its warning, not the first line; no help strip under a code
+        $mail->viewData = ['preheader' => __('Your sign-in code is :code. It expires in 10 minutes. Never share it.', ['code' => $this->code]), 'hideHelp' => true];
+
+        return $mail;
     }
 }

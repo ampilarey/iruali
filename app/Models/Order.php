@@ -504,7 +504,9 @@ class Order extends Model
      */
     public function scopeWithoutSmokeTests($query)
     {
-        return $query->whereNotIn('orders.user_id', User::query()->where('is_smoke_test', true)->select('id'));
+        // A guest order has no user: "NULL NOT IN (...)" would drop it, so it is kept by name
+        return $query->where(fn ($q) => $q->whereNull('orders.user_id')
+            ->orWhereNotIn('orders.user_id', User::query()->where('is_smoke_test', true)->select('id')));
     }
 
     // ---- Delivery options (areas, Malé time slots, gifts) ----------------------------------

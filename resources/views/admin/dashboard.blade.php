@@ -22,12 +22,49 @@
             <h2 class="text-sm font-semibold text-gray-900">Needs attention</h2>
             <a href="{{ route('admin.inbox') }}" class="text-sm font-medium text-primary-700 hover:underline">Open inbox</a>
         </div>
-        <ul class="flex flex-wrap gap-1.5 text-sm">
+        <ul class="flex flex-wrap gap-2 text-sm">
             @foreach($inboxItems as $item)
                 @php $tone = ['danger' => 'bg-red-100 text-red-800', 'warn' => 'bg-amber-100 text-amber-800', 'info' => 'bg-blue-100 text-blue-800'][$item['severity']]; @endphp
-                <li><a href="{{ $item['url'] }}" class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 border border-gray-200 px-2.5 py-1 hover:bg-gray-100" data-inbox="{{ $item['key'] }}">{{ $item['label'] }} <span class="rounded-full px-1.5 text-xs font-semibold {{ $tone }}">{{ $item['count'] }}</span></a></li>
+                <li><a href="{{ $item['url'] }}" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gray-50 border border-gray-200 px-3 py-1 hover:bg-gray-100" data-inbox="{{ $item['key'] }}">{{ $item['label'] }} <span class="rounded-full px-1.5 text-xs font-semibold {{ $tone }}">{{ $item['count'] }}</span></a></li>
             @endforeach
         </ul>
+    </section>
+    @endif
+
+    @if($today ?? null)
+    <!-- Today: orders in, money paid, and what waits for a transfer or cash to be confirmed -->
+    @php
+        $money = fn ($n) => \App\Support\Money::format($n);
+        $change = $today['yesterday'] > 0 ? round(($today['sales'] - $today['yesterday']) / $today['yesterday'] * 100) : null;
+    @endphp
+    <section class="rounded-xl bg-white p-3 shadow-sm sm:p-4" id="today" data-today>
+        <div class="mb-2 flex items-baseline justify-between gap-2">
+            <h2 class="text-sm font-semibold text-gray-900">Today</h2>
+            <span class="text-xs text-gray-500">{{ now()->format('D j M') }}</span>
+        </div>
+        <dl class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <div class="rounded-lg bg-primary-50 p-3" data-today-sales>
+                <dt class="text-xs text-gray-600">Paid today</dt>
+                <dd class="text-xl font-bold leading-tight text-gray-900" dir="ltr">{{ $money($today['sales']) }}</dd>
+                <p class="mt-0.5 text-xs {{ $change === null ? 'text-gray-500' : ($change >= 0 ? 'text-green-700' : 'text-red-700') }}">
+                    {{ $change === null ? 'Yesterday: '.$money($today['yesterday']) : ($change >= 0 ? '+' : '').$change.'% on yesterday' }}</p>
+            </div>
+            <a href="{{ $can('admin.orders') ? route('admin.orders') : '#' }}" class="rounded-lg bg-gray-50 p-3 hover:bg-gray-100" data-today-orders>
+                <dt class="text-xs text-gray-600">New orders today</dt>
+                <dd class="text-xl font-bold leading-tight text-gray-900">{{ number_format($today['orders']) }}</dd>
+                <p class="mt-0.5 text-xs text-gray-500">See all orders</p>
+            </a>
+            <div class="rounded-lg bg-gray-50 p-3" data-today-week>
+                <dt class="text-xs text-gray-600">Paid, last 7 days</dt>
+                <dd class="text-xl font-bold leading-tight text-gray-900" dir="ltr">{{ $money($today['week']) }}</dd>
+                @if($can('admin.analytics'))<a href="{{ route('admin.analytics') }}" class="mt-0.5 inline-block text-xs font-medium text-primary-700 hover:underline">Open analytics</a>@endif
+            </div>
+            <a href="{{ $can('admin.orders') ? route('admin.orders') : '#' }}" class="rounded-lg p-3 {{ $today['waiting_count'] > 0 ? 'bg-amber-50 hover:bg-amber-100' : 'bg-gray-50 hover:bg-gray-100' }}" data-today-waiting>
+                <dt class="text-xs text-gray-600">Waiting for payment</dt>
+                <dd class="text-xl font-bold leading-tight text-gray-900" dir="ltr">{{ $money($today['waiting_amount']) }}</dd>
+                <p class="mt-0.5 text-xs {{ $today['waiting_count'] > 0 ? 'text-amber-800' : 'text-gray-500' }}">{{ $today['waiting_count'] }} {{ $today['waiting_count'] === 1 ? 'order' : 'orders' }} by transfer or cash</p>
+            </a>
+        </dl>
     </section>
     @endif
 
@@ -114,12 +151,26 @@
                 @forelse($recent_orders ?? [] as $order)
                     @php $orderUrl = $can('admin.orders.show') ? route('admin.orders.show', $order) : null; @endphp
                     <li>
-                        <{{ $orderUrl ? 'a' : 'div' }} @if($orderUrl) href="{{ $orderUrl }}" @endif class="flex items-center gap-3 py-2 text-sm">
+                        <{{ $orderUrl ? 'a' : 'div' }} @if($orderUrl) href="{{ $orderUrl }}" @endif class="flex min-h-11 items-center gap-3 py-2 text-sm">
+                            @php
+                                $manual = \App\Services\ManualPaymentService::class;
+                                [$payText, $payTone] = match (true) {
+                                    $order->status === 'cancelled' => ['Cancelled', 'bg-gray-100 text-gray-700'],
+                                    $order->payment_status === 'paid' => ['Paid', 'bg-green-100 text-green-800'],
+                                    $order->payment_method === $manual::TRANSFER && $order->payment_slip_uploaded_at !== null => ['Slip to check', 'bg-red-100 text-red-800'],
+                                    $order->payment_method === $manual::TRANSFER => ['Awaiting transfer', 'bg-amber-100 text-amber-800'],
+                                    $order->payment_method === $manual::COD => ['Cash on delivery', 'bg-amber-100 text-amber-800'],
+                                    default => ['Not paid', 'bg-gray-100 text-gray-700'],
+                                };
+                            @endphp
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate font-medium text-gray-900">{{ $order->customerName() ?? 'Deleted user' }}@if($order->isGuest()) <span class="text-xs text-amber-700 font-medium">(Guest)</span>@endif</span>
-                                <span class="block truncate text-xs text-gray-500">#{{ $order->id }} · {{ $order->created_at->diffForHumans() }}</span>
+                                <span class="block truncate text-xs text-gray-500">{{ $order->order_number }}@if($order->esim) · eSIM @endif · {{ $order->created_at->diffForHumans() }}</span>
                             </span>
-                            <span class="shrink-0 font-semibold text-gray-900">{{ \App\Support\Money::format($order->total_amount ?? 0) }}</span>
+                            <span class="shrink-0 text-end">
+                                <span class="block font-semibold text-gray-900" dir="ltr">{{ \App\Support\Money::format($order->total_amount ?? 0) }}</span>
+                                <span class="mt-0.5 inline-block rounded-full px-2 text-xs font-medium {{ $payTone }}" data-order-pay>{{ $payText }}</span>
+                            </span>
                         </{{ $orderUrl ? 'a' : 'div' }}>
                     </li>
                 @empty

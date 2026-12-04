@@ -92,6 +92,7 @@ Schedule::command('esim:sync')->cron('17 */'.max(1, (int) config('esim.sync_hour
 Schedule::command('esim:provision')->everyMinute()->withoutOverlapping(5)->when(fn () => \App\Services\Esim\EsimAccessClient::configured());
 // Accounts made at an eSIM purchase and never signed in to, once their eSIMs are over (after 180 days)
 Schedule::command('accounts:purge-provisional')->dailyAt('04:20')->withoutOverlapping(60)->name('accounts-purge-provisional');
+Schedule::command('ai:prune-listings')->dailyAt('04:35')->withoutOverlapping(60)->name('ai-prune-listings'); // listing helper drafts not used within 30 days (docs/AI_LISTING_BUILD.md)
 
 // Overseeing the shops (team alerts): shops with many cancellations and popular products out of stock
 // each morning; the day's summary each evening

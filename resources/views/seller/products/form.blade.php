@@ -30,13 +30,16 @@
             @if(! $editing && ! empty($imported))
                 @include('seller.products._imported', ['imported' => $imported])
             @endif
+            @if(! $editing && ! empty($aiListing))
+                @include('seller.products._ai_draft', ['aiListing' => $aiListing])
+            @endif
             @if($editing)
                 @method('PUT')
             @endif
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                    <label for="name_en" class="block text-sm font-medium text-gray-700">Name (English) *</label>
+                    <label for="name_en" class="block text-sm font-medium text-gray-700">Name (English) * @include('seller.products._ai_mark', ['field' => 'name_en'])</label>
                     <input id="name_en" name="name_en" required class="{{ $field }}"
                            value="{{ old('name_en', $product->getTranslation('name', 'en', false)) }}">
                 </div>
@@ -46,7 +49,7 @@
                            value="{{ old('name_dv', $product->getTranslation('name', 'dv', false)) }}">
                 </div>
                 <div>
-                    <label for="description_en" class="block text-sm font-medium text-gray-700">Description (English)</label>
+                    <label for="description_en" class="block text-sm font-medium text-gray-700">Description (English) @include('seller.products._ai_mark', ['field' => 'description_en'])</label>
                     <textarea id="description_en" name="description_en" rows="4" class="{{ $field }}">{{ old('description_en', $product->getTranslation('description', 'en', false)) }}</textarea>
                 </div>
                 <div>
@@ -75,7 +78,7 @@
                     <p id="sku-hint" class="mt-1 text-xs text-gray-500">Leave it empty and we make one, e.g. IRU-7K3F9Q.</p>
                 </div>
                 <div class="sm:col-span-2">
-                    <label for="category_id" class="block text-sm font-medium text-gray-700">Category *</label>
+                    <label for="category_id" class="block text-sm font-medium text-gray-700">Category * @include('seller.products._ai_mark', ['field' => 'category_id'])</label>
                     <select id="category_id" name="category_id" required class="{{ $field }}">
                         <option value="">Choose a category</option>
                         @foreach($categories as $category)
@@ -97,7 +100,7 @@
                     <p class="mt-1 text-xs text-gray-500">Only used when a compare-at price is set.</p>
                 </div>
                 <div>
-                    <label for="brand" class="block text-sm font-medium text-gray-700">Brand</label>
+                    <label for="brand" class="block text-sm font-medium text-gray-700">Brand @include('seller.products._ai_mark', ['field' => 'brand'])</label>
                     <input id="brand" name="brand" list="brand-options" autocomplete="off" maxlength="120" class="{{ $field }}" value="{{ old('brand', $product->brand) }}" aria-describedby="brand-hint">
                     <datalist id="brand-options">
                         @foreach($brandOptions ?? [] as $brandOption)
@@ -132,13 +135,13 @@
 
 
             {{-- Optional extras, folded so the form stays short on a phone (open again when something in them needs fixing) --}}
-            <details class="rounded-lg border border-gray-200 p-4" data-more-options @if($errors->hasAny(['weight', 'delivery_surcharge', 'video_url', 'quote_min_quantity']) || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'multibuy'))) open @endif>
+            <details class="rounded-lg border border-gray-200 p-4" data-more-options @if($errors->hasAny(['weight', 'delivery_surcharge', 'video_url', 'quote_min_quantity']) || collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'multibuy')) || isset(($aiMarks ?? [])['weight'])) open @endif>
                 <summary class="cursor-pointer text-sm font-semibold text-gray-900">{{ __('More options') }} <span class="font-normal text-gray-500">({{ __('multi-buy offer, weight, extra delivery charge, video, bulk quotes') }})</span></summary>
                 <div class="mt-4 space-y-6">
                     @include('seller.products._multibuy', ['product' => $product])
 
                     <div>
-                        <label for="weight" class="block text-sm font-medium text-gray-700">Weight (kg)</label>
+                        <label for="weight" class="block text-sm font-medium text-gray-700">Weight (kg) @include('seller.products._ai_mark', ['field' => 'weight'])</label>
                         <input id="weight" name="weight" type="number" step="0.01" min="0" class="{{ $field }}" value="{{ old('weight', $product->weight) }}">
                     </div>
 

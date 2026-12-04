@@ -125,7 +125,8 @@ class ListingHelperShopTest extends TestCase
             ->assertSee('data-ai-mark="label"', false)
             ->assertSee('name="ai_photos[]"', false);
         $html = $form->getContent();
-        $this->assertStringContainsString('Ingredients: Milk solids, soy lecithin.', $html, 'tags are stripped');
+        // The label's facts arrive as specification rows (Product page Part 5)
+        $this->assertMatchesRegularExpression('/value="Ingredients"[\s\S]{0,600}value="Milk solids, soy lecithin."/', $html, 'tags are stripped');
         $this->assertMatchesRegularExpression('/<option value="'.$this->category->id.'"\s+selected/', $html);
         $this->assertMatchesRegularExpression('/id="price"[^>]*value=""/', $html);
         $this->assertMatchesRegularExpression('/id="stock_quantity"[^>]*value=""/', $html);

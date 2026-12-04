@@ -8,6 +8,7 @@
     $aiWebPhotos = array_values((array) ($aiFound['maker_photos'] ?? []));
     $aiWebKept = array_map('intval', (array) old('ai_web_photos', []));
     $aiFieldNames = \App\Services\Ai\ListingLookup::FIELDS;
+    $aiDifferences = \App\Services\Ai\ListingDrafts::differences($aiListing);
     $aiRestricted = match ($aiRead['restricted'] ?? '') {
         'medicine' => __('medicine'), 'tobacco' => __('tobacco'), 'alcohol' => __('alcohol'),
         'pork' => __('pork'), 'weapon' => __('weapons'), 'adult' => __('adult goods'), default => '',
@@ -36,7 +37,7 @@
             </div>
         </fieldset>
     @endif
-    @if(($aiFound['facts'] ?? []) !== [] || ($aiFound['differences'] ?? []) !== [])
+    @if(($aiFound['facts'] ?? []) !== [] || $aiDifferences !== [])
         <div id="ai-sources" data-ai-web>
             <h3 class="font-medium text-gray-900">{{ __('Found online') }}</h3>
             <ul class="mt-1 space-y-1 text-xs text-gray-700">
@@ -45,11 +46,11 @@
                         <a href="{{ $fact['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all text-primary-700 underline" dir="ltr">{{ parse_url($fact['url'], PHP_URL_HOST) }}</a></li>
                 @endforeach
             </ul>
-            @if(($aiFound['differences'] ?? []) !== [])
+            @if($aiDifferences !== [])
                 <p class="mt-2 text-xs font-medium text-amber-900">{{ __('The web says something different from the label. The label was kept; check which is right:') }}</p>
                 <ul class="mt-1 space-y-1 text-xs text-amber-900" data-ai-differences>
-                    @foreach($aiFound['differences'] as $diff)
-                        <li>{{ __($aiFieldNames[$diff['field']] ?? 'Details') }}: {{ __('label') }} "{{ \Illuminate\Support\Str::limit($diff['label'], 80) }}", {{ __('web') }} "{{ \Illuminate\Support\Str::limit($diff['web'], 80) }}"
+                    @foreach($aiDifferences as $diff)
+                        <li>{{ isset($diff['name']) ? \App\Support\ProductSpecs::label($diff['name']) : __($aiFieldNames[$diff['field']] ?? 'Details') }}: {{ __('label') }} "{{ \Illuminate\Support\Str::limit($diff['label'], 80) }}", {{ __('web') }} "{{ \Illuminate\Support\Str::limit($diff['web'], 80) }}"
                             <a href="{{ $diff['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all underline" dir="ltr">{{ parse_url($diff['url'], PHP_URL_HOST) }}</a></li>
                     @endforeach
                 </ul>

@@ -9,6 +9,11 @@
     $photoCount = count((array) $listing->photos);
     $labels = ['name' => 'Name', 'brand' => 'Brand', 'model' => 'Model', 'size' => 'Size', 'variant' => 'Variety', 'barcode' => 'Barcode', 'origin' => 'Made in', 'ingredients' => 'Ingredients', 'specifications' => 'Specifications', 'warnings' => 'Warnings'];
     $fieldNames = \App\Services\Ai\ListingLookup::FIELDS;
+    $differences = \App\Services\Ai\ListingDrafts::differences($listing);
+    $specRows = \App\Services\Ai\ListingDrafts::specRows($listing);
+    $draftFields = (array) ($listing->draft['fields'] ?? []);
+    $draftMarks = (array) ($listing->draft['marks'] ?? []);
+    $fromNames = ['label' => 'From the label', 'web' => 'From the web', 'unsure' => 'Not sure', 'written' => 'Written by the helper', 'dv' => 'Dhivehi draft'];
 @endphp
 <div class="min-h-screen bg-gray-100 pb-6 lg:pb-12">
     @include('admin.payouts._header', ['title' => 'Made with the listing helper', 'back' => route('admin.products')])
@@ -23,12 +28,12 @@
         @if(($read['restricted'] ?? '') !== '')
             <p class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900" data-restricted><strong>Restricted: {{ $read['restricted'] }}.</strong> {{ $read['restricted_reason'] ?? '' }} Check it against the Prohibited &amp; Restricted Items list before approving.</p>
         @endif
-        @if(($found['differences'] ?? []) !== [])
+        @if($differences !== [])
             <div class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-differences>
                 <p class="font-semibold">The web says something different from the label (the label was kept):</p>
                 <ul class="mt-1 list-disc space-y-1 ps-5">
-                    @foreach($found['differences'] as $diff)
-                        <li>{{ $fieldNames[$diff['field']] ?? 'Details' }}: label "{{ $diff['label'] }}", web "{{ $diff['web'] }}" <a href="{{ $diff['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all underline">{{ parse_url($diff['url'], PHP_URL_HOST) }}</a></li>
+                    @foreach($differences as $diff)
+                        <li>{{ $diff['name'] ?? ($fieldNames[$diff['field']] ?? 'Details') }}: label "{{ $diff['label'] }}", web "{{ $diff['web'] }}" <a href="{{ $diff['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="break-all underline">{{ parse_url($diff['url'], PHP_URL_HOST) }}</a></li>
                     @endforeach
                 </ul>
             </div>
@@ -87,6 +92,43 @@
                 <p class="text-sm text-gray-500">{{ $found === [] ? 'The product was not looked up online (no Claude key, or no brand or barcode on the label).' : 'Nothing was used from the web.' }}</p>
             @endif
         </x-admin.fold>
+
+        @if($specRows !== [] || ($draftFields['highlights']['en'] ?? []) !== [] || ($draftFields['in_the_box']['en'] ?? []) !== [])
+            <x-admin.fold title="What the helper put in the boxes" id="helper-boxes" :open="true">
+                <div class="space-y-3 text-sm" data-helper-boxes>
+                    @if(($draftFields['highlights']['en'] ?? []) !== [])
+                        <div data-helper-highlights>
+                            <p class="font-medium text-gray-700">Key points <span class="text-xs font-normal text-gray-500">({{ $fromNames[$draftMarks['highlights'] ?? 'written'] ?? 'Written by the helper' }})</span></p>
+                            <ul class="mt-1 list-disc space-y-0.5 ps-5 text-gray-900">
+                                @foreach($draftFields['highlights']['en'] as $point)<li class="break-words">{{ $point }}</li>@endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    @if($specRows !== [])
+                        <div>
+                            <p class="font-medium text-gray-700">Specifications</p>
+                            <ul class="mt-1 space-y-1" data-helper-specs>
+                                @foreach($specRows as $row)
+                                    <li class="break-words" data-spec-from="{{ $row['from'] }}"><span class="font-medium text-gray-700">{{ $row['label'] }}:</span> {{ $row['value'] }}
+                                        <span class="ms-1 rounded px-1.5 py-0.5 text-xs {{ $row['from'] === 'web' ? 'bg-sky-100 text-sky-900' : ($row['from'] === 'unsure' ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-900') }}">{{ $fromNames[$row['from']] ?? $row['from'] }}</span>
+                                        @if($row['url'] !== '')<a href="{{ $row['url'] }}" target="_blank" rel="noopener noreferrer nofollow" class="block break-all text-xs text-primary-700 underline">{{ $row['url'] }}</a>@endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    @if(($draftFields['in_the_box']['en'] ?? []) !== [])
+                        <div data-helper-in-the-box>
+                            <p class="font-medium text-gray-700">In the box <span class="text-xs font-normal text-gray-500">(From the web)</span></p>
+                            <ul class="mt-1 list-disc space-y-0.5 ps-5 text-gray-900">
+                                @foreach($draftFields['in_the_box']['en'] as $item)<li class="break-words">{{ $item }}</li>@endforeach
+                            </ul>
+                        </div>
+                    @endif
+                    <p class="text-xs text-gray-500">As the helper filled them; the shop may have changed them before saving.</p>
+                </div>
+            </x-admin.fold>
+        @endif
 
         @if($product->getTranslation('name', 'dv', false) || $product->getTranslation('description', 'dv', false))
             <p class="rounded-lg bg-white px-4 py-3 text-sm text-gray-700 shadow">The Dhivehi name and description started as a draft by the helper. Have a Dhivehi speaker check them.</p>

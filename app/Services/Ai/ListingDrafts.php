@@ -6,6 +6,8 @@ use App\Models\AiListing;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\ProductEditService;
+use App\Support\ProductLists;
+use App\Support\ProductSpecs;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -42,6 +44,41 @@ class ListingDrafts
             }
         }
         $product->fill(array_intersect_key($fields, array_flip(['brand', 'weight', 'category_id'])));
+        // The fuller product page's boxes (docs/PRODUCT_PAGE_BUILD.md, Part 5), cleaned as the form would
+        if (($specs = ProductSpecs::clean($fields['specs'] ?? [])) !== []) {
+            $product->specs = $specs;
+        }
+        foreach (['highlights' => ProductLists::HIGHLIGHTS, 'in_the_box' => ProductLists::IN_THE_BOX] as $column => $limits) {
+            if (($list = ProductLists::clean($fields[$column] ?? [], $limits)) !== []) {
+                $product->{$column} = $list;
+            }
+        }
+    }
+
+    /**
+     * The draft's specification rows with where each came from: "label", "web" (with its page) or "unsure".
+     *
+     * @return list<array{label: string, value: string, from: string, url: string}>
+     */
+    public static function specRows(AiListing $listing): array
+    {
+        $sources = array_values((array) ($listing->draft['spec_sources'] ?? []));
+        $rows = [];
+        foreach (ProductSpecs::clean($listing->draft['fields']['specs'] ?? []) as $i => $row) {
+            $rows[] = $row + ['from' => (string) ($sources[$i]['from'] ?? 'label'), 'url' => (string) ($sources[$i]['url'] ?? '')];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Where the web differed from the label: the look-up's list and the writer's.
+     *
+     * @return list<array<string, string>>
+     */
+    public static function differences(AiListing $listing): array
+    {
+        return array_values(array_merge((array) ($listing->found['differences'] ?? []), (array) ($listing->draft['differences'] ?? [])));
     }
 
     /** @return array<string, string> form field => "label", "unsure" or "web" */

@@ -197,3 +197,22 @@ shop's photo with Gemini, a monthly plan for shops.
 Not checked: no real call to Anthropic or Google has been made, so the cost per listing is still the estimate
 above. The price table in `config/ai.php` (Gemini, and USD 10 per 1,000 web searches) needs checking against
 the providers' price lists.
+
+## What the helper fills since the fuller product page (docs/PRODUCT_PAGE_BUILD.md, Part 5)
+
+The helper no longer puts everything into the description. It fills:
+
+- **Specifications**: one row per fact with a value (Size, Variety, Model number, Ingredients, Country of
+  origin, Warnings, Power, Capacity…), using the common labels where one fits. Each row keeps where it came
+  from: the label, the web (with the page of a fact the search returned) or "not sure". A row that cites
+  nothing, or a page the search did not return, is dropped. The label beats the web row by row: a web row
+  with a label the product's own label already gives is not used, and the difference is listed for the shop
+  and the admin.
+- **Key points**: up to five, written from what was read or found (and in Dhivehi, as a draft, only while
+  Dhivehi is on).
+- **In the box**: only from a web fact about what is in the box.
+- **Description**: a short overview of two to four sentences that does not repeat the specifications.
+
+When writing fails, the label's facts still arrive as specification rows. One mark per form section says where
+it came from. The admin's "Made with the listing helper" page lists the rows with their source. Price and stock
+are still never filled, and a product made with the helper still waits for an admin.

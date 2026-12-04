@@ -157,26 +157,66 @@ class ListingLookup
         ];
     }
 
+    /** The specification label each kind of web fact gets (in_the_box goes to its own list). */
+    public const SPEC_LABELS = [
+        'specifications' => 'Specifications', 'how_to_use' => 'How to use', 'ingredients' => 'Ingredients',
+        'origin' => 'Country of origin', 'warnings' => 'Warnings', 'size' => 'Size', 'other' => 'Details',
+    ];
+
     /**
-     * The draft with the web's facts added to the description (under their own labels) and its mark set to
-     * "web". The label's own lines stay first.
+     * The draft with the web's facts added: "in the box" facts to the In the box list, the others as
+     * specification rows marked "web" with their page. The label still wins row by row: a web row whose label
+     * the draft already has (from the label) is not added.
      *
-     * @param  array{fields: array<string, mixed>, marks: array<string, string>}  $draft
+     * @param  array<string, mixed>  $draft
      * @param  array<string, mixed>  $found
-     * @return array{fields: array<string, mixed>, marks: array<string, string>}
+     * @return array<string, mixed>
      */
     public function addToDraft(array $draft, array $found): array
     {
-        $lines = [];
+        $draft += ['fields' => [], 'marks' => [], 'spec_sources' => []];
+        $specs = \App\Support\ProductSpecs::clean($draft['fields']['specs'] ?? []);
+        $sources = array_values((array) $draft['spec_sources']);
+        $box = (array) ($draft['fields']['in_the_box']['en'] ?? []);
+        $taken = array_map(fn ($r) => mb_strtolower($r['label']), $specs);
+        $addedRow = $addedBox = false;
+
         foreach ((array) ($found['facts'] ?? []) as $fact) {
-            $lines[] = self::FIELDS[$fact['field']].': '.$fact['value'];
+            if ($fact['field'] === 'in_the_box') {
+                foreach (preg_split('/\s*(?:[;\n]|,(?!\d))\s*/u', $fact['value']) ?: [] as $item) {
+                    if (trim($item) !== '') {
+                        $box[] = trim($item);
+                        $addedBox = true;
+                    }
+                }
+
+                continue;
+            }
+            $label = self::SPEC_LABELS[$fact['field']] ?? 'Details';
+            $at = array_search(mb_strtolower($label), $taken, true);
+            if ($at !== false && ($sources[$at]['from'] ?? '') === 'web' && ($sources[$at]['url'] ?? '') === $fact['url']) {
+                $specs[$at]['value'] .= '; '.$fact['value']; // a second fact of the same kind from the same page
+
+                continue;
+            }
+            if ($at !== false) {
+                continue; // the label already says it (a different value is listed by run())
+            }
+            $specs[] = ['label' => $label, 'value' => $fact['value']];
+            $sources[] = ['from' => 'web', 'url' => $fact['url']];
+            $taken[] = mb_strtolower($label);
+            $addedRow = true;
         }
-        if ($lines === []) {
-            return $draft;
+
+        if ($addedRow) {
+            $draft['fields']['specs'] = \App\Support\ProductSpecs::clean($specs);
+            $draft['spec_sources'] = array_slice($sources, 0, count($draft['fields']['specs']));
+            $draft['marks']['specs'] = ($draft['marks']['specs'] ?? null) === 'unsure' ? 'unsure' : 'web';
         }
-        $description = trim((string) ($draft['fields']['description_en'] ?? ''));
-        $draft['fields']['description_en'] = mb_substr(trim($description."\n".implode("\n", array_unique($lines))), 0, 5000);
-        $draft['marks']['description_en'] = 'web';
+        if ($addedBox) {
+            $draft['fields']['in_the_box'] = \App\Support\ProductLists::clean(['en' => $box] + (array) ($draft['fields']['in_the_box'] ?? []), \App\Support\ProductLists::IN_THE_BOX);
+            $draft['marks']['in_the_box'] = 'web';
+        }
 
         return $draft;
     }

@@ -52,6 +52,7 @@ class ListingHelperController extends Controller
             'maxPhotos' => $settings->photosPerListing(),
             // A shop that pays is shown the cost once, and agrees, before its first upload
             'mustAgree' => ! \App\Support\OwnShop::is($shop) && $shop->ai_listings_agreed_at === null,
+            'isOwner' => (int) auth()->id() === (int) $shop->id,
             'fee' => $settings->fee(),
             'freeLeft' => (int) $shop->ai_listing_free_left,
             'isOwnShop' => \App\Support\OwnShop::is($shop),
@@ -64,6 +65,10 @@ class ListingHelperController extends Controller
         $this->mustBeAllowed();
         $max = $settings->photosPerListing();
         $mustAgree = ! \App\Support\OwnShop::is($this->shop()) && $this->shop()->ai_listings_agreed_at === null;
+        // Only the shop's owner agrees to what it costs; staff can use it once the owner has
+        if ($mustAgree && (int) $request->user()->id !== (int) $this->shop()->id) {
+            return back()->withErrors(['agree' => __('The shop\'s owner has to open this page once and agree to what the listing helper costs.')]);
+        }
         if ($mustAgree && ! $request->boolean('agree')) {
             return back()->withInput()->withErrors(['agree' => __('Please read what the listing helper costs and tick that you agree.')]);
         }
@@ -129,9 +134,27 @@ class ListingHelperController extends Controller
         return back()->with('success', __('Thank you. iruali will look at your request and let you know.'));
     }
 
+    /**
+     * A draft still "reading" after 15 minutes: its queued step never finished (the worker was stopped). The
+     * shop is not left waiting: with the label read it is ready as it is, otherwise it failed.
+     */
+    protected function unstick(AiListing $listing): void
+    {
+        if ($listing->status !== AiListing::READING || $listing->updated_at === null || $listing->updated_at->gt(now()->subMinutes(15))) {
+            return;
+        }
+        if ($listing->read !== null && $listing->draft !== null) {
+            $listing->update(['status' => AiListing::READY]);
+            app(AiFees::class)->charge($listing);
+        } else {
+            $listing->update(['status' => AiListing::FAILED, 'failure' => __('The helper could not finish reading these photos. Try again in a few minutes.')]);
+        }
+    }
+
     public function show(AiListing $listing): View
     {
         $this->own($listing);
+        $this->unstick($listing);
 
         return view('seller.listing-helper.show', ['listing' => $listing]);
     }
@@ -140,6 +163,7 @@ class ListingHelperController extends Controller
     public function status(AiListing $listing): JsonResponse
     {
         $this->own($listing);
+        $this->unstick($listing);
 
         return response()->json(['status' => $listing->status]);
     }

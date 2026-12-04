@@ -3811,7 +3811,7 @@
     "Reading…": "ކިޔަނީ…",
     "medicine": "ބޭސް",
     "tobacco": "ދުންފަތު",
-    "alcohol": "ބަނގު",
+    "alcohol": "ބަނގުރާ",
     "pork": "އޫރުމަސް",
     "weapons": "ހަތިޔާރު",
     "adult goods": "ބޮޑެތި މީހުންނަށް ޚާއްޞަ ތަކެތި",
@@ -3881,5 +3881,7 @@
     "Your listing helper fees not yet taken from a payout have reached :limit. It works again after your next payout.": "ޕޭއައުޓުން ނުނަގާ ހުރި ލިސްޓިންގ ހެލްޕަރުގެ ފީ :limit އަށް ފޯރައިފި. ދެން ލިބޭ ޕޭއައުޓުގެ ފަހުން އަލުން މަސައްކަތްކުރާނެ.",
     "You have already asked. We will let you know when the listing helper is on for your shop.": "ތިޔަބޭފުޅާ މިހާރުވެސް އެދިވަޑައިގެންފި. ތިޔަ ފިހާރައަށް ލިސްޓިންގ ހެލްޕަރު ހުޅުވީމަ އަންގާނަން.",
     "Thank you. iruali will look at your request and let you know.": "ޝުކުރިއްޔާ. iruali އިން ތިޔަބޭފުޅާގެ އެދުން ބަލައި އަންގާނަން.",
-    "The listing helper, for shops {trading_name} allows: the product photos you upload are sent to Anthropic or Google to be read, and are used only for that listing. Each listing it makes costs the fee shown to you before you first use it, taken from your next payout. Check and correct everything it fills in, as for any listing.": "ލިސްޓިންގ ހެލްޕަރު، {trading_name} އިން ހުއްދަދޭ ފިހާރަތަކަށް: ތިޔަބޭފުޅާ އަޕްލޯޑްކުރައްވާ ޕްރޮޑަކްޓް ފޮޓޯތައް ކިޔުމަށް Anthropic ނުވަތަ Google އަށް ފޮނުވެއެވެ. އެ ބޭނުންކުރެވެނީ އެ ލިސްޓިންގއަށް އެކަނި. އޭގެ ހަދާ ކޮންމެ ލިސްޓިންގއަކަށް، ފުރަތަމަ ބޭނުންކުރުމުގެ ކުރިން ދައްކާ ފީ ނަގާނެ، ދެން ލިބޭ ޕޭއައުޓުން. އެހެން ލިސްޓިންގއެއް ފަދައިން، އޭގެ ފުރާ ހުރިހާ އެއްޗެއް ބައްލަވައި ރަނގަޅުކުރައްވާ."
+    "The listing helper, for shops {trading_name} allows: the product photos you upload are sent to Anthropic or Google to be read, and are used only for that listing. Each listing it makes costs the fee shown to you before you first use it, taken from your next payout. Check and correct everything it fills in, as for any listing.": "ލިސްޓިންގ ހެލްޕަރު، {trading_name} އިން ހުއްދަދޭ ފިހާރަތަކަށް: ތިޔަބޭފުޅާ އަޕްލޯޑްކުރައްވާ ޕްރޮޑަކްޓް ފޮޓޯތައް ކިޔުމަށް Anthropic ނުވަތަ Google އަށް ފޮނުވެއެވެ. އެ ބޭނުންކުރެވެނީ އެ ލިސްޓިންގއަށް އެކަނި. އޭގެ ހަދާ ކޮންމެ ލިސްޓިންގއަކަށް، ފުރަތަމަ ބޭނުންކުރުމުގެ ކުރިން ދައްކާ ފީ ނަގާނެ، ދެން ލިބޭ ޕޭއައުޓުން. އެހެން ލިސްޓިންގއެއް ފަދައިން، އޭގެ ފުރާ ހުރިހާ އެއްޗެއް ބައްލަވައި ރަނގަޅުކުރައްވާ.",
+    "The shop's owner has to open this page once and agree to what the listing helper costs.": "ފިހާރައިގެ ވެރިފަރާތުން އެއްފަހަރު މި ޞަފްޙާ ހުޅުވައި، ލިސްޓިންގ ހެލްޕަރުގެ އަގަށް އެއްބަސްވާން ޖެހޭ.",
+    "Getting your photos ready…": "ތިޔަބޭފުޅާގެ ފޮޓޯތައް ތައްޔާރުކުރަނީ…"
 }

@@ -29,6 +29,9 @@ class ListingLookup
 
     public const MAX_PHOTOS = 4;
 
+    /** Seconds into the look-up after which no photo download is started (the job stops at 85). */
+    public const PHOTOS_UNTIL = 68;
+
     /** Facts the web may add, by field, with the label they get in the description. */
     public const FIELDS = [
         'specifications' => 'Specifications',
@@ -84,6 +87,8 @@ class ListingLookup
      */
     public function run(AiListing $listing): array
     {
+        // The queued job has 85 seconds: at most 45 for the search, 20 to shape it, and the photos only in what is left
+        $started = microtime(true);
         $read = (array) $listing->read;
         $empty = ['facts' => [], 'maker_url' => '', 'maker_photos' => [], 'differences' => [], 'sources' => [], 'skipped' => null];
         if (! $this->canRun($read)) {
@@ -110,7 +115,7 @@ class ListingLookup
                 listingId: $listing->id,
                 service: 'claude',
                 maxTokens: 4000,
-                timeout: 25,
+                timeout: 20,
                 effort: 'low',
             );
         } catch (AiUnavailable $e) {
@@ -145,7 +150,7 @@ class ListingLookup
         return [
             'facts' => $kept,
             'maker_url' => $maker,
-            'maker_photos' => $maker !== '' ? $this->makerPhotos($maker) : [],
+            'maker_photos' => $maker !== '' ? $this->makerPhotos($maker, $started + self::PHOTOS_UNTIL) : [],
             'differences' => $differences,
             'sources' => $sources,
             'skipped' => (bool) ($shaped->data['found'] ?? true) || $kept !== [] ? null : 'not found',
@@ -176,14 +181,18 @@ class ListingLookup
         return $draft;
     }
 
-    /** Photos listed on the maker's page, downloaded safely; their public paths. */
-    protected function makerPhotos(string $url): array
+    /**
+     * Photos listed on the maker's page, downloaded safely; their public paths.
+     *
+     * @return list<string>
+     */
+    protected function makerPhotos(string $url, float $until): array
     {
-        if (SafeHttp::target($url) === null) {
+        if (SafeHttp::target($url) === null || microtime(true) > $until) {
             return [];
         }
         try {
-            $page = SafeHttp::get($url, ProductImportService::MAX_PAGE_BYTES);
+            $page = SafeHttp::get($url, ProductImportService::MAX_PAGE_BYTES, 6);
             if ($page === null || ! str_contains($page['type'], 'html')) {
                 return [];
             }
@@ -194,7 +203,8 @@ class ListingLookup
 
         $paths = [];
         foreach (array_slice($images, 0, self::MAX_PHOTOS * 2) as $image) {
-            if (count($paths) >= self::MAX_PHOTOS) {
+            // A download can take ten seconds: none is started after the time for photos is up
+            if (count($paths) >= self::MAX_PHOTOS || microtime(true) > $until) {
                 break;
             }
             if ($path = $this->imports->downloadImage($image)) {

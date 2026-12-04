@@ -27,6 +27,9 @@ class ListingPhotos
 
     public const MAX_KB = 8192;
 
+    /** The largest picture opened on the server (the upload page shrinks photos in the browser first). */
+    public const MAX_PIXELS = 30_000_000;
+
     public const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     /**
@@ -101,7 +104,9 @@ class ListingPhotos
     /** Upright, at most $edge px on the long side, saved again as a JPEG with nothing else in it. */
     protected function clean(string $bytes, ?string $file, int $edge): ?string
     {
-        if ($bytes === '' || @getimagesizefromstring($bytes) === false) {
+        $size = $bytes === '' ? false : @getimagesizefromstring($bytes);
+        // Opening a picture takes about four bytes of memory a pixel: a 100-megapixel photo would stop the request
+        if ($size === false || $size[0] * $size[1] > self::MAX_PIXELS) {
             return null;
         }
         $img = @imagecreatefromstring($bytes);

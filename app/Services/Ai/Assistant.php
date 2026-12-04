@@ -84,7 +84,7 @@ class Assistant
      *
      * @throws AiUnavailable
      */
-    public function search(string $instructions, string $prompt, int $maxSearches = 5, ?User $shop = null, ?int $listingId = null, int $timeout = 55): AiAnswer
+    public function search(string $instructions, string $prompt, int $maxSearches = 5, ?User $shop = null, ?int $listingId = null, int $timeout = 45): AiAnswer
     {
         $key = $this->settings->key('claude');
         $model = $this->settings->model('claude');
@@ -194,7 +194,8 @@ class Assistant
                 // If the model declines, the API tries its fallback model within the same call.
                 betas: ['server-side-fallback-2026-07-01'],
                 fallbacks: 'default',
-                requestOptions: ['timeout' => (float) $timeout, 'maxRetries' => 1],
+                // No retry inside the call: the queued job has its own time limit and tries again itself
+                requestOptions: ['timeout' => (float) $timeout, 'maxRetries' => 0],
             );
         } catch (Throwable $e) {
             throw $this->claudeError($e, (string) $args['model']);
@@ -233,7 +234,13 @@ class Assistant
         $sources = [];
         $served = $model;
 
+        // $timeout is for the whole look-up, paused turns included: the queued job has 85 seconds in all
+        $started = microtime(true);
         for ($round = 0; $round < 3; $round++) {
+            $left = $timeout - (microtime(true) - $started);
+            if ($left < 8) {
+                break;
+            }
             try {
                 $message = $this->client($key)->beta->messages->create(
                     maxTokens: 8000,
@@ -244,7 +251,7 @@ class Assistant
                     tools: [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches]],
                     betas: ['server-side-fallback-2026-07-01'],
                     fallbacks: 'default',
-                    requestOptions: ['timeout' => (float) $timeout, 'maxRetries' => 0],
+                    requestOptions: ['timeout' => (float) $left, 'maxRetries' => 0],
                 );
             } catch (Throwable $e) {
                 throw $this->claudeError($e, $model);

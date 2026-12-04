@@ -14,6 +14,7 @@
                 <label for="photos" class="block text-sm font-medium text-gray-700">{{ __('Photos of the product') }}</label>
                 <input id="photos" name="photos[]" type="file" multiple required accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-gray-700 file:me-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-primary-50 file:px-4 file:py-2 file:font-semibold file:text-primary-700">
                 <p class="mt-1 text-xs text-gray-500">{{ __('Up to :count photos, 8 MB each.', ['count' => $maxPhotos]) }}</p>
+                <p class="mt-1 hidden text-xs text-gray-600" data-photos-busy role="status">{{ __('Getting your photos ready…') }}</p>
                 @error('photos')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 @error('photos.*')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
@@ -27,8 +28,12 @@
                     <p class="font-semibold">{{ __('Before you start') }}</p>
                     <p>{{ __('Each listing the helper makes costs :fee, taken from your next payout. Your first :count are free. Photos that cannot be read are not charged.', ['fee' => \App\Support\Money::format($fee), 'count' => $freeLeft]) }}</p>
                     <p>{{ __('Your photos are sent to Anthropic or Google to be read, and are used for this product only. You check and correct everything it fills in, as for any listing.') }}</p>
-                    <label class="flex items-start gap-2"><input type="checkbox" name="agree" value="1" @checked(old('agree')) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
-                        <span>{{ __('I agree') }}</span></label>
+                    @if($isOwner)
+                        <label class="flex items-start gap-2"><input type="checkbox" name="agree" value="1" @checked(old('agree')) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                            <span>{{ __('I agree') }}</span></label>
+                    @else
+                        <p class="font-medium" data-owner-must-agree>{{ __('The shop\'s owner has to open this page once and agree to what the listing helper costs.') }}</p>
+                    @endif
                     @error('agree')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
                 </div>
             @elseif(! $isOwnShop)
@@ -60,4 +65,51 @@
         @endif
     </div>
 </div>
+{{-- Phone photos are often bigger than a server takes in one form. They are made smaller here, in the browser, before
+     they are sent (which also drops what is hidden in them). If that cannot be done, the form is sent as it is. --}}
+<script @nonce>
+    (function () {
+        var form = document.querySelector('[data-from-photos-form]');
+        var input = form && form.querySelector('#photos');
+        if (!form || !input || !window.DataTransfer || !window.createImageBitmap || !HTMLCanvasElement.prototype.toBlob) { return; }
+        var EDGE = 2000, done = false;
+
+        function shrink(file) {
+            return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bitmap) {
+                var k = Math.min(1, EDGE / Math.max(bitmap.width, bitmap.height));
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(bitmap.width * k));
+                canvas.height = Math.max(1, Math.round(bitmap.height * k));
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                if (bitmap.close) { bitmap.close(); }
+                return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
+            }).then(function (blob) {
+                if (!blob || blob.size >= file.size) { return file; } // already small: keep the original
+                return new File([blob], (file.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+            }).catch(function () { return file; });
+        }
+
+        form.addEventListener('submit', function (event) {
+            if (done || !input.files || !input.files.length) { return; }
+            event.preventDefault();
+            var busy = form.querySelector('[data-photos-busy]'), button = form.querySelector('button[type=submit]');
+            if (busy) { busy.classList.remove('hidden'); }
+            if (button) { button.disabled = true; }
+            Promise.all(Array.prototype.map.call(input.files, shrink)).then(function (files) {
+                try {
+                    var transfer = new DataTransfer();
+                    files.forEach(function (f) { transfer.items.add(f); });
+                    input.files = transfer.files;
+                } catch (e) { /* sent as chosen */ }
+            }).catch(function () {}).then(function () {
+                done = true;
+                if (button) { button.disabled = false; }
+                form.submit();
+            });
+        });
+    })();
+</script>
 @endsection

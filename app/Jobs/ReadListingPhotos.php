@@ -45,13 +45,13 @@ class ReadListingPhotos implements ShouldQueue
 
                 return;
             }
-            $this->fail($listing, $e->getMessage());
+            $this->giveUp($listing, $e->getMessage());
 
             return;
         }
 
         if (! $read['is_product']) {
-            $this->fail($listing, $read['problem'] !== '' ? $read['problem'] : __('No product could be read from these photos. Take a clear photo of the front and of the label.'), $read);
+            $this->giveUp($listing, $read['problem'] !== '' ? $read['problem'] : __('No product could be read from these photos. Take a clear photo of the front and of the label.'), $read);
 
             return;
         }
@@ -65,12 +65,12 @@ class ReadListingPhotos implements ShouldQueue
     {
         $listing = $this->listing->fresh();
         if ($listing && $listing->status === AiListing::READING) {
-            $this->fail($listing, __('The helper could not finish reading these photos. Try again in a few minutes.'));
+            $this->giveUp($listing, __('The helper could not finish reading these photos. Try again in a few minutes.'));
         }
     }
 
     /** @param array<string, mixed>|null $read */
-    protected function fail(AiListing $listing, string $message, ?array $read = null): void
+    protected function giveUp(AiListing $listing, string $message, ?array $read = null): void
     {
         $listing->update(['status' => AiListing::FAILED, 'failure' => mb_substr($message, 0, 255), 'read' => $read]);
         $this->tell($listing);

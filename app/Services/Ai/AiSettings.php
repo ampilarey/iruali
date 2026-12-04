@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Services\Ai;
+
+use App\Models\Setting;
+use Illuminate\Support\Facades\Crypt;
+use Throwable;
+
+/**
+ * The listing helper's settings (Admin → Listing helper, docs/AI_LISTING_BUILD.md): the main switch,
+ * the Claude and Google Gemini keys, which service reads and writes, the models and the limits.
+ *
+ * A key typed in Admin is kept encrypted in the settings table and never sent back to a page (only its
+ * last four characters); the .env key (config/ai.php) is used when none is typed. After every check of a
+ * key, its result is remembered ("ok" or "refused"), so the ready checks and the page can say a key was
+ * refused without calling the service. Shaped like Bake & Grill's BillReaderSettings.
+ */
+class AiSettings
+{
+    public const SERVICES = [
+        'claude' => [
+            'label' => 'Claude (Anthropic)',
+            'where' => 'console.anthropic.com → API keys',
+        ],
+        'gemini' => [
+            'label' => 'Google Gemini',
+            'where' => 'aistudio.google.com → Get API key',
+        ],
+    ];
+
+    /** Defaults for the limits (Admin → Listing helper → Limits). */
+    public const MONTHLY_LIMIT_USD = 30;
+
+    public const DAILY_PER_SHOP = 30;
+
+    public const PHOTOS_PER_LISTING = 6;
+
+    public function enabled(): bool
+    {
+        return (bool) Setting::get('ai_enabled', 0);
+    }
+
+    /** Switched on, and the service that does the work has a key that was not refused. */
+    public function on(): bool
+    {
+        return $this->enabled() && $this->usable($this->service());
+    }
+
+    public function usable(string $service): bool
+    {
+        return $this->key($service) !== '' && $this->keyStatus($service) !== 'refused';
+    }
+
+    /** The service that reads the photos and writes the listing. */
+    public function service(): string
+    {
+        $picked = (string) Setting::get('ai_service', 'claude');
+
+        return isset(self::SERVICES[$picked]) ? $picked : 'claude';
+    }
+
+    /** The key to use: the one typed in Admin, else the one in .env. */
+    public function key(string $service): string
+    {
+        $typed = $this->typedKey($service);
+
+        return $typed !== '' ? $typed : trim((string) config("ai.keys.{$service}", ''));
+    }
+
+    public function typedKey(string $service): string
+    {
+        $stored = (string) Setting::get("ai_key_{$service}", '');
+        if ($stored === '') {
+            return '';
+        }
+        try {
+            return trim(Crypt::decryptString($stored));
+        } catch (Throwable) {
+            return ''; // encrypted under another APP_KEY (a copied database): as good as not set
+        }
+    }
+
+    public function savedInAdmin(string $service): bool
+    {
+        return $this->typedKey($service) !== '';
+    }
+
+    /** "…AB12", never more of the key. */
+    public function keyHint(string $service): ?string
+    {
+        $key = $this->key($service);
+
+        return $key === '' ? null : '…'.mb_substr($key, -4);
+    }
+
+    /** "ok", "refused" or "" (never checked). */
+    public function keyStatus(string $service): string
+    {
+        $status = (string) Setting::get("ai_key_{$service}_status", '');
+
+        return in_array($status, ['ok', 'refused'], true) ? $status : '';
+    }
+
+    public function setKey(string $service, string $key): void
+    {
+        $key = trim($key);
+        Setting::set([
+            "ai_key_{$service}" => $key === '' ? '' : Crypt::encryptString($key),
+            "ai_key_{$service}_status" => $key === '' ? '' : 'ok',
+        ]);
+    }
+
+    public function markKey(string $service, string $status): void
+    {
+        if ($this->keyStatus($service) !== $status) {
+            Setting::set(["ai_key_{$service}_status" => $status]);
+        }
+    }
+
+    public function model(string $service): string
+    {
+        $typed = trim((string) Setting::get("ai_model_{$service}", ''));
+
+        return $typed !== '' ? $typed : $this->defaultModel($service);
+    }
+
+    public function defaultModel(string $service): string
+    {
+        return (string) config("ai.models.{$service}");
+    }
+
+    public function typedModel(string $service): string
+    {
+        return trim((string) Setting::get("ai_model_{$service}", ''));
+    }
+
+    /** US dollars a month; 0 means no limit. */
+    public function monthlyLimit(): float
+    {
+        return max(0.0, (float) Setting::get('ai_monthly_limit_usd', self::MONTHLY_LIMIT_USD));
+    }
+
+    public function dailyPerShop(): int
+    {
+        return max(1, (int) Setting::get('ai_daily_per_shop', self::DAILY_PER_SHOP));
+    }
+
+    public function photosPerListing(): int
+    {
+        return max(1, min(10, (int) Setting::get('ai_photos_per_listing', self::PHOTOS_PER_LISTING)));
+    }
+
+    /** What the admin page's status card says is missing, or null when the helper is working. */
+    public function nextStep(): ?string
+    {
+        $service = $this->service();
+        $label = self::SERVICES[$service]['label'];
+        if ($this->key($service) === '') {
+            return "Add a {$label} key below, then switch the helper on.";
+        }
+        if ($this->keyStatus($service) === 'refused') {
+            return "The {$label} key was refused. Save a new key or press Test.";
+        }
+        if (! $this->enabled()) {
+            return 'Switch the helper on below when you are ready.';
+        }
+
+        return null;
+    }
+}

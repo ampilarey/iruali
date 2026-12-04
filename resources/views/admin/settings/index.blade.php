@@ -35,6 +35,7 @@
             $ownPages = array_filter([
                 ['admin.esim', 'Travel eSIMs', 'eSIM Access keys, prices and margin, destinations'],
                 ['admin.telegram', 'Telegram', 'The bot and who gets which alerts'],
+                ['admin.listing-helper', 'Listing helper', 'Claude and Gemini keys, who may use it, fees and limits'],
             ], fn ($l) => Route::has($l[0]) && \App\Support\StaffAccess::can($l[0]));
         @endphp
         @if($ownPages)

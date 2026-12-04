@@ -74,6 +74,7 @@ class AdminNav
                 ['admin.sms', 'SMS', 'phone'],
                 ['admin.alerts', 'Team alerts', 'bell'],
                 ['admin.telegram', 'Telegram', 'chat'],
+                ['admin.listing-helper', 'Listing helper', 'camera'],
                 ['admin.webhooks', 'Webhooks', 'repeat'],
                 ['admin.sample-data', 'Sample data', 'squares'],
             ],

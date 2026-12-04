@@ -85,6 +85,7 @@ class ReadyChecks
             'Uploads' => 'checkUploads',
             'Error alerts' => 'checkAlerts',
             'SMS' => 'checkSms',
+            'Listing helper' => 'checkListingHelper',
             'Logs' => 'checkLogs',
         ];
     }
@@ -411,6 +412,22 @@ class ReadyChecks
         }
 
         return $this->pass("SMS driver {$driver}");
+    }
+
+    /** Informational only (docs/AI_LISTING_BUILD.md): never fails a deploy or the ready check. */
+    protected function checkListingHelper(): array
+    {
+        $settings = app(\App\Services\Ai\AiSettings::class);
+        $service = $settings->service();
+        $label = $service === 'gemini' ? 'Gemini' : 'Claude';
+        if (! $settings->enabled()) {
+            return $this->pass('Listing helper: off');
+        }
+        if ($settings->key($service) === '' || $settings->keyStatus($service) === 'refused') {
+            return $this->warn("Listing helper: on but the {$label} key is refused or missing", 'Save a working key in Admin → Listing helper, or switch the helper off there.');
+        }
+
+        return $this->pass("Listing helper: on ({$label})");
     }
 
     /**

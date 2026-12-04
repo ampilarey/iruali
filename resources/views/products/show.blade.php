@@ -34,6 +34,7 @@
     foreach (\App\Support\ProductSpecs::clean($product->specs) as $row) {
         $specs[\App\Support\ProductSpecs::label($row['label'])] = $row['value'];
     }
+    $inTheBox = \App\Support\ProductLists::forLocale($product->in_the_box);
     $givenLabels = array_map('mb_strtolower', array_merge(array_column(\App\Support\ProductSpecs::clean($product->specs), 'label'), array_keys($specs)));
     foreach ([
         'Brand' => $product->brandModel?->localizedName() ?? $product->brand,
@@ -113,10 +114,14 @@
                     <div>
                         <h2 class="font-semibold text-dark mb-2">{{ __('Key features') }}</h2>
                         @php
-                            $lines = collect(preg_split('/(?<=[.!?])\s+|\n+/u', (string) $product->localized_description))->map(fn ($l) => trim($l))->filter()->take(5);
+                            // The shop's own key points (App\Support\ProductLists); without them, the description's first sentences
+                            $lines = collect(\App\Support\ProductLists::forLocale($product->highlights));
+                            if ($lines->isEmpty()) {
+                                $lines = collect(preg_split('/(?<=[.!?])\s+|\n+/u', (string) $product->localized_description))->map(fn ($l) => trim($l))->filter()->take(5);
+                            }
                         @endphp
                         @if($lines->isNotEmpty())
-                            <ul class="space-y-2 text-sm text-gray-700">
+                            <ul class="space-y-2 text-sm text-gray-700" data-key-features>
                                 @foreach($lines as $line)
                                     <li class="flex gap-2"><x-icon name="check" class="w-4 h-4 mt-0.5 shrink-0 text-primary" /><span>{{ $line }}</span></li>
                                 @endforeach
@@ -274,6 +279,7 @@
         <nav class="max-w-7xl mx-auto px-4 lg:px-6 flex gap-6 text-sm font-semibold overflow-x-auto scrollbar-hide" aria-label="{{ __('Product sections') }}">
             <a href="#overview" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap">{{ __('Overview') }}</a>
             <a href="#specs" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap">{{ __('Specs') }}</a>
+            @if($inTheBox !== [])<a href="#in-the-box" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap" data-tab-in-the-box>{{ __('In the box') }}</a>@endif
             <a href="#reviews" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap">{{ __('Reviews') }} ({{ $reviews->count() }})</a>
             <a href="#questions" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap">{{ __('Q&A') }} ({{ $questions->count() }})</a>
             @if($moreFromSeller->isNotEmpty())<a href="#more-from-seller" class="py-3 border-b-2 border-transparent hover:border-primary hover:text-primary whitespace-nowrap">{{ __('More from this shop') }}</a>@endif
@@ -332,6 +338,17 @@
                 </tbody>
             </table>
         </section>
+
+        @if($inTheBox !== [])
+            <section id="in-the-box" class="scroll-mt-40 max-w-3xl" data-in-the-box>
+                <h2 class="font-display text-xl font-bold text-dark mb-3">{{ __('In the box') }}</h2>
+                <ul class="space-y-2 text-gray-700">
+                    @foreach($inTheBox as $boxItem)
+                        <li class="flex gap-2"><x-icon name="box" class="w-4 h-4 mt-1 shrink-0 text-primary" /><span>{{ $boxItem }}</span></li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
 
         <section id="reviews" class="scroll-mt-40">
             <h2 class="font-display text-xl font-bold text-dark mb-4">{{ __('Reviews') }}</h2>

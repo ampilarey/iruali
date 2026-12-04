@@ -75,6 +75,13 @@ class ProductRequest extends FormRequest
             'specs' => ['nullable', 'array', 'max:60'],
             'specs.*.label' => ['nullable', 'string', 'max:'.\App\Support\ProductSpecs::MAX_LABEL],
             'specs.*.value' => ['nullable', 'string', 'max:'.\App\Support\ProductSpecs::MAX_VALUE],
+            // Key points and what is in the box (App\Support\ProductLists), English and Dhivehi
+            'highlights' => ['nullable', 'array'],
+            'highlights.*' => ['nullable', 'array', 'max:30'],
+            'highlights.*.*' => ['nullable', 'string', 'max:'.\App\Support\ProductLists::HIGHLIGHTS['length']],
+            'in_the_box' => ['nullable', 'array'],
+            'in_the_box.*' => ['nullable', 'array', 'max:40'],
+            'in_the_box.*.*' => ['nullable', 'string', 'max:'.\App\Support\ProductLists::IN_THE_BOX['length']],
             'weight' => 'nullable|numeric|min:0|max:999.99',
             // Bulk quotes: the smallest quantity a customer can ask a quote for (empty: the default)
             'quote_min_quantity' => 'nullable|integer|min:2|max:'.\App\Services\QuoteService::MAX_QUANTITY,
@@ -183,6 +190,8 @@ class ProductRequest extends FormRequest
             'brand' => $data['brand'] ?? null,
             'weight' => $data['weight'] ?? null,
             'specs' => \App\Support\ProductSpecs::clean($data['specs'] ?? []),
+            'highlights' => \App\Support\ProductLists::clean($data['highlights'] ?? [], \App\Support\ProductLists::HIGHLIGHTS),
+            'in_the_box' => \App\Support\ProductLists::clean($data['in_the_box'] ?? [], \App\Support\ProductLists::IN_THE_BOX),
         ];
 
         if (array_key_exists('stock_quantity', $data)) {

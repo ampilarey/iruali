@@ -61,6 +61,7 @@ class Product extends Model
         'flash_sale_ends_at',
         'delivery_surcharge',
         'specs', // App\Support\ProductSpecs
+        'highlights', 'in_the_box', // App\Support\ProductLists
     ];
 
     protected $casts = [
@@ -69,6 +70,8 @@ class Product extends Model
         'images' => 'array',
         'tags' => 'array',
         'specs' => 'array',
+        'highlights' => 'array',
+        'in_the_box' => 'array',
         'wholesale_pricing' => 'array',
         'is_active' => 'boolean',
         'has_variants' => 'boolean',
@@ -440,7 +443,7 @@ class Product extends Model
      */
     /**
      * Everything a search may match, lower-cased: both names, brand, model, SKU, the start of the description
-     * and the specifications' values.
+     * the specifications' values, the key points and what is in the box.
      */
     public function buildSearchText(): string
     {
@@ -452,6 +455,9 @@ class Product extends Model
         $parts = array_merge(array_values($names), [$this->brand, $brandDv, $this->model, $this->sku], array_map(fn ($d) => mb_substr(strip_tags((string) $d), 0, 300), array_values($descriptions)));
         // The specifications' values, so "1.5 L" or "2000 W" finds the product
         $parts = array_merge($parts, array_column(\App\Support\ProductSpecs::clean($this->specs), 'value'));
+        // Key points and what is in the box (App\Support\ProductLists)
+        $parts[] = \App\Support\ProductLists::words($this->highlights);
+        $parts[] = \App\Support\ProductLists::words($this->in_the_box);
 
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', implode(' ', array_filter($parts, fn ($p) => filled($p))))));
     }
@@ -471,7 +477,7 @@ class Product extends Model
         static::saving(function ($product) {
             app(\App\Services\BrandService::class)->syncProduct($product);
 
-            if ($product->isDirty(['name', 'description', 'brand', 'model', 'sku', 'specs']) || $product->search_text === null) {
+            if ($product->isDirty(['name', 'description', 'brand', 'model', 'sku', 'specs', 'highlights', 'in_the_box']) || $product->search_text === null) {
                 $product->search_text = $product->buildSearchText();
             }
 

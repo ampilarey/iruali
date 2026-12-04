@@ -3908,5 +3908,16 @@
     "Model number": "މޮޑެލް ނަންބަރު",
     "Age range": "ޢުމުރު",
     "Care instructions": "ބެލެހެއްޓުމުގެ އިރުޝާދު",
-    "Expiry": "މުއްދަތު ހަމަވާ ތާރީޚު"
+    "Expiry": "މުއްދަތު ހަމަވާ ތާރީޚު",
+    "Key points (shown at the top of the page)": "މުހިންމު ނުކުތާތައް (ޞަފްޙާގެ މަތީގައި ދައްކާނެ)",
+    "What a shopper wants to know first, one short line each. Leave empty and the first sentences of the description are used.": "ގަންނަ މީހަކަށް ފުރަތަމަ އެނގެން ބޭނުންވާ ކަންކަން، ކޮންމެ އެއްޗެއް ކުރު ލައިނެއްގައި. ހުސްކޮށް ބާއްވައިފިނަމަ ތަފްޞީލުގެ ފުރަތަމަ ޖުމްލަތައް ބޭނުންކުރާނެ.",
+    "For example: Cold pressed, first harvest": "މިސާލަކަށް: Cold pressed, first harvest",
+    "Everything the customer gets, one item per line.": "ކަސްޓަމަރަށް ލިބޭ ހުރިހާ އެއްޗެއް، ކޮންމެ އެއްޗެއް އެއް ލައިނެއްގައި.",
+    "For example: 1 kettle, 1 base, manual": "މިސާލަކަށް: 1 ކެޓްލް، 1 ބޭސް، މެނުއަލް",
+    "Dhivehi": "ދިވެހި",
+    "Add a line": "ލައިނެއް އިތުރުކުރޭ",
+    "Key points (English)": "މުހިންމު ނުކުތާތައް (އިނގިރޭސި)",
+    "Key points (Dhivehi)": "މުހިންމު ނުކުތާތައް (ދިވެހި)",
+    "In the box (English)": "ފޮށީގައިވާ ތަކެތި (އިނގިރޭސި)",
+    "In the box (Dhivehi)": "ފޮށީގައިވާ ތަކެތި (ދިވެހި)"
 }

@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\ProductChangeReviewed;
 use App\Support\Audit;
+use App\Support\ProductLists;
 use App\Support\ProductSpecs;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -45,7 +46,7 @@ class ProductReviewService
         'has_variants', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
         'preorder_enabled', 'preorder_ship_date', 'preorder_limit', 'preorder_note', 'preorder_closes_on', 'quote_min_quantity',
         'preorder_lead_days', 'preorder_deposit_type', 'preorder_deposit_value', 'preorder_confirm_first', 'preorder_balance_days', 'preorder_late_days', 'source_url',
-        'specs',
+        'specs', 'highlights', 'in_the_box',
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
@@ -357,6 +358,8 @@ class ProductReviewService
             'source_url' => filled($product->getAttribute('source_url')) ? (string) $product->getAttribute('source_url') : null,
             'quote_min_quantity' => $product->getAttribute('quote_min_quantity') !== null ? (int) $product->getAttribute('quote_min_quantity') : null,
             'specs' => ProductSpecs::clean($product->specs),
+            'highlights' => ProductLists::clean($product->highlights, ProductLists::HIGHLIGHTS),
+            'in_the_box' => ProductLists::clean($product->in_the_box, ProductLists::IN_THE_BOX),
         ];
     }
 
@@ -747,6 +750,11 @@ class ProductReviewService
         $add(__('Where the shop buys it'), $before['source_url'] ?? null, $after['source_url'] ?? null);
         $add(__('Smallest quantity for a quote'), $before['quote_min_quantity'] ?? null, $after['quote_min_quantity'] ?? null);
         array_push($fields, ...$this->specChanges((array) ($before['specs'] ?? []), (array) ($after['specs'] ?? [])));
+        $list = fn ($value, string $locale) => implode("\n", array_map(fn ($item) => '• '.$item, (array) ($value[$locale] ?? []))) ?: null;
+        $add(__('Key points (English)'), $list($before['highlights'] ?? [], 'en'), $list($after['highlights'] ?? [], 'en'), 'long');
+        $add(__('Key points (Dhivehi)'), $list($before['highlights'] ?? [], 'dv'), $list($after['highlights'] ?? [], 'dv'), 'long-rtl');
+        $add(__('In the box (English)'), $list($before['in_the_box'] ?? [], 'en'), $list($after['in_the_box'] ?? [], 'en'), 'long');
+        $add(__('In the box (Dhivehi)'), $list($before['in_the_box'] ?? [], 'dv'), $list($after['in_the_box'] ?? [], 'dv'), 'long-rtl');
         $add(__('Multi-buy offer'), $this->describeMultibuy((array) $live['multibuy']), $this->describeMultibuy((array) ($payload['multibuy'] ?? [])));
         if (($payload['main_image'] ?? null) && ($payload['main_image'] ?? null) !== $live['main_image']) {
             $fields[] = ['label' => __('Main image'), 'before' => $live['main_image'], 'after' => $payload['main_image'], 'type' => 'image'];

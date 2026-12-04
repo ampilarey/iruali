@@ -3925,5 +3925,10 @@
     "More videos": "އިތުރު ވީޑިއޯ",
     "Videos": "ވީޑިއޯތައް",
     "Video :n: :product": "ވީޑިއޯ :n: :product",
-    "Start a line with ## for a heading, or - for a bullet point.": "ސުރުޙީއަކަށް ލައިނުގެ ފެށުމުގައި ## ލިޔުއްވާ، ނުވަތަ ނުކުތާއަކަށް - ލިޔުއްވާ."
+    "Start a line with ## for a heading, or - for a bullet point.": "ސުރުޙީއަކަށް ލައިނުގެ ފެށުމުގައި ## ލިޔުއްވާ، ނުވަތަ ނުކުތާއަކަށް - ލިޔުއްވާ.",
+    "Goes well with": "މިއާއެކު ބޭނުންކުރެވޭ ތަކެތި",
+    "Up to :count of your other products shown with this one: a case for a phone, a charger, a refill.": "މިއާއެކު ދައްކާނެ ތިޔަބޭފުޅާގެ އެހެން ޕްރޮޑަކްޓް، އެންމެ ގިނަވެގެން :count: ފޯނަކަށް ކޭހެއް، ޗާޖަރެއް، ރީފިލެއް.",
+    "Find one of your products": "ތިޔަބޭފުޅާގެ ޕްރޮޑަކްޓެއް ހޯއްދަވާ",
+    "Name or SKU": "ނަން ނުވަތަ SKU",
+    "None of your products match.": "ތިޔަބޭފުޅާގެ އެއްވެސް ޕްރޮޑަކްޓެއް ދިމައެއް ނުވޭ."
 }

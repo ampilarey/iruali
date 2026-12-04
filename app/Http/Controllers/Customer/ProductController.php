@@ -56,6 +56,11 @@ class ProductController extends Controller
             ->take(8)
             ->get();
 
+        // "Goes well with": the shop's chosen products a customer could open now, in the shop's order
+        $accessoryIds = \App\Support\ProductAccessories::ids($product);
+        $accessories = $accessoryIds === [] ? collect() : $cards($reaching())->whereIn('id', $accessoryIds)->get()
+            ->sortBy(fn ($p) => array_search((int) $p->id, $accessoryIds, true))->values();
+
         // Frequently bought together: the nightly pairs (insights:compute-pairs); before the first run,
         // what else was in the orders that had this product
         $boughtTogetherIds = app(\App\Services\SuggestionService::class)->pairedIds([$product->id]);
@@ -112,7 +117,7 @@ class ProductController extends Controller
         \App\Services\FunnelService::record('view_product', $product->id);
 
         return view('products.show', compact(
-            'product', 'relatedProducts', 'moreFromSeller', 'recentlyViewed', 'delivery', 'boughtTogether',
+            'product', 'relatedProducts', 'moreFromSeller', 'recentlyViewed', 'delivery', 'boughtTogether', 'accessories',
             'ratingBreakdown', 'myReview', 'votedReviewIds', 'questions', 'isOwner', 'whatsapp',
             'reviewList', 'reviewSort', 'reviewPhotosOnly'
         ));

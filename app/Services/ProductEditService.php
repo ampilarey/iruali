@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Requests\Seller\ProductRequest;
 use App\Models\Product;
+use App\Support\ProductAccessories;
 use App\Traits\SecureFileUpload;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
  *   multibuy   the multi-buy fieldset, or null when the form did not have it
  *   main_image an upload, the path of a file already stored, or null to keep the image
  *
- * @phpstan-type Form array{product: array<string, mixed>, extra: array<string, mixed>, variants: list<array<string, mixed>>, multibuy: array<string, mixed>|null, main_image: UploadedFile|string|null, launch?: array<string, mixed>}
+ * @phpstan-type Form array{product: array<string, mixed>, extra: array<string, mixed>, variants: list<array<string, mixed>>, multibuy: array<string, mixed>|null, main_image: UploadedFile|string|null, launch?: array<string, mixed>, accessories?: list<int>|null}
  */
 class ProductEditService
 {
@@ -43,6 +44,7 @@ class ProductEditService
             'multibuy' => $request->has('multibuy') ? (array) ($request->validated()['multibuy'] ?? []) : null,
             'main_image' => $file instanceof UploadedFile ? $file : null,
             'launch' => $request->comingSoonAttributes(), // "coming soon": applied at once, never reviewed
+            'accessories' => $request->accessoryIds(), // null: the form had no "Goes well with" section
         ];
     }
 
@@ -73,6 +75,9 @@ class ProductEditService
         $this->variants->sync($product, $form['variants']);
         if ($form['multibuy'] !== null) {
             $this->multibuy->saveFromForm($product, $form['multibuy']);
+        }
+        if (($form['accessories'] ?? null) !== null) {
+            ProductAccessories::sync($product, $form['accessories']);
         }
 
         return $product;

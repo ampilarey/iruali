@@ -464,6 +464,17 @@ class Product extends Model
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', implode(' ', array_filter($parts, fn ($p) => filled($p))))));
     }
 
+    /**
+     * "Goes well with": the shop's own products shown with this one (App\Support\ProductAccessories).
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany<Product, $this>
+     */
+    public function accessories(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Product::class, 'product_accessories', 'product_id', 'accessory_id')
+            ->withPivot('sort_order')->withTimestamps()->orderBy('product_accessories.sort_order');
+    }
+
     protected static function boot()
     {
         parent::boot();

@@ -160,6 +160,8 @@
 
             @include('seller.products._variants', ['product' => $product, 'variants' => $variants])
 
+            @include('seller.products._accessories', ['product' => $product])
+
             <div class="fixed inset-x-0 z-40 flex items-center justify-end gap-3 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(15,42,58,0.12)] lg:static lg:z-auto lg:border-gray-100 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-4 lg:shadow-none max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]" data-product-save-bar>
                 <a href="{{ route('seller.products.index') }}" class="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</a>
                 <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">

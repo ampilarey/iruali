@@ -316,6 +316,10 @@
             </section>
         @endif
 
+        @if($accessories->isNotEmpty())
+            <x-product-row :title="__('Goes well with')" :products="$accessories" data-accessories-row />
+        @endif
+
         <section id="overview" class="scroll-mt-40 max-w-3xl">
             <h2 class="font-display text-xl font-bold text-dark mb-3">{{ __('Overview') }}</h2>
             @if($product->localized_description)

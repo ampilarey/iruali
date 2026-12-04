@@ -11,6 +11,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\ProductChangeReviewed;
 use App\Support\Audit;
+use App\Support\ProductAccessories;
 use App\Support\ProductLists;
 use App\Support\ProductSpecs;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,7 @@ use Throwable;
  *
  * Payload: product (REVIEWED columns), stock_quantity (only used when the edit turns variants off),
  * variants (rows: id, attributes, sku, price, is_active, image, stock_quantity, low_stock_threshold),
- * multibuy (group, group_name, tiers), main_image, staged.
+ * multibuy (group, group_name, tiers), main_image, accessories (product ids, "Goes well with"), staged.
  */
 class ProductReviewService
 {
@@ -228,6 +229,7 @@ class ProductReviewService
             'variants' => $columns['has_variants'] ? $rows : [],
             'multibuy' => $form['multibuy'] !== null ? $this->normaliseMultibuy($form['multibuy']) : ($base['multibuy'] ?? $live['multibuy']),
             'main_image' => $mainImage,
+            'accessories' => ($form['accessories'] ?? null) !== null ? $form['accessories'] : ($base['accessories'] ?? $live['accessories']),
             'staged' => [],
         ];
     }
@@ -310,6 +312,7 @@ class ProductReviewService
                 'tiers' => $offer ? $offer->tierList() : [],
             ],
             'main_image' => $product->main_image ?: null,
+            'accessories' => ProductAccessories::ids($product),
             'staged' => [],
         ];
     }
@@ -407,8 +410,12 @@ class ProductReviewService
                     'tiers' => array_map(fn ($t) => ['min_qty' => (int) $t['min_qty'], 'percent' => round((float) $t['percent'], 2)], array_values((array) ($multibuy['tiers'] ?? []))),
                 ],
                 'main_image' => $state['main_image'] ?? null,
+                'accessories' => array_map('intval', array_values((array) ($state['accessories'] ?? []))),
             ];
         };
+
+        // An edit saved before "Goes well with" existed has no accessories: it leaves them as they are
+        $payload['accessories'] ??= $live['accessories'] ?? [];
 
         return $reviewed($live) != $reviewed($payload);
     }
@@ -604,6 +611,8 @@ class ProductReviewService
             'variants' => empty($columns['has_variants']) ? [] : $rows,
             'multibuy' => $multibuyChanged ? $multibuy : null,
             'main_image' => in_array($payload['main_image'] ?? null, (array) ($payload['staged'] ?? []), true) ? $payload['main_image'] : null,
+            // Cleaned again on apply: a product deleted or moved since is left out
+            'accessories' => isset($payload['accessories']) ? array_map('intval', (array) $payload['accessories']) : null,
         ];
     }
 
@@ -642,6 +651,10 @@ class ProductReviewService
         }
         $offer = $this->previewOffer($product, (array) ($payload['multibuy'] ?? []));
         $draft->setRelation('multibuyOffer', $offer);
+        if (isset($payload['accessories'])) {
+            $ids = array_map('intval', (array) $payload['accessories']);
+            $draft->setRelation('accessories', Product::whereIn('id', $ids)->get()->sortBy(fn ($p) => array_search((int) $p->id, $ids, true))->values());
+        }
 
         $live = $product->variants()->get()->keyBy('id');
         $staged = $change->stagedFiles();
@@ -759,6 +772,10 @@ class ProductReviewService
         $add(__('In the box (English)'), $list($before['in_the_box'] ?? [], 'en'), $list($after['in_the_box'] ?? [], 'en'), 'long');
         $add(__('In the box (Dhivehi)'), $list($before['in_the_box'] ?? [], 'dv'), $list($after['in_the_box'] ?? [], 'dv'), 'long-rtl');
         $add(__('Multi-buy offer'), $this->describeMultibuy((array) $live['multibuy']), $this->describeMultibuy((array) ($payload['multibuy'] ?? [])));
+        if (isset($payload['accessories']) && array_map('intval', (array) $payload['accessories']) !== array_map('intval', (array) ($live['accessories'] ?? []))) {
+            $names = fn (array $ids) => $ids === [] ? null : implode("\n", array_map(fn ($id) => '• '.(Product::withTrashed()->find($id)?->getTranslation('name', 'en', false) ?? '#'.$id), $ids));
+            $fields[] = ['label' => __('Goes well with'), 'before' => $names((array) ($live['accessories'] ?? [])), 'after' => $names((array) $payload['accessories']), 'type' => 'long'];
+        }
         if (($payload['main_image'] ?? null) && ($payload['main_image'] ?? null) !== $live['main_image']) {
             $fields[] = ['label' => __('Main image'), 'before' => $live['main_image'], 'after' => $payload['main_image'], 'type' => 'image'];
         }

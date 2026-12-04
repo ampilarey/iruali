@@ -5,7 +5,8 @@
     $chosen = $product->relationLoaded('accessories') ? $product->getRelation('accessories') : ($product->exists ? $product->accessories()->get() : collect());
     $oldIds = old('accessories');
     if (is_array($oldIds)) {
-        $chosen = \App\Models\Product::where('seller_id', \App\Support\CurrentShop::id())->whereIn('id', array_map('intval', $oldIds))->get();
+        $chosen = \App\Models\Product::where('seller_id', \App\Support\CurrentShop::id())->whereIn('id', array_map('intval', $oldIds))->get()
+            ->sortBy(fn ($p) => array_search((int) $p->id, array_map('intval', $oldIds), true))->values();
     }
 @endphp
 <fieldset class="min-w-0 space-y-2" data-accessories data-max="{{ \App\Support\ProductAccessories::MAX }}" data-search="{{ route('seller.products.accessory-search') }}" data-except="{{ $product->id }}">

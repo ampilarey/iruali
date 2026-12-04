@@ -227,6 +227,43 @@ class ListingHelperFormatTest extends TestCase
             ->assertSee('value="Hot surface"', false)->assertSee('data-ai-mark="unsure"', false);
     }
 
+    public function test_a_fact_too_long_for_a_row_stays_whole_in_the_description(): void
+    {
+        $ingredients = 'Wheat flour, '.str_repeat('sugar, palm oil, ', 25).'may contain traces of peanuts.';
+        $this->assertGreaterThan(300, mb_strlen($ingredients));
+
+        // The writer fails: the long fact is under its own heading, not cut off in a row
+        $this->fake->answers = [$this->read(['brand' => '', 'model' => '', 'ingredients' => $ingredients]), new AiUnavailable('The helper is busy just now. Try again in a minute.', retry: true)];
+        $failed = $this->upload();
+        $this->assertSame("## Ingredients\n".$ingredients, $failed->draft['fields']['description_en']);
+        $this->assertNotContains('Ingredients', array_column($failed->draft['fields']['specs'], 'label'));
+        $this->assertSame('label', $failed->draft['marks']['description_en']);
+
+        // The writer answers: its overview first, the long fact kept whole under it, and its own cut-down row refused
+        $this->fake->answers = [$this->read(['brand' => '', 'model' => '', 'ingredients' => $ingredients]), $this->written([
+            'description_en' => 'Crisp biscuits.',
+            'specs' => [['label' => 'Ingredients', 'value' => $ingredients, 'from' => 'label'], ['label' => 'Country of origin', 'value' => 'Indonesia', 'from' => 'label']],
+            'in_the_box' => [],
+        ])];
+        $written = $this->upload();
+        $this->assertSame("Crisp biscuits.\n\n## Ingredients\n".$ingredients, $written->draft['fields']['description_en']);
+        $this->assertSame([['label' => 'Country of origin', 'value' => 'Indonesia']], $written->draft['fields']['specs']);
+        $this->assertStringContainsString('traces of peanuts', $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $written->id]))->assertOk()->getContent());
+    }
+
+    public function test_a_web_fact_the_writer_left_out_is_kept(): void
+    {
+        $this->fake->answers = [$this->read()];
+        $this->lookedUp($this->facts());
+        $this->fake->answers[] = $this->written(['specs' => [['label' => 'Model number', 'value' => 'GC1740', 'from' => 'label']]]);
+        $listing = $this->upload();
+
+        $this->assertContains(['label' => 'Specifications', 'value' => '2000 W, 200 ml water tank'], $listing->draft['fields']['specs']);
+        $this->assertContains(['from' => 'web', 'url' => self::MAKER], $listing->draft['spec_sources']);
+        $this->assertContains(['label' => 'Country of origin', 'value' => 'Indonesia'], $listing->draft['fields']['specs']);
+        $this->assertSame('web', $listing->draft['marks']['specs']);
+    }
+
     public function test_dhivehi_key_points_only_while_dhivehi_is_on(): void
     {
         $this->fake->answers = [$this->read()];

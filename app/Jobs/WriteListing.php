@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\AiListing;
 use App\Notifications\ListingDraftReady;
+use App\Services\Ai\AiFees;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\ListingWriter;
 use Illuminate\Bus\Queueable;
@@ -54,6 +55,8 @@ class WriteListing implements ShouldQueue
     protected function ready(AiListing $listing, array $draft): void
     {
         $listing->update(['draft' => $draft, 'status' => AiListing::READY]);
+        // A shop other than iruali's own pays for a ready draft (a free try first): never for a failed one
+        app(AiFees::class)->charge($listing);
         try {
             $listing->startedBy?->notify(new ListingDraftReady($listing));
         } catch (Throwable $e) {

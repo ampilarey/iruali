@@ -111,26 +111,68 @@
             </form>
         </x-admin.fold>
 
+        {{-- 6. Shops and fees --}}
+        <x-admin.fold title="Shops and fees" id="helper-shops" :open="$askingShops->isNotEmpty()">
+            <form method="POST" action="{{ route('admin.listing-helper.shops') }}" class="space-y-3 text-sm">
+                @csrf @method('PUT')
+                <p class="text-gray-700">iruali's own shop always uses the helper free. Other shops use it only when this is on and you allow each one on its own page (Admin → Sellers → the shop).</p>
+                <label class="flex items-start gap-2"><input type="hidden" name="ai_vendors_enabled" value="0"><input type="checkbox" name="ai_vendors_enabled" value="1" @checked($s->vendorsEnabled()) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                    <span><span class="font-medium text-gray-900">Other shops may use it</span><span class="block text-xs text-gray-500">Off stops every other shop at once; iruali's own shop keeps it.</span></span></label>
+                <div><label for="ai_fee_mvr" class="block font-medium text-gray-700">Fee per listing (MVR)</label>
+                    <input id="ai_fee_mvr" name="ai_fee_mvr" type="number" min="0" step="0.01" value="{{ old('ai_fee_mvr', $s->fee()) }}" class="{{ $field }}">
+                    <p class="mt-1 text-xs text-gray-500">Charged when a draft is ready (never for photos that could not be read), taken from the shop's next payout.</p></div>
+                <div><label for="ai_free_tries" class="block font-medium text-gray-700">Free tries for a newly allowed shop</label>
+                    <input id="ai_free_tries" name="ai_free_tries" type="number" min="0" max="1000" value="{{ old('ai_free_tries', $s->freeTries()) }}" class="{{ $field }}"></div>
+                <div><label for="ai_unpaid_limit_mvr" class="block font-medium text-gray-700">Unpaid fees limit per shop (MVR)</label>
+                    <input id="ai_unpaid_limit_mvr" name="ai_unpaid_limit_mvr" type="number" min="0" step="1" value="{{ old('ai_unpaid_limit_mvr', $s->unpaidLimit()) }}" class="{{ $field }}">
+                    <p class="mt-1 text-xs text-gray-500">When a shop's fees not yet taken from a payout reach this, it cannot start new listings until a payout settles them. 0 means no limit.</p></div>
+                <button class="{{ $button }}">Save</button>
+            </form>
+            @if($askingShops->isNotEmpty())
+                <div class="mt-4 border-t border-gray-100 pt-3 text-sm" data-asking-shops>
+                    <h3 class="font-semibold text-gray-900">Shops asking for it</h3>
+                    <ul class="mt-1 divide-y divide-gray-100">
+                        @foreach($askingShops as $shop)
+                            <li class="flex items-center justify-between gap-3 py-2"><a href="{{ route('admin.sellers.performance', $shop) }}" class="min-w-0 truncate font-medium text-primary-700 hover:underline">{{ $shop->business_name ?: $shop->name }}</a><span class="shrink-0 text-xs text-gray-500">{{ $shop->ai_listings_requested_at?->format('d M Y') }}</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+            <div class="mt-4 border-t border-gray-100 pt-3 text-sm" data-allowed-shops>
+                <h3 class="font-semibold text-gray-900">Shops allowed</h3>
+                <ul class="mt-1 divide-y divide-gray-100">
+                    @forelse($allowedShops as $shop)
+                        <li class="flex items-center justify-between gap-3 py-2"><a href="{{ route('admin.sellers.performance', $shop) }}" class="min-w-0 truncate font-medium text-primary-700 hover:underline">{{ $shop->business_name ?: $shop->name }}</a><span class="shrink-0 text-xs text-gray-500">{{ $shop->ai_listing_free_left }} free left</span></li>
+                    @empty
+                        <li class="py-2 text-gray-500">None yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </x-admin.fold>
+
         {{-- 7. Use this month --}}
         <x-admin.fold title="Use this month" flush id="helper-use">
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500"><tr><th class="px-4 py-2">Shop</th><th class="px-4 py-2">Requests</th><th class="px-4 py-2">Failed</th><th class="px-4 py-2">Estimated cost</th></tr></thead>
+                    <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wider text-gray-500"><tr><th class="px-4 py-2">Shop</th><th class="px-4 py-2">Listings made</th><th class="px-4 py-2">Failed</th><th class="px-4 py-2">Requests</th><th class="px-4 py-2">Estimated cost</th><th class="px-4 py-2">Fees charged</th></tr></thead>
                     <tbody class="divide-y divide-gray-100">
                         @forelse($byShop as $row)
+                            @php $made = $listings->get($row->user_id); @endphp
                             <tr>
-                                <td class="px-4 py-2">{{ $row->shop ? ($row->shop->business_name ?: $row->shop->name) : 'Admin tests' }}</td>
-                                <td class="px-4 py-2">{{ number_format((int) $row->calls) }}</td>
-                                <td class="px-4 py-2">{{ number_format((int) $row->failed) }}</td>
+                                <td class="px-4 py-2">{{ $row->shop ? ($row->shop->business_name ?: $row->shop->name) : 'No shop' }}</td>
+                                <td class="px-4 py-2">{{ number_format((int) ($made->made ?? 0)) }}</td>
+                                <td class="px-4 py-2">{{ number_format((int) ($made->failed_listings ?? 0)) }}</td>
+                                <td class="px-4 py-2">{{ number_format((int) $row->calls) }}@if((int) $row->failed > 0) <span class="text-xs text-gray-500">({{ (int) $row->failed }} failed)</span>@endif</td>
                                 <td class="px-4 py-2">USD {{ number_format((float) $row->cost, 2) }}</td>
+                                <td class="px-4 py-2" data-fees>MVR {{ number_format((float) ($made->fees ?? 0), 2) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="px-4 py-4 text-gray-500">Nothing yet this month.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-4 text-gray-500">Nothing yet this month.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-            <p class="px-4 py-3 text-xs text-gray-500 sm:px-6">Costs are estimates from the tokens used, not Anthropic's or Google's bill.</p>
+            <p class="px-4 py-3 text-xs text-gray-500 sm:px-6">Costs are estimates from the tokens used, not Anthropic's or Google's bill. Fees are what shops were charged (free tries count as 0).</p>
         </x-admin.fold>
     </div>
 </div>

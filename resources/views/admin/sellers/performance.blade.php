@@ -16,6 +16,7 @@
 
         @include('admin.sellers._auto_approve', ['seller' => $seller])
         @include('admin.sellers._preorders_allowed', ['seller' => $seller])
+        @include('admin.sellers._listing_helper_allowed', ['seller' => $seller])
         @include('admin.sellers._coverage', ['seller' => $seller])
 
         @include('seller.partials.performance', ['report' => $report])

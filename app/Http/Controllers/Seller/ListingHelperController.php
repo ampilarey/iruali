@@ -8,6 +8,7 @@ use App\Models\AiListing;
 use App\Models\User;
 use App\Services\Ai\AiAccess;
 use App\Services\Ai\AiBudget;
+use App\Services\Ai\AiFees;
 use App\Services\Ai\AiSettings;
 use App\Services\Ai\ListingPhotos;
 use App\Support\CurrentShop;
@@ -45,16 +46,27 @@ class ListingHelperController extends Controller
     {
         $this->mustBeAllowed();
 
+        $shop = $this->shop();
+
         return view('seller.listing-helper.create', [
             'maxPhotos' => $settings->photosPerListing(),
+            // A shop that pays is shown the cost once, and agrees, before its first upload
+            'mustAgree' => ! \App\Support\OwnShop::is($shop) && $shop->ai_listings_agreed_at === null,
+            'fee' => $settings->fee(),
+            'freeLeft' => (int) $shop->ai_listing_free_left,
+            'isOwnShop' => \App\Support\OwnShop::is($shop),
             'recent' => AiListing::where('seller_id', $this->shop()->id)->whereIn('status', [AiListing::READING, AiListing::READY, AiListing::FAILED])->latest('id')->limit(10)->get(),
         ]);
     }
 
-    public function store(Request $request, AiSettings $settings, AiBudget $budget, ListingPhotos $photos): RedirectResponse
+    public function store(Request $request, AiSettings $settings, AiBudget $budget, ListingPhotos $photos, AiFees $fees): RedirectResponse
     {
         $this->mustBeAllowed();
         $max = $settings->photosPerListing();
+        $mustAgree = ! \App\Support\OwnShop::is($this->shop()) && $this->shop()->ai_listings_agreed_at === null;
+        if ($mustAgree && ! $request->boolean('agree')) {
+            return back()->withInput()->withErrors(['agree' => __('Please read what the listing helper costs and tick that you agree.')]);
+        }
         $request->validate([
             'photos' => ['required', 'array', 'min:1', 'max:'.$max],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.ListingPhotos::MAX_KB],
@@ -72,10 +84,16 @@ class ListingHelperController extends Controller
         if ($today >= $settings->dailyPerShop()) {
             return back()->withErrors(['photos' => __('Your shop has used the listing helper :count times today, the most for one day. Try again tomorrow, or add the product yourself.', ['count' => $settings->dailyPerShop()])]);
         }
+        if ($fees->overUnpaidLimit($shop)) {
+            return back()->withErrors(['photos' => __('Your listing helper fees not yet taken from a payout have reached :limit. It works again after your next payout.', ['limit' => \App\Support\Money::format($settings->unpaidLimit())])]);
+        }
         if (! $budget->allows($shop)) {
             return back()->withErrors(['photos' => __('The listing helper has reached its limit for this month. It works again on the 1st; meanwhile, add the product yourself.')]);
         }
 
+        if ($mustAgree) {
+            $shop->forceFill(['ai_listings_agreed_at' => now()])->save();
+        }
         $listing = AiListing::create([
             'seller_id' => $shop->id,
             'user_id' => $request->user()->id,
@@ -93,6 +111,22 @@ class ListingHelperController extends Controller
         ReadListingPhotos::dispatch($listing);
 
         return redirect()->route('seller.products.from-photos.show', $listing);
+    }
+
+    /**
+     * A shop that may not use the helper yet asks for it: the team sees it in the admin inbox. At most once a
+     * week per shop.
+     */
+    public function ask(): RedirectResponse
+    {
+        $shop = $this->shop();
+        abort_unless(AiAccess::canAsk($shop), 404);
+        if ($shop->ai_listings_requested_at && $shop->ai_listings_requested_at->gt(now()->subWeek())) {
+            return back()->with('success', __('You have already asked. We will let you know when the listing helper is on for your shop.'));
+        }
+        $shop->forceFill(['ai_listings_requested_at' => now()])->save();
+
+        return back()->with('success', __('Thank you. iruali will look at your request and let you know.'));
     }
 
     public function show(AiListing $listing): View

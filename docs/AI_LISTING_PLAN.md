@@ -1,6 +1,7 @@
 # Plan: listings made from photos (the "listing helper")
 
-Written December 2026. Nothing here is built yet. It is the plan for the owner's request: a shop
+Written December 2026. **Built in December 2026** (pull requests #231 to #235); see "What is built" at the
+end. It is the plan for the owner's request: a shop
 uploads photos of a product, the helper reads the label, looks the product up online, writes the
 listing and finds photos, and the listing goes live only after a person has approved it. iruali's own
 shop uses it free; other shops pay.
@@ -170,3 +171,29 @@ safe to deploy by itself: with no key typed, nothing shows.
 - How well Dhivehi (Thaana) print on labels is read, and how good the Dhivehi drafts are, is unknown
   until tried on real products.
 - Whether the PHP SDK installs on the cPanel server's PHP as it does in CI.
+
+## What is built (December 2026)
+
+Built as `docs/AI_LISTING_BUILD.md` describes, in five pull requests:
+
+| Part | Pull request | What |
+| --- | --- | --- |
+| 1 | #231 | Admin → Listing helper (also listed at the top of Settings): switch, Claude and Gemini keys (checked, encrypted, never shown again), which service, models, limits, use this month. `ai_usage` log with estimated cost; monthly spending limit with one email. |
+| 2 | #232 | Seller Centre → Products → Add from photos for iruali's own shop: photos cleaned of hidden data and kept privately, read in the queue, the product form filled with "From the label / Not sure" marks, price and stock empty, always waiting for an admin. Drafts cleared after 30 days. |
+| 3 | #233 | Online look-up with Claude's web search: facts kept only with a page the search returned, the label beats the web, the maker's photos only from the maker's page and only with the shop's tick. |
+| 4 | #234 | Description, tags and a Dhivehi draft written from what was read and found; "Made with the listing helper" page for the admin who approves. |
+| 5 | #235 | Other shops, allowed one by one by an admin; fee per listing after free tries, taken from payouts; unpaid-fees limit; one-time agreement; "Ask for access" in the admin inbox; seller terms and privacy wording. |
+
+Differences from this plan:
+
+- Seller Centre is English only, so the seller pages were not checked in Dhivehi (their strings have Dhivehi).
+- The admin's panel is its own page, opened from a link in Admin → Products (that list has no page per product).
+- The seller terms sentence was added without a new terms version, so shops are not asked to agree again: each shop agrees to the helper's cost and where photos go before its first use.
+- The "draft ready" email goes to whoever uploaded, by email only.
+
+Not built (the plan's stage 6): "Improve this listing" for live products, many products at once, cleaning the
+shop's photo with Gemini, a monthly plan for shops.
+
+Not checked: no real call to Anthropic or Google has been made, so the cost per listing is still the estimate
+above. The price table in `config/ai.php` (Gemini, and USD 10 per 1,000 web searches) needs checking against
+the providers' price lists.

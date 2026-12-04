@@ -35,6 +35,13 @@ class AiSettings
 
     public const PHOTOS_PER_LISTING = 6;
 
+    /** Defaults for other shops (Admin → Listing helper → Shops and fees). */
+    public const FEE_MVR = 10;
+
+    public const FREE_TRIES = 5;
+
+    public const UNPAID_LIMIT_MVR = 200;
+
     public function enabled(): bool
     {
         return (bool) Setting::get('ai_enabled', 0);
@@ -148,6 +155,30 @@ class AiSettings
     public function photosPerListing(): int
     {
         return max(1, min(10, (int) Setting::get('ai_photos_per_listing', self::PHOTOS_PER_LISTING)));
+    }
+
+    /** Shops other than iruali's own may use the helper (each one still allowed by an admin). */
+    public function vendorsEnabled(): bool
+    {
+        return (bool) Setting::get('ai_vendors_enabled', 0);
+    }
+
+    /** MVR per listing made, for shops other than iruali's own. */
+    public function fee(): float
+    {
+        return round(max(0.0, (float) Setting::get('ai_fee_mvr', self::FEE_MVR)), 2);
+    }
+
+    /** Free listings a shop gets when an admin allows it. */
+    public function freeTries(): int
+    {
+        return max(0, (int) Setting::get('ai_free_tries', self::FREE_TRIES));
+    }
+
+    /** MVR of helper fees not yet settled in a payout after which a shop's new uploads stop; 0 means no limit. */
+    public function unpaidLimit(): float
+    {
+        return round(max(0.0, (float) Setting::get('ai_unpaid_limit_mvr', self::UNPAID_LIMIT_MVR)), 2);
     }
 
     /** What the admin page's status card says is missing, or null when the helper is working. */

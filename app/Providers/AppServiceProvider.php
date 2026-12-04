@@ -120,6 +120,15 @@ class AppServiceProvider extends ServiceProvider
             'severity' => 'info',
         ]);
 
+        // Admin inbox: shops asking for the listing helper (docs/AI_LISTING_BUILD.md, Part 5)
+        \App\Support\AdminInbox::register('listing_helper_requests', fn () => [
+            'label' => 'Shops asking for the listing helper',
+            'count' => \App\Models\User::where('ai_listings_allowed', false)->whereNotNull('ai_listings_requested_at')->count(),
+            'route' => 'admin.listing-helper',
+            'url' => route('admin.listing-helper').'#helper-shops',
+            'severity' => 'info',
+        ]);
+
         // Temporarily disabled for debugging
         // $this->app->register(\App\Providers\ViteServiceProvider::class);
     }

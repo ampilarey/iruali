@@ -17,6 +17,9 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
         ->whereIn('service', ['claude', 'gemini']);
     Route::put('/listing-helper/service', [ListingHelperController::class, 'saveService'])->name('listing-helper.service');
     Route::put('/listing-helper/limits', [ListingHelperController::class, 'saveLimits'])->name('listing-helper.limits');
+    // Section 6: other shops and the fee; a shop allowed or not (from the shop's admin page)
+    Route::put('/listing-helper/shops', [ListingHelperController::class, 'saveShops'])->name('listing-helper.shops');
+    Route::post('/listing-helper/shops/{seller}', [ListingHelperController::class, 'allowShop'])->name('listing-helper.shop')->whereNumber('seller');
     // What the helper read and found for a product, for the admin who approves it
     Route::get('/listing-helper/products/{product}', [ListingHelperController::class, 'product'])->name('listing-helper.product');
     Route::get('/listing-helper/drafts/{listing}/photos/{n}', [ListingHelperController::class, 'photo'])->name('listing-helper.photo')->whereNumber('n');
@@ -30,4 +33,5 @@ Route::middleware(['auth', 'role:seller'])->prefix('seller')->name('seller.')->g
     Route::get('/products/from-photos/{listing}/status', [\App\Http\Controllers\Seller\ListingHelperController::class, 'status'])->name('products.from-photos.status')->middleware('throttle:60,1,seller.products.from-photos.status');
     Route::get('/products/from-photos/{listing}/photos/{n}', [\App\Http\Controllers\Seller\ListingHelperController::class, 'photo'])->name('products.from-photos.photo')->whereNumber('n');
     Route::delete('/products/from-photos/{listing}', [\App\Http\Controllers\Seller\ListingHelperController::class, 'discard'])->name('products.from-photos.discard');
+    Route::post('/products/from-photos/ask', [\App\Http\Controllers\Seller\ListingHelperController::class, 'ask'])->name('products.from-photos.ask')->middleware('throttle:5,60,seller.products.from-photos.ask');
 });

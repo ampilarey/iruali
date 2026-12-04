@@ -78,6 +78,7 @@
     <li><strong>Our SMS and email providers:</strong> your phone number or email address, only to deliver messages;</li>
     <li><strong>Our team's alerts:</strong> short notices to a private group of iruali staff on Telegram (for example a new order's number and amount, or the name on a new complaint), so we can act quickly;</li>
     <li><strong>Telegram, only if you connect it:</strong> if you choose "Connect Telegram" in My Account, your order and delivery updates are also sent to your Telegram chat. The people who pack your order may get a short notice there too (order number, items and island; never your name, phone or address). You can disconnect at any time;</li>
+    <li><strong>Anthropic and Google:</strong> photos of products being listed, so their labels can be read and the product pages written. No customer details are sent;</li>
     <li><strong>Google, Facebook or Apple</strong>, only if you choose to sign in with them;</li>
     @if($analytics === 'ga4')
         <li><strong>Google Analytics:</strong> which pages are visited and how, with IP addresses shortened, to improve the website (see section 8);</li>

@@ -7,6 +7,7 @@ use App\Models\AiListing;
 use App\Models\AiUsage;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\Ai\AiBudget;
 use App\Services\Ai\AiSettings;
 use App\Services\Ai\AiUnavailable;
@@ -53,7 +54,14 @@ class ListingHelperController extends Controller
             ->sortByDesc('cost')
             ->values();
 
+        $listings = AiListing::query()->where('created_at', '>=', now()->startOfMonth())
+            ->select('seller_id', DB::raw("SUM(CASE WHEN status IN ('ready', 'used') THEN 1 ELSE 0 END) AS made"), DB::raw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed_listings"), DB::raw('SUM(COALESCE(fee, 0)) AS fees'))
+            ->groupBy('seller_id')->toBase()->get()->keyBy('seller_id');
+
         return view('admin.listing-helper.index', [
+            'listings' => $listings,
+            'allowedShops' => User::where('ai_listings_allowed', true)->orderBy('business_name')->get(['id', 'name', 'business_name', 'ai_listing_free_left', 'is_seller', 'seller_approved', 'status']),
+            'askingShops' => User::where('ai_listings_allowed', false)->whereNotNull('ai_listings_requested_at')->orderByDesc('ai_listings_requested_at')->get(['id', 'name', 'business_name', 'ai_listings_requested_at']),
             's' => $this->settings,
             'services' => $services,
             'on' => $this->settings->on(),
@@ -154,6 +162,42 @@ class ListingHelperController extends Controller
         Audit::record('settings.listing_helper', null, ['changed' => ['ai_service', 'ai_model_claude', 'ai_model_gemini'], 'service' => $data['ai_service']]);
 
         return redirect()->route('admin.listing-helper')->with('success', AiSettings::SERVICES[$data['ai_service']]['label'].' now does the work.');
+    }
+
+    /** Section 6: other shops and the fee. */
+    public function saveShops(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ai_vendors_enabled' => ['sometimes', 'boolean'],
+            'ai_fee_mvr' => ['required', 'numeric', 'min:0', 'max:10000'],
+            'ai_free_tries' => ['required', 'integer', 'min:0', 'max:1000'],
+            'ai_unpaid_limit_mvr' => ['required', 'numeric', 'min:0', 'max:1000000'],
+        ]);
+        $data['ai_vendors_enabled'] = $request->boolean('ai_vendors_enabled') ? 1 : 0;
+        Setting::set($data);
+        Audit::record('settings.listing_helper', null, ['changed' => array_keys($data)]);
+
+        return redirect()->route('admin.listing-helper')->with('success', 'Shops and fees are saved.');
+    }
+
+    /**
+     * A shop allowed to use the helper, or not, from the shop's admin page (as pre-orders are allowed). Allowing
+     * it gives it the free tries set under Shops and fees.
+     */
+    public function allowShop(Request $request, User $seller): RedirectResponse
+    {
+        abort_unless($seller->is_seller, 404);
+        $on = (bool) $request->validate(['enabled' => 'required|boolean'])['enabled'];
+        if ($on !== (bool) $seller->ai_listings_allowed) {
+            $seller->forceFill($on
+                ? ['ai_listings_allowed' => true, 'ai_listings_allowed_at' => now(), 'ai_listings_allowed_by' => $request->user()->id, 'ai_listing_free_left' => $this->settings->freeTries(), 'ai_listings_requested_at' => null]
+                : ['ai_listings_allowed' => false, 'ai_listings_allowed_at' => null, 'ai_listings_allowed_by' => null])->save();
+            Audit::record('seller.listing_helper_'.($on ? 'on' : 'off'), $seller, ['business_name' => $seller->business_name]);
+        }
+
+        return back()->with('success', $on
+            ? $seller->shopName().' can now use the listing helper ('.$this->settings->freeTries().' free tries).'
+            : $seller->shopName().' can no longer use the listing helper.');
     }
 
     /**

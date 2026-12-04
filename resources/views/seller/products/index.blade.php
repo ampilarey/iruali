@@ -19,6 +19,13 @@
     @endcomponent
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        @if(\App\Services\Ai\AiAccess::canAsk(\App\Support\CurrentShop::get()))
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50 px-4 py-3 text-sm" data-helper-ask>
+                <p class="text-gray-700">{{ __('The listing helper fills in a product from photos of its label. Ask iruali to switch it on for your shop.') }}</p>
+                <form method="POST" action="{{ route('seller.products.from-photos.ask') }}">@csrf
+                    <button class="min-h-11 rounded-lg bg-white px-4 py-2 font-semibold text-primary-700 ring-1 ring-primary-300 hover:bg-primary-50">{{ __('Ask for access') }}</button></form>
+            </div>
+        @endif
         <form method="GET" class="mb-4 flex flex-wrap gap-2">
             <input type="search" name="q" value="{{ request('q') }}" placeholder="Search name or SKU" aria-label="{{ __('Search name or SKU') }}"
                    class="w-full sm:w-64 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">

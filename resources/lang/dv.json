@@ -3869,5 +3869,17 @@
     "How to use": "ބޭނުންކުރާނެ ގޮތް",
     "Ingredients": "ހިމެނޭ ތަކެތި",
     "Warnings": "އިންޒާރު",
-    "Draft: have a Dhivehi speaker check": "ޑްރާފްޓް: ދިވެހިބަސް ރަނގަޅަށް އެނގޭ މީހަކަށް ބައްލަވާ"
+    "Draft: have a Dhivehi speaker check": "ޑްރާފްޓް: ދިވެހިބަސް ރަނގަޅަށް އެނގޭ މީހަކަށް ބައްލަވާ",
+    "Before you start": "ފެށުމުގެ ކުރިން",
+    "Each listing the helper makes costs :fee, taken from your next payout. Your first :count are free. Photos that cannot be read are not charged.": "ހެލްޕަރު ހަދާ ކޮންމެ ލިސްޓިންގއަކަށް :fee ނަގާނެ، ތިޔަބޭފުޅާގެ ދެން ލިބޭ ޕޭއައުޓުން. ފުރަތަމަ :count ހިލޭ. ކިޔޭކަށް ނެތް ފޮޓޯއަކަށް ފީއެއް ނުނެގޭ.",
+    "Your photos are sent to Anthropic or Google to be read, and are used for this product only. You check and correct everything it fills in, as for any listing.": "ތިޔަބޭފުޅާގެ ފޮޓޯތައް ކިޔުމަށް Anthropic ނުވަތަ Google އަށް ފޮނުވެއެވެ. އެ ބޭނުންކުރެވެނީ މި ޕްރޮޑަކްޓަށް އެކަނި. އެހެން ލިސްޓިންގއެއް ފަދައިން، އޭގެ ފުރާ ހުރިހާ އެއްޗެއް ތިޔަބޭފުޅާ ބައްލަވައި ރަނގަޅުކުރައްވާ.",
+    ":count free listings left, then :fee each.": "ހިލޭ ލިސްޓިންގ :count ބާކީ، ދެން ކޮންމެ އެއްޗަކަށް :fee.",
+    "Each listing costs :fee, taken from your next payout.": "ކޮންމެ ލިސްޓިންގއަކަށް :fee، ދެން ލިބޭ ޕޭއައުޓުން ނަގާނެ.",
+    "The listing helper fills in a product from photos of its label. Ask iruali to switch it on for your shop.": "ލިސްޓިންގ ހެލްޕަރު ލޭބަލްގެ ފޮޓޯއިން ޕްރޮޑަކްޓެއް ފުރައިދޭނެ. ތިޔަ ފިހާރައަށް އެ ހުޅުވައިދިނުމަށް iruali އިން އެދިވަޑައިގަންނަވާ.",
+    "Ask for access": "ހުއްދައަށް އެދޭ",
+    "Please read what the listing helper costs and tick that you agree.": "ލިސްޓިންގ ހެލްޕަރުގެ އަގު ކިޔުއްވައި، އެއްބަސްވާކަމަށް ޓިކް ޖައްސަވާ.",
+    "Your listing helper fees not yet taken from a payout have reached :limit. It works again after your next payout.": "ޕޭއައުޓުން ނުނަގާ ހުރި ލިސްޓިންގ ހެލްޕަރުގެ ފީ :limit އަށް ފޯރައިފި. ދެން ލިބޭ ޕޭއައުޓުގެ ފަހުން އަލުން މަސައްކަތްކުރާނެ.",
+    "You have already asked. We will let you know when the listing helper is on for your shop.": "ތިޔަބޭފުޅާ މިހާރުވެސް އެދިވަޑައިގެންފި. ތިޔަ ފިހާރައަށް ލިސްޓިންގ ހެލްޕަރު ހުޅުވީމަ އަންގާނަން.",
+    "Thank you. iruali will look at your request and let you know.": "ޝުކުރިއްޔާ. iruali އިން ތިޔަބޭފުޅާގެ އެދުން ބަލައި އަންގާނަން.",
+    "The listing helper, for shops {trading_name} allows: the product photos you upload are sent to Anthropic or Google to be read, and are used only for that listing. Each listing it makes costs the fee shown to you before you first use it, taken from your next payout. Check and correct everything it fills in, as for any listing.": "ލިސްޓިންގ ހެލްޕަރު، {trading_name} އިން ހުއްދަދޭ ފިހާރަތަކަށް: ތިޔަބޭފުޅާ އަޕްލޯޑްކުރައްވާ ޕްރޮޑަކްޓް ފޮޓޯތައް ކިޔުމަށް Anthropic ނުވަތަ Google އަށް ފޮނުވެއެވެ. އެ ބޭނުންކުރެވެނީ އެ ލިސްޓިންގއަށް އެކަނި. އޭގެ ހަދާ ކޮންމެ ލިސްޓިންގއަކަށް، ފުރަތަމަ ބޭނުންކުރުމުގެ ކުރިން ދައްކާ ފީ ނަގާނެ، ދެން ލިބޭ ޕޭއައުޓުން. އެހެން ލިސްޓިންގއެއް ފަދައިން، އޭގެ ފުރާ ހުރިހާ އެއްޗެއް ބައްލަވައި ރަނގަޅުކުރައްވާ."
 }

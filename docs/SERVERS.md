@@ -90,6 +90,12 @@ jobs fail or the queue worker stops.
 Optional `.env` for social posting (Admin → Social posts): `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN`
 (a long-lived page token) and `INSTAGRAM_ACCOUNT_ID`. Nothing posts without them and an approval.
 
+Listing helper (Admin → Listing helper; `docs/AI_LISTING_PLAN.md`): nothing is needed in `.env`. The Claude
+and Google Gemini keys are pasted into that page, checked before saving, kept encrypted in the database and
+never shown again. It stays off until a key is saved and the switch is on. `ANTHROPIC_API_KEY` /
+`GEMINI_API_KEY` in `.env` work only as a fallback. Drafts and their photos are cleared daily
+(`ai:prune-listings`, 04:35) after 30 days; photos are read in the queue, so the queue worker must be running.
+
 Staff from the server: `php artisan staff:list`, `staff:create email --role=…` (the password is typed
 hidden, or left empty for "Forgot password"), `staff:unlock email` after too many wrong tries.
 

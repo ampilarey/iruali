@@ -22,6 +22,18 @@
                 <input id="note" name="note" maxlength="200" value="{{ old('note') }}" placeholder="{{ __('For example: the 500 g one, blue only') }}" class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
                 @error('note')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
+            @if($mustAgree)
+                <div class="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-helper-agree>
+                    <p class="font-semibold">{{ __('Before you start') }}</p>
+                    <p>{{ __('Each listing the helper makes costs :fee, taken from your next payout. Your first :count are free. Photos that cannot be read are not charged.', ['fee' => \App\Support\Money::format($fee), 'count' => $freeLeft]) }}</p>
+                    <p>{{ __('Your photos are sent to Anthropic or Google to be read, and are used for this product only. You check and correct everything it fills in, as for any listing.') }}</p>
+                    <label class="flex items-start gap-2"><input type="checkbox" name="agree" value="1" @checked(old('agree')) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                        <span>{{ __('I agree') }}</span></label>
+                    @error('agree')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @elseif(! $isOwnShop)
+                <p class="text-xs text-gray-600" data-helper-cost>{{ $freeLeft > 0 ? __(':count free listings left, then :fee each.', ['count' => $freeLeft, 'fee' => \App\Support\Money::format($fee)]) : __('Each listing costs :fee, taken from your next payout.', ['fee' => \App\Support\Money::format($fee)]) }}</p>
+            @endif
             <ul class="list-disc space-y-1 ps-5 text-xs text-gray-600">
                 <li>{{ __('Photograph the front, the back label and the barcode, in good light and close enough to read.') }}</li>
                 <li>{{ __('Your photos are sent to Anthropic or Google to be read, and are used for this product only.') }}</li>

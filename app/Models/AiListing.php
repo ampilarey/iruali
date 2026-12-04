@@ -32,11 +32,14 @@ class AiListing extends Model
 
     protected $fillable = ['seller_id', 'user_id', 'status', 'note', 'photos', 'read', 'found', 'draft', 'failure', 'product_id'];
 
+    // fee is set only by App\Services\Ai\AiFees
+
     protected $casts = [
         'photos' => 'array',
         'read' => 'array',
         'found' => 'array',
         'draft' => 'array',
+        'fee' => 'decimal:2',
     ];
 
     /** @return BelongsTo<User, $this> */

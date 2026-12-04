@@ -130,6 +130,12 @@ class User extends Authenticatable implements HasLocalePreference
         'auto_approve_listings' => 'boolean',
         'auto_approve_listings_at' => 'datetime',
         'preorders_allowed' => 'boolean',
+        // The listing helper (docs/AI_LISTING_BUILD.md, Part 5): allowed by an admin, never mass-assignable
+        'ai_listings_allowed' => 'boolean',
+        'ai_listings_allowed_at' => 'datetime',
+        'ai_listing_free_left' => 'integer',
+        'ai_listings_requested_at' => 'datetime',
+        'ai_listings_agreed_at' => 'datetime',
         'preorders_allowed_at' => 'datetime',
         'coming_soon_allowed' => 'boolean',
         'coming_soon_allowed_at' => 'datetime',

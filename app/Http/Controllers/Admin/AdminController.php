@@ -52,8 +52,25 @@ class AdminController extends Controller
             'pending_products' => Product::where('is_active', false)->whereNull('item_request_id')->count(),
         ];
 
+        // "Today": what came in and what was paid, for those who may see the money (Analytics)
+        $today = null;
+        if (\App\Support\StaffAccess::can('admin.analytics')) {
+            $paid = fn ($from, $to = null) => (float) Order::withoutSmokeTests()->where('payment_status', 'paid')->where('status', '!=', 'cancelled')
+                ->where('paid_at', '>=', $from)->when($to, fn ($q) => $q->where('paid_at', '<', $to))->sum('total_amount');
+            $waiting = Order::withoutSmokeTests()->whereIn('payment_method', \App\Services\ManualPaymentService::METHODS)
+                ->whereNotIn('payment_status', ['paid'])->whereNotIn('status', ['cancelled']);
+            $today = [
+                'orders' => Order::withoutSmokeTests()->where('created_at', '>=', now()->startOfDay())->count(),
+                'sales' => $paid(now()->startOfDay()),
+                'yesterday' => $paid(now()->subDay()->startOfDay(), now()->startOfDay()),
+                'week' => $paid(now()->subDays(6)->startOfDay()),
+                'waiting_count' => (clone $waiting)->count(),
+                'waiting_amount' => (float) (clone $waiting)->sum('total_amount'),
+            ];
+        }
+
         $recent_users = User::latest()->take(5)->get();
-        $recent_orders = Order::with('user')->latest()->take(5)->get();
+        $recent_orders = Order::with(['user', 'esim'])->latest()->take(6)->get();
         $pending_sellers = User::whereHas('roles', fn ($q) => $q->where('name', 'seller'))
             ->where('seller_approved', false)
             ->get();
@@ -62,7 +79,7 @@ class AdminController extends Controller
         $readyChecks = auth()->user()->hasRole('admin') ? \App\Support\ReadyChecks::cached() : [];
         $launchChecks = auth()->user()->hasRole('admin') ? (new \App\Support\LaunchChecks)->run() : [];
 
-        return view('admin.dashboard', compact('stats', 'recent_users', 'recent_orders', 'pending_sellers', 'readyChecks', 'launchChecks'));
+        return view('admin.dashboard', compact('stats', 'today', 'recent_users', 'recent_orders', 'pending_sellers', 'readyChecks', 'launchChecks'));
     }
 
     public function sellers()

@@ -117,7 +117,7 @@
                             // The shop's own key points (App\Support\ProductLists); without them, the description's first sentences
                             $lines = collect(\App\Support\ProductLists::forLocale($product->highlights));
                             if ($lines->isEmpty()) {
-                                $lines = collect(preg_split('/(?<=[.!?])\s+|\n+/u', (string) $product->localized_description))->map(fn ($l) => trim($l))->filter()->take(5);
+                                $lines = collect(\App\Support\ProductText::sentences($product->localized_description));
                             }
                         @endphp
                         @if($lines->isNotEmpty())
@@ -319,7 +319,8 @@
         <section id="overview" class="scroll-mt-40 max-w-3xl">
             <h2 class="font-display text-xl font-bold text-dark mb-3">{{ __('Overview') }}</h2>
             @if($product->localized_description)
-                <div class="text-gray-700 leading-relaxed">{!! nl2br(e($product->localized_description)) !!}</div>
+                {{-- Plain text with ## headings and - lists (App\Support\ProductText escapes every line first) --}}
+                <div class="text-gray-700 leading-relaxed" data-description>{{ \App\Support\ProductText::render($product->localized_description) }}</div>
             @else
                 <p class="text-gray-500">{{ __('The seller hasn\'t added a description yet.') }}</p>
             @endif

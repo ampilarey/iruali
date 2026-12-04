@@ -3919,5 +3919,11 @@
     "Key points (English)": "މުހިންމު ނުކުތާތައް (އިނގިރޭސި)",
     "Key points (Dhivehi)": "މުހިންމު ނުކުތާތައް (ދިވެހި)",
     "In the box (English)": "ފޮށީގައިވާ ތަކެތި (އިނގިރޭސި)",
-    "In the box (Dhivehi)": "ފޮށީގައިވާ ތަކެތި (ދިވެހި)"
+    "In the box (Dhivehi)": "ފޮށީގައިވާ ތަކެތި (ދިވެހި)",
+    "More videos (up to :count)": "އިތުރު ވީޑިއޯ (އެންމެ ގިނަވެގެން :count)",
+    "Video link :n": "ވީޑިއޯ ލިންކު :n",
+    "More videos": "އިތުރު ވީޑިއޯ",
+    "Videos": "ވީޑިއޯތައް",
+    "Video :n: :product": "ވީޑިއޯ :n: :product",
+    "Start a line with ## for a heading, or - for a bullet point.": "ސުރުޙީއަކަށް ލައިނުގެ ފެށުމުގައި ## ލިޔުއްވާ، ނުވަތަ ނުކުތާއަކަށް - ލިޔުއްވާ."
 }

@@ -27,6 +27,33 @@
             <p class="mt-2 text-center text-sm"><a href="{{ $video->watchUrl() }}" target="_blank" rel="noopener noreferrer" class="font-semibold text-primary hover:underline">{{ __('Watch the video on :provider', ['provider' => $video->providerName()]) }}</a></p>
         </noscript>
     </section>
+@endif
+{{-- More videos after the first (products.extra_videos): the same press-to-play placeholder, smaller --}}
+@php $moreVideos = \App\Support\ProductVideo::extrasFromProduct($product); @endphp
+@if($moreVideos !== [])
+    <section class="mt-4" aria-label="{{ __('More videos') }}" data-more-videos>
+        <h3 class="mb-2 text-sm font-semibold text-dark">{{ __('Videos') }}</h3>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            @foreach($moreVideos as $n => $extra)
+                <div class="relative overflow-hidden rounded-xl bg-reef {{ $extra->aspect() === 'landscape' ? 'aspect-video' : 'aspect-[9/16]' }}" data-product-video="{{ $extra->provider }}">
+                    <button type="button" data-video-play data-src="{{ $extra->embedUrl() }}" data-title="{{ __('Video :n: :product', ['n' => $n + 2, 'product' => $product->name]) }}"
+                            class="group absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-2 p-2 text-center text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-white/70">
+                        <span class="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-reef shadow-lg" aria-hidden="true">
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M9 6.5v11l9-5.5-9-5.5z"/></svg>
+                        </span>
+                        <span class="text-xs font-semibold">{{ $extra->providerName() }}</span>
+                    </button>
+                </div>
+            @endforeach
+        </div>
+        <noscript>
+            @foreach($moreVideos as $extra)
+                <p class="mt-1 text-sm"><a href="{{ $extra->watchUrl() }}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{{ __('Watch the video on :provider', ['provider' => $extra->providerName()]) }}</a></p>
+            @endforeach
+        </noscript>
+    </section>
+@endif
+@if($video || $moreVideos !== [])
     @once
         @push('scripts')
             <script @nonce>

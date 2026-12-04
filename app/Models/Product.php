@@ -62,6 +62,7 @@ class Product extends Model
         'delivery_surcharge',
         'specs', // App\Support\ProductSpecs
         'highlights', 'in_the_box', // App\Support\ProductLists
+        'extra_videos', // App\Support\ProductVideo::extrasFromProduct()
     ];
 
     protected $casts = [
@@ -72,6 +73,7 @@ class Product extends Model
         'specs' => 'array',
         'highlights' => 'array',
         'in_the_box' => 'array',
+        'extra_videos' => 'array',
         'wholesale_pricing' => 'array',
         'is_active' => 'boolean',
         'has_variants' => 'boolean',

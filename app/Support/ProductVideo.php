@@ -55,6 +55,51 @@ final class ProductVideo
         return self::make($product->video_provider, $product->video_id);
     }
 
+    /** Most videos after the first (products.extra_videos). */
+    public const MAX_EXTRA = 3;
+
+    /**
+     * The product's videos after the first, the valid ones only.
+     *
+     * @return list<self>
+     */
+    public static function extrasFromProduct(Product $product): array
+    {
+        return self::fromList($product->extra_videos);
+    }
+
+    /**
+     * Stored {provider, id} rows as videos, the valid ones only, at most MAX_EXTRA.
+     *
+     * @return list<self>
+     */
+    public static function fromList(mixed $rows): array
+    {
+        $out = [];
+        foreach (is_array($rows) ? $rows : [] as $row) {
+            $video = is_array($row) ? self::make(isset($row['provider']) ? (string) $row['provider'] : null, isset($row['id']) ? (string) $row['id'] : null) : null;
+            if ($video) {
+                $out[] = $video;
+            }
+            if (count($out) >= self::MAX_EXTRA) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Videos back to stored rows.
+     *
+     * @param  list<self>  $videos
+     * @return list<array{provider: string, id: string}>
+     */
+    public static function toList(array $videos): array
+    {
+        return array_map(fn (self $v) => ['provider' => $v->provider, 'id' => $v->id], $videos);
+    }
+
     /**
      * Read a pasted link: null when it is not a video on one of the supported sites.
      */

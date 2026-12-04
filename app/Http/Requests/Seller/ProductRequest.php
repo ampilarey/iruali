@@ -89,6 +89,9 @@ class ProductRequest extends FormRequest
             'delivery_surcharge' => 'nullable|numeric|min:0|max:99999.99',
             'main_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
             'video_url' => ['nullable', 'string', 'max:500', new \App\Rules\ProductVideoUrl],
+            // Up to three more videos after the first (App\Support\ProductVideo::MAX_EXTRA)
+            'extra_video_urls' => ['nullable', 'array', 'max:'.\App\Support\ProductVideo::MAX_EXTRA],
+            'extra_video_urls.*' => ['nullable', 'string', 'max:500', new \App\Rules\ProductVideoUrl],
 
             'variants' => ['exclude_if:has_variants,false', 'required', 'array', 'min:1', 'max:'.self::MAX_VARIANTS],
             'variants.*.id' => 'nullable|integer',
@@ -222,13 +225,23 @@ class ProductRequest extends FormRequest
     public function videoAttributes(): array
     {
         $data = $this->validated();
-        if (! array_key_exists('video_url', $data)) {
-            return [];
+        $out = [];
+        if (array_key_exists('video_url', $data)) {
+            $video = \App\Support\ProductVideo::parse($data['video_url']);
+            $out = ['video_provider' => $video?->provider, 'video_id' => $video?->id];
+        }
+        if (array_key_exists('extra_video_urls', $data)) {
+            $extras = [];
+            foreach ((array) $data['extra_video_urls'] as $url) {
+                $video = \App\Support\ProductVideo::parse(is_string($url) ? $url : null);
+                if ($video && ! in_array($video, $extras, false)) {
+                    $extras[] = $video;
+                }
+            }
+            $out['extra_videos'] = \App\Support\ProductVideo::toList(array_slice($extras, 0, \App\Support\ProductVideo::MAX_EXTRA));
         }
 
-        $video = \App\Support\ProductVideo::parse($data['video_url']);
-
-        return ['video_provider' => $video?->provider, 'video_id' => $video?->id];
+        return $out;
     }
 
     /**

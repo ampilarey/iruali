@@ -56,15 +56,9 @@ class ReadListingPhotos implements ShouldQueue
             return;
         }
 
-        // Looked up online next when it can be (Part 3); the draft is ready to the shop only after that
-        if (app(ListingLookup::class)->canRun($read)) {
-            $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'failure' => null]);
-            LookUpListing::dispatch($listing);
-
-            return;
-        }
-        $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'status' => AiListing::READY, 'failure' => null]);
-        $this->tell($listing);
+        // Next: looked up online when it can be (Part 3), then written (Part 4); the shop sees the draft after that
+        $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'failure' => null]);
+        app(ListingLookup::class)->canRun($read) ? LookUpListing::dispatch($listing) : WriteListing::dispatch($listing);
     }
 
     public function failed(?Throwable $e): void

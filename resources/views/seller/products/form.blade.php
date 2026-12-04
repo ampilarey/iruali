@@ -44,7 +44,7 @@
                            value="{{ old('name_en', $product->getTranslation('name', 'en', false)) }}">
                 </div>
                 <div>
-                    <label for="name_dv" class="block text-sm font-medium text-gray-700">Name (Dhivehi)</label>
+                    <label for="name_dv" class="block text-sm font-medium text-gray-700">Name (Dhivehi) @include('seller.products._ai_mark', ['field' => 'name_dv'])</label>
                     <input id="name_dv" name="name_dv" dir="rtl" class="{{ $field }}"
                            value="{{ old('name_dv', $product->getTranslation('name', 'dv', false)) }}">
                 </div>
@@ -53,7 +53,7 @@
                     <textarea id="description_en" name="description_en" rows="4" class="{{ $field }}">{{ old('description_en', $product->getTranslation('description', 'en', false)) }}</textarea>
                 </div>
                 <div>
-                    <label for="description_dv" class="block text-sm font-medium text-gray-700">Description (Dhivehi)</label>
+                    <label for="description_dv" class="block text-sm font-medium text-gray-700">Description (Dhivehi) @include('seller.products._ai_mark', ['field' => 'description_dv'])</label>
                     <textarea id="description_dv" name="description_dv" rows="4" dir="rtl" class="{{ $field }}">{{ old('description_dv', $product->getTranslation('description', 'dv', false)) }}</textarea>
                 </div>
             </div>

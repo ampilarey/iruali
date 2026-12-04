@@ -16,6 +16,7 @@ class HomeLayout
     public const BUILT_IN = [
         'hero' => 'Hero and side promos',
         'campaign_strips' => 'Campaign strips',
+        'esim' => 'Travel eSIMs (shown while they are on sale)',
         'departments' => 'Shop by department',
         'deals' => "Today's deals",
         'featured' => 'Featured products',
@@ -28,6 +29,9 @@ class HomeLayout
         'all_products' => 'View all products button',
         'sell_cta' => 'Sell on iruali',
     ];
+
+    /** Built-in sections newer than some saved layouts: decode() adds them to a layout that lacks them. */
+    public const ADDED_LATER = ['esim'];
 
     /** Blocks staff add: type => label */
     public const CUSTOM = ['product_row' => 'Product row', 'text' => 'Text with a button'];
@@ -125,6 +129,27 @@ class HomeLayout
     {
         $blocks = is_string($value) && $value !== '' ? json_decode($value, true) : null;
 
-        return is_array($blocks) && $blocks !== [] ? array_values($blocks) : null;
+        if (! is_array($blocks) || $blocks === []) {
+            return null;
+        }
+        $blocks = array_values($blocks);
+        // A built-in section added after this layout was saved (Travel eSIMs) is put in, visible, after the
+        // section before it in the default order; staff can then move or hide it like any other
+        $types = array_keys(self::BUILT_IN);
+        foreach (self::ADDED_LATER as $type) {
+            if (in_array($type, array_column($blocks, 'type'), true)) {
+                continue;
+            }
+            $before = array_slice($types, 0, (int) array_search($type, $types, true));
+            $at = 0;
+            foreach ($blocks as $i => $block) {
+                if (in_array($block['type'] ?? '', $before, true)) {
+                    $at = $i + 1;
+                }
+            }
+            array_splice($blocks, $at, 0, [['id' => $type, 'type' => $type, 'visible' => true]]);
+        }
+
+        return $blocks;
     }
 }

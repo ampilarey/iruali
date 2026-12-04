@@ -1,0 +1,135 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EsimOrder;
+use App\Models\Order;
+use App\Models\Role;
+use App\Models\Setting;
+use App\Models\User;
+use App\Notifications\EsimAwaitingTransfer;
+use App\Notifications\EsimReady;
+use App\Notifications\ShopOrderPaid;
+use App\Services\Esim\EsimOrderService;
+use App\Services\ManualPaymentService;
+use App\Support\HomeLayout;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * Travel eSIMs while the card gateway is off: bought by bank transfer, and issued only once an admin
+ * confirms the transfer. Also the home page's eSIM section. eSIM Access is never called (Http::fake).
+ */
+class EsimTransferTest extends EsimPurchaseTest
+{
+    protected function transferOnly(): void
+    {
+        Setting::set([
+            'payment_card_enabled' => 0, 'payment_transfer_enabled' => 1,
+            'transfer_bank_name' => 'Bank of Maldives', 'transfer_account_name' => 'Iruali Pvt Ltd', 'transfer_account_number' => '7730000123456',
+        ]);
+    }
+
+    protected function orderedCalls(): int
+    {
+        return collect(Http::recorded())->filter(fn ($pair) => str_contains($pair[0]->url(), '/esim/order'))->count();
+    }
+
+    public function test_with_the_card_gateway_on_an_esim_is_still_paid_by_card(): void
+    {
+        Setting::set(['payment_transfer_enabled' => 1, 'transfer_account_number' => '7730000123456']);
+        $this->assertSame('bml', EsimOrderService::payWith());
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-esim-pay="card"', false)->assertDontSee('data-esim-pay="transfer"', false);
+        $this->assertSame('bml', $this->paidEsim()->order->payment_method);
+    }
+
+    public function test_with_no_way_to_pay_an_esim_cannot_be_bought(): void
+    {
+        Setting::set(['payment_card_enabled' => 0]);
+        $this->assertNull(EsimOrderService::payWith());
+        $this->get(route('esim.show', 'in'))->assertOk()->assertDontSee('data-esim-pay', false)->assertSee('Payment is not available right now');
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1']);
+        $this->assertSame(0, EsimOrder::count());
+    }
+
+    public function test_an_esim_bought_by_bank_transfer_is_issued_only_when_an_admin_confirms_the_transfer(): void
+    {
+        Storage::fake('local');
+        $this->transferOnly();
+        $this->assertSame('transfer', EsimOrderService::payWith());
+        $this->get(route('esim'))->assertOk()->assertSee('By bank transfer: upload the slip on your order page.');
+        $this->get(route('esim.show', 'in'))->assertOk()->assertSee('data-esim-pay="transfer"', false)->assertSee('data-esim-transfer-note', false)->assertDontSee('Pay by card');
+
+        $response = $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1']);
+        $esim = EsimOrder::sole();
+        $order = $esim->order;
+        $response->assertRedirect($order->customerUrl());
+        $this->assertSame('transfer', $order->payment_method);
+        $this->assertSame(EsimOrder::AWAITING_PAYMENT, $esim->status);
+        $this->assertNotNull($order->fresh()->placed_notified_at);
+        $this->assertSame(0, $this->orderedCalls(), 'nothing is bought from eSIM Access before the money is confirmed');
+        Notification::assertSentOnDemand(EsimAwaitingTransfer::class, fn ($n, $channels, $to) => $to->routes['mail'] === 'hawwa@example.mv');
+        Notification::assertNotSentTo($this->shop, \App\Notifications\NewSellerOrder::class);
+        $mail = (new EsimAwaitingTransfer($order))->toMail(new \Illuminate\Notifications\AnonymousNotifiable)->render();
+        $this->assertStringContainsString('7730000123456', (string) $mail);
+        $this->assertStringContainsString($order->order_number, (string) $mail);
+
+        // The order page: the account, the amount, the slip form, and no QR code yet
+        $this->get($order->customerUrl())->assertOk()->assertSee('data-transfer-box', false)->assertSee('7730000123456')->assertSee('MVR 40.00')
+            ->assertSee('Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.')->assertDontSee('data-esim=', false);
+        $this->post(URL::signedRoute('guest.orders.payment-slip', ['order' => $order->id, 'token' => $order->guest_token]), ['slip' => UploadedFile::fake()->image('slip.jpg', 600, 800)])->assertRedirect();
+        $this->assertNotNull($order->fresh()->payment_slip_uploaded_at);
+        $this->assertSame(EsimOrder::AWAITING_PAYMENT, $esim->fresh()->status, 'a slip alone does not issue the eSIM');
+        $this->assertSame(0, $this->orderedCalls());
+
+        // An admin confirms the transfer: the eSIM is bought and sent, as after a card payment
+        $admin = User::factory()->create(['two_factor_enabled' => true]);
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        $this->actingAs($admin)->withSession(['2fa_passed' => true])->post(route('admin.orders.confirm-payment', $order), ['reference' => 'BML-REF-1'])->assertRedirect();
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame(EsimOrder::READY, $esim->fresh()->status);
+        $this->assertSame(1, $this->orderedCalls());
+        Notification::assertSentTo(User::where('email', 'hawwa@example.mv')->sole(), EsimReady::class);
+        Notification::assertNotSentTo($this->shop, ShopOrderPaid::class); // nobody packs an eSIM
+        auth()->logout();
+        $this->get($order->fresh()->esimLink())->assertOk()->assertSee('data-esim="ready"', false)->assertDontSee('data-transfer-box', false);
+    }
+
+    public function test_an_esim_order_with_no_slip_is_cancelled_and_never_issued(): void
+    {
+        $this->transferOnly();
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Hawwa Ali', 'email' => 'hawwa@example.mv', 'phone' => '7771234', 'confirm_contact' => '1', 'agree' => '1']);
+        $esim = EsimOrder::sole();
+        Order::whereKey($esim->order_id)->update(['created_at' => now()->subHours(ManualPaymentService::payWithinHours() + 1)]);
+
+        $this->assertSame(1, app(ManualPaymentService::class)->cancelUnpaidTransfers());
+        $this->assertSame('cancelled', $esim->order->fresh()->status);
+        $this->assertSame(EsimOrder::CANCELLED, $esim->fresh()->status);
+        $this->assertSame(0, $this->orderedCalls());
+    }
+
+    public function test_the_home_page_shows_travel_esims_only_while_they_are_on_sale_even_in_a_layout_saved_before(): void
+    {
+        // A layout published before the section existed gets it after the sections that come before it
+        Setting::set(['home_layout_published' => json_encode([
+            ['id' => 'hero', 'type' => 'hero', 'visible' => true],
+            ['id' => 'featured', 'type' => 'featured', 'visible' => true],
+        ])]);
+        $this->assertSame(['hero', 'esim', 'featured'], array_column(HomeLayout::published(), 'type'));
+
+        $this->get(route('home'))->assertOk()->assertSee('data-home-esim', false)->assertSee('India')->assertSee(route('esim.show', 'in'), false)->assertSee('See eSIM plans');
+        app()->setLocale('en');
+        Setting::set(['esim_enabled' => 0]);
+        $this->get(route('home'))->assertOk()->assertDontSee('data-home-esim', false);
+
+        // Hidden by staff: it stays hidden
+        Setting::set(['esim_enabled' => 1, 'home_layout_published' => json_encode([
+            ['id' => 'hero', 'type' => 'hero', 'visible' => true],
+            ['id' => 'esim', 'type' => 'esim', 'visible' => false],
+        ])]);
+        $this->get(route('home'))->assertOk()->assertDontSee('data-home-esim', false);
+    }
+}

@@ -64,7 +64,12 @@ Earlier note: selling was off until the owner had made a test purchase (an admin
 
 Built differently from this plan in step 2:
 - Only **fixed-data plans** are sold. Daily plans (a fresh amount each day) come with step 3.
-- **Card (BML) only.** The wallet, loyalty points to spend and vouchers are not offered on eSIMs yet.
+- **Bank transfer while the card gateway is off.** `EsimOrderService::payWith()`: by card when BML is on
+  (the eSIM arrives within a minute); otherwise, when bank transfer is on (Admin → Settings → Payment
+  methods), the order page shows iruali's account and takes the slip, and the eSIM is bought from eSIM
+  Access and emailed only when an admin presses "Confirm payment received" on the order. No slip within
+  the hours set there: the order is cancelled and nothing is bought. The same for top-ups.
+- **Card (BML) only (as first built).** The wallet, loyalty points to spend and vouchers are not offered on eSIMs yet.
 - **"Refunded automatically"** means: the order is cancelled, the refund is raised for the team and
   everyone is told at once. The card refund itself is sent by the team in BML's portal, as for every
   cancelled paid order (BML has no refund API here).

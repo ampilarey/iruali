@@ -18,7 +18,7 @@
             <p class="mt-2"><span class="inline-block rounded-full bg-coral px-3 py-1 text-sm font-bold text-white" data-esim-sale>{{ __('Sale: up to :percent% off every plan', ['percent' => rtrim(rtrim(number_format($sale, 1), '0'), '.')]) }}</span></p>
         @endif
         <h1 class="mt-1 text-3xl font-bold leading-tight lg:text-4xl">{{ __('Mobile data abroad, ready before you fly') }}</h1>
-        <p class="mt-3 max-w-2xl text-white/90">{{ __('Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
+        <p class="mt-3 max-w-2xl text-white/90">{{ \App\Services\Esim\EsimOrderService::payWith() === \App\Services\ManualPaymentService::TRANSFER ? __('Choose where you are going, pick a plan, and get your QR code once your bank transfer is confirmed.') : __('Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
         <div class="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
             <a href="#esim-how" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="help" class="w-4 h-4" />{{ __('How it works') }}</a>
             <a href="{{ route('account.esims') }}" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="phone" class="w-4 h-4" />{{ __('My eSIMs & top up') }}</a>
@@ -87,8 +87,13 @@
         <ol class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             @foreach([
                 [__('Choose'), __('Pick your destination and a plan.')],
-                [__('Pay'), __('By card, on Bank of Maldives\' secure page.')],
-                [__('Get your QR code'), __('On your order page and by email, usually within a minute.')],
+                ...(\App\Services\Esim\EsimOrderService::payWith() === \App\Services\ManualPaymentService::TRANSFER ? [
+                    [__('Pay'), __('By bank transfer: upload the slip on your order page.')],
+                    [__('Get your QR code'), __('On your order page and by email, once we have confirmed your transfer.')],
+                ] : [
+                    [__('Pay'), __('By card, on Bank of Maldives\' secure page.')],
+                    [__('Get your QR code'), __('On your order page and by email, usually within a minute.')],
+                ]),
                 [__('Install'), __('Scan the QR code on Wi-Fi. Add more data later from My eSIMs.')],
             ] as $i => [$title, $text])
                 <li class="flex gap-3">

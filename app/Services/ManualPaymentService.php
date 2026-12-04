@@ -210,7 +210,8 @@ class ManualPaymentService
 
         // The shops were told to wait for a transfer: tell them they can send it now (a booking-fee
         // order's shops are told about each part, and a confirmed pre-order's to order it, by PaymentService)
-        if ($order->payment_method === self::TRANSFER && ! $order->hasBookingFee() && ! $order->confirm_first) {
+        // (a travel eSIM is issued by itself, nobody packs it: PaymentService::confirm())
+        if ($order->payment_method === self::TRANSFER && ! $order->hasBookingFee() && ! $order->confirm_first && ! $order->isEsimOrder()) {
             $order->loadMissing('sellerOrders.seller');
             foreach ($order->sellerOrders as $part) {
                 if ($part->seller && $part->status !== 'cancelled') {

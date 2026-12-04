@@ -63,7 +63,7 @@ class EsimController extends Controller
             'location' => $location,
             'packages' => $packages,
             'pricing' => $pricing,
-            'paymentsOpen' => $payments->methods() !== [],
+            'payWith' => EsimOrderService::payWith(),
             'preview' => ! EsimOrderService::selling(),
             'networks' => $packages->flatMap(fn (EsimPackage $p) => collect((array) $p->networks)->flatMap(fn ($n) => collect($n['operators'] ?? [])->pluck('name')))->filter()->unique()->values(),
         ]);
@@ -127,8 +127,8 @@ class EsimController extends Controller
         if (! $guest && blank($request->user()->email) && blank($data['email'] ?? null)) {
             return back()->withErrors(['email' => __('Enter an email address: your eSIM is sent there.')])->withInput();
         }
-        if ($payments->methods() === []) {
-            NotificationService::error(__('Card payment is not available right now, so eSIMs can\'t be bought. Please try again later.'));
+        if (EsimOrderService::payWith() === null) {
+            NotificationService::error(__('Payment is not available right now, so eSIMs can\'t be bought. Please try again later.'));
 
             return back()->withInput();
         }
@@ -146,6 +146,10 @@ class EsimController extends Controller
         // An account opened with just an SMS code: the name and email typed here are kept on it
         $request->user()?->fillMissingContact($data['name'] ?? null, $data['email'] ?? null);
 
+        if ($transfer = $this->byTransfer($order)) {
+            return $transfer;
+        }
+
         try {
             return redirect()->away($payments->startBmlPayment($order));
         } catch (Throwable $e) {
@@ -154,6 +158,25 @@ class EsimController extends Controller
 
             return redirect()->to($order->customerUrl());
         }
+    }
+
+    /**
+     * An order to pay by bank transfer (the card gateway is off): the buyer is emailed the link to the order
+     * page, the team is told, and the buyer is sent to that page, which shows the account and takes the slip.
+     * The eSIM is issued when an admin confirms the transfer. Null for a card order.
+     */
+    protected function byTransfer(Order $order): ?\Illuminate\Http\RedirectResponse
+    {
+        if ($order->payment_method !== \App\Services\ManualPaymentService::TRANSFER) {
+            return null;
+        }
+        // Announced now (a card order is announced when paid): the team's alert, and the buyer's own message
+        // in place of "the shop will prepare it"
+        app(\App\Services\OrderNotifier::class)->placedOnce($order, customer: false, shops: false);
+        app(EsimProvisioner::class)->tell($order, new \App\Notifications\EsimAwaitingTransfer($order));
+        NotificationService::success(__('Your order is saved. Transfer the amount and upload the slip below: your eSIM is sent as soon as we confirm the payment.'));
+
+        return redirect()->to($order->customerUrl());
     }
 
     /**
@@ -215,7 +238,7 @@ class EsimController extends Controller
             }
         }
 
-        return view('esim.topup', ['esim' => $esim, 'order' => $order, 'token' => $token, 'plans' => $plans, 'error' => $error, 'paymentsOpen' => $payments->methods() !== []]);
+        return view('esim.topup', ['esim' => $esim, 'order' => $order, 'token' => $token, 'plans' => $plans, 'error' => $error, 'payWith' => EsimOrderService::payWith()]);
     }
 
     public function buyTopUp(Request $request, Order $order, EsimOrderService $esims, EsimAccessClient $client, PaymentService $payments, ?string $token = null)
@@ -225,8 +248,8 @@ class EsimController extends Controller
             'agree.accepted' => __('Please tick the box to accept the terms and that a top-up cannot be refunded.'),
             'plan.required' => __('Choose a plan first.'),
         ]);
-        if ($payments->methods() === []) {
-            NotificationService::error(__('Card payment is not available right now, so eSIMs can\'t be bought. Please try again later.'));
+        if (EsimOrderService::payWith() === null) {
+            NotificationService::error(__('Payment is not available right now, so eSIMs can\'t be bought. Please try again later.'));
 
             return back();
         }
@@ -242,6 +265,10 @@ class EsimController extends Controller
             return back()->withErrors(['plan' => __('The top-up plans could not be loaded right now. Please try again in a few minutes.')]);
         } catch (RuntimeException $e) {
             return back()->withErrors(['plan' => $e->getMessage()]);
+        }
+
+        if ($transfer = $this->byTransfer($topUp->order)) {
+            return $transfer;
         }
 
         try {

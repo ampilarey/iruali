@@ -145,11 +145,14 @@
             </label>
             @error('agree')<p class="text-sm text-danger">{{ $message }}</p>@enderror
 
-            @if($paymentsOpen)
-                <button class="min-h-12 w-full rounded-lg bg-primary px-4 py-3 font-semibold text-white hover:bg-primary-hover">{{ __('Pay by card') }}</button>
+            @if($payWith === \App\Services\ManualPaymentService::TRANSFER)
+                <button class="min-h-12 w-full rounded-lg bg-primary px-4 py-3 font-semibold text-white hover:bg-primary-hover" data-esim-pay="transfer">{{ __('Order and pay by bank transfer') }}</button>
+                <p class="text-xs text-gray-500" data-esim-transfer-note>{{ __('Card payment is not available right now. The next page shows our bank account: transfer the amount and upload the slip there. We check it and then your QR code appears on your order page and is emailed to you, usually within a few hours during the day.') }}</p>
+            @elseif($payWith)
+                <button class="min-h-12 w-full rounded-lg bg-primary px-4 py-3 font-semibold text-white hover:bg-primary-hover" data-esim-pay="card">{{ __('Pay by card') }}</button>
                 <p class="text-xs text-gray-500">{{ __('You pay on Bank of Maldives\' secure page. Transaction currency: MVR. Merchant outlet country: Maldives. Your QR code appears on your order page as soon as the payment is confirmed, usually within a minute.') }}</p>
             @else
-                <p class="rounded-lg border border-sun bg-sun-soft px-4 py-3 text-sm text-sun-ink">{{ __('Card payment is not available right now, so eSIMs can\'t be bought. Please try again later.') }}</p>
+                <p class="rounded-lg border border-sun bg-sun-soft px-4 py-3 text-sm text-sun-ink">{{ __('Payment is not available right now, so eSIMs can\'t be bought. Please try again later.') }}</p>
             @endif
         </section>
     </form>

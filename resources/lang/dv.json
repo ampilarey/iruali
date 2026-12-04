@@ -3930,5 +3930,20 @@
     "Up to :count of your other products shown with this one: a case for a phone, a charger, a refill.": "މިއާއެކު ދައްކާނެ ތިޔަބޭފުޅާގެ އެހެން ޕްރޮޑަކްޓް، އެންމެ ގިނަވެގެން :count: ފޯނަކަށް ކޭހެއް، ޗާޖަރެއް، ރީފިލެއް.",
     "Find one of your products": "ތިޔަބޭފުޅާގެ ޕްރޮޑަކްޓެއް ހޯއްދަވާ",
     "Name or SKU": "ނަން ނުވަތަ SKU",
-    "None of your products match.": "ތިޔަބޭފުޅާގެ އެއްވެސް ޕްރޮޑަކްޓެއް ދިމައެއް ނުވޭ."
+    "None of your products match.": "ތިޔަބޭފުޅާގެ އެއްވެސް ޕްރޮޑަކްޓެއް ދިމައެއް ނުވޭ.",
+    "Payment is not available right now, so eSIMs can't be bought. Please try again later.": "މިވަގުތު ފައިސާ ދެއްކޭކަށް ނެތުމުން eSIM ގަނެވޭކަށް ނެތް. އިރުކޮޅަކުން އަލުން މަސައްކަތް ކުރައްވާ.",
+    "Your order is saved. Transfer the amount and upload the slip below: your eSIM is sent as soon as we confirm the payment.": "ތިޔަ އޯޑަރު ރައްކާކުރެވިއްޖެ. ފައިސާ ޓްރާންސްފަރކުރެއްވުމަށްފަހު ތިރީގައި ސްލިޕް އަޕްލޯޑް ކުރައްވާ: ފައިސާ ލިބުނުކަން ކަށަވަރުވުމާއެކު eSIM ފޮނުވޭނެ.",
+    "Your eSIM order :number: pay by bank transfer": "ތިޔަ eSIM އޯޑަރު :number: ބޭންކް ޓްރާންސްފަރއިން ފައިސާ ދައްކަވާ",
+    "We have your order :number. Transfer :amount to the account below, with the order number as the reference, then upload a photo or PDF of the transfer slip on your order page.": "ތިޔަ އޯޑަރު :number އަޅުގަނޑުމެންނަށް ލިބިއްޖެ. ތިރީގައިވާ އެކައުންޓަށް :amount ޓްރާންސްފަރ ކުރައްވާ، ރިފަރެންސްގެ ގޮތުގައި އޯޑަރު ނަންބަރު ޖައްސަވާ. އެއަށްފަހު ޓްރާންސްފަރ ސްލިޕްގެ ފޮޓޯއެއް ނުވަތަ PDF އެއް އޯޑަރު ޞަފްޙާގައި އަޕްލޯޑް ކުރައްވާ.",
+    ":bank, :name, account :number": ":bank، :name، އެކައުންޓް :number",
+    "Upload the transfer slip": "ޓްރާންސްފަރ ސްލިޕް އަޕްލޯޑް ކުރައްވާ",
+    "We check the transfer and then send your eSIM by email, usually within a few hours during the day. With no slip within :hours hours the order is cancelled.": "ޓްރާންސްފަރ ޗެކްކުރުމަށްފަހު eSIM އީމެއިލުން ފޮނުވާނަން، އާންމުކޮށް ދުވާލުގެ ވަގުތުގައި މަދު ގަޑިއިރުކޮޅެއްގެ ތެރޭގައި. :hours ގަޑިއިރުގެ ތެރޭގައި ސްލިޕެއް ނުލިބިއްޖެނަމަ އޯޑަރު ކެންސަލްވާނެ.",
+    "Your payment of :amount is being refunded by bank transfer. Our team sends it within a few business days and may contact you for your account number.": "ތިޔަ ދެއްކެވި :amount ބޭންކް ޓްރާންސްފަރއިން އަނބުރާ ދެވޭނެ. އަޅުގަނޑުމެންގެ ޓީމުން މަދު މަސައްކަތު ދުވަސްކޮޅެއްގެ ތެރޭގައި ފޮނުވާނެ، އަދި އެކައުންޓް ނަންބަރު ހޯދުމަށް ގުޅުއްވާފާނެ.",
+    "Order and pay by bank transfer": "އޯޑަރުކޮށް ބޭންކް ޓްރާންސްފަރއިން ފައިސާ ދައްކަވާ",
+    "Card payment is not available right now. The next page shows our bank account: transfer the amount and upload the slip there. We check it and then your QR code appears on your order page and is emailed to you, usually within a few hours during the day.": "މިވަގުތު ކާޑުން ފައިސާ ދެއްކޭކަށް ނެތް. ދެން އަންނަ ޞަފްޙާގައި އަޅުގަނޑުމެންގެ ބޭންކް އެކައުންޓް ފެންނާނެ: ފައިސާ ޓްރާންސްފަރކޮށް އެ ޞަފްޙާގައި ސްލިޕް އަޕްލޯޑް ކުރައްވާ. އަޅުގަނޑުމެން ޗެކްކުރުމަށްފަހު QR ކޯޑު އޯޑަރު ޞަފްޙާގައި ފެންނާނެ އަދި އީމެއިލް ކުރެވޭނެ، އާންމުކޮށް ދުވާލުގެ ވަގުތުގައި މަދު ގަޑިއިރުކޮޅެއްގެ ތެރޭގައި.",
+    "By bank transfer: upload the slip on your order page.": "ބޭންކް ޓްރާންސްފަރއިން: އޯޑަރު ޞަފްޙާގައި ސްލިޕް އަޕްލޯޑް ކުރައްވާ.",
+    "On your order page and by email, once we have confirmed your transfer.": "ޓްރާންސްފަރ ކަށަވަރުކުރުމަށްފަހު، އޯޑަރު ޞަފްޙާގައި އަދި އީމެއިލުން.",
+    "Choose where you are going, pick a plan, and get your QR code once your bank transfer is confirmed.": "ދަތުރުކުރައްވާ ތަން ޚިޔާރުކޮށް، ޕްލޭނެއް ނަގައި، ބޭންކް ޓްރާންސްފަރ ކަށަވަރުވުމާއެކު QR ކޯޑު ހޯއްދަވާ.",
+    "Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.": "ފައިސާ ލިބުނުކަން ކަށަވަރުވުމާއެކު eSIM އީމެއިލުން ފޮނުވޭނެ، އަދި މި ޞަފްޙާގައި ފެންނާނެ.",
+    "No roaming bill and no SIM to swap: scan a QR code and you are online when you land. Plans for one country or a whole region.": "ރޯމިންގ ބިލެއް ނެތް، ސިމް ބަދަލުކުރާކަށް ނުޖެހޭ: QR ކޯޑެއް ސްކޭންކުރުމުން ފުރައިގެން ދިޔުމާއެކު އޮންލައިންވެވޭނެ. އެއް ޤައުމަކަށް ނުވަތަ މުޅި ސަރަހައްދަކަށް ޕްލޭންތައް ލިބޭނެ."
 }

@@ -38,7 +38,7 @@
             @error('slip')<p class="text-danger text-xs">{{ $message }}</p>@enderror
             <button type="submit" class="w-full rounded-lg bg-primary px-4 py-2.5 font-semibold text-white hover:bg-primary-hover">{{ __('Send transfer slip') }}</button>
         </form>
-        <p class="text-xs text-gray-500">{{ __('The shops send your order once the payment is confirmed.') }}</p>
+        <p class="text-xs text-gray-500">{{ $order->isEsimOrder() ? __('Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.') : __('The shops send your order once the payment is confirmed.') }}</p>
     </div>
 @elseif($order->payment_method === $manual::COD && $manual::awaiting($order))
     <div class="mt-6 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm" data-cod-box>

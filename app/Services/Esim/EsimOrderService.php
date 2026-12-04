@@ -17,8 +17,9 @@ use RuntimeException;
 
 /**
  * Buying a travel eSIM (docs/ESIM_PLAN.md, step 2). Like a gift card, it is bought as an order with
- * one line, paid by card through BML; the eSIM is bought from eSIM Access when that order is paid
- * (EsimProvisioner). The order's seller is iruali's own shop (OwnShop).
+ * one line, paid by card through BML, or by bank transfer while the card gateway is off (payWith()); the
+ * eSIM is bought from eSIM Access when that order is paid (EsimProvisioner): at once for a card, and when
+ * an admin confirms the transfer otherwise. The order's seller is iruali's own shop (OwnShop).
  */
 class EsimOrderService
 {
@@ -28,6 +29,22 @@ class EsimOrderService
     public static function selling(): bool
     {
         return (bool) Setting::get('esim_enabled') && EsimAccessClient::configured() && OwnShop::get() !== null;
+    }
+
+    /**
+     * How an eSIM is paid for right now: by card when the card gateway (BML) is on, as the eSIM then
+     * arrives within a minute; otherwise by bank transfer when that is on (the eSIM is issued as soon as an
+     * admin confirms the transfer); null when neither is.
+     */
+    public static function payWith(): ?string
+    {
+        $methods = app(\App\Services\PaymentService::class)->methods();
+
+        return match (true) {
+            isset($methods['bml']) => 'bml',
+            isset($methods[\App\Services\ManualPaymentService::TRANSFER]) => \App\Services\ManualPaymentService::TRANSFER,
+            default => null,
+        };
     }
 
     /**
@@ -111,7 +128,7 @@ class EsimOrderService
                 'total_amount' => $price,
                 'shipping_amount' => 0,
                 'delivery_zone' => null,
-                'payment_method' => 'bml',
+                'payment_method' => self::payWith() ?? 'bml',
                 'loyalty_points_earned' => 0,
                 'points_redeemed' => 0,
                 'points_redeemed_discount' => 0,
@@ -173,7 +190,7 @@ class EsimOrderService
                 'total_amount' => $price,
                 'shipping_amount' => 0,
                 'delivery_zone' => null,
-                'payment_method' => 'bml',
+                'payment_method' => self::payWith() ?? 'bml',
                 'loyalty_points_earned' => 0,
                 'points_redeemed' => 0,
                 'points_redeemed_discount' => 0,

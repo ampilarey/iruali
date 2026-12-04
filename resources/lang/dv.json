@@ -3786,5 +3786,13 @@
     "I don't have a Maldivian number. Send it to my email only.": "އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް. ހަމައެކަނި އީމެއިލަށް ފޮނުވާ.",
     "Enter a Maldivian mobile number (7 digits starting with 7 or 9), or tick \"I don't have a Maldivian number\".": "ދިވެހި މޯބައިލް ނަންބަރެއް ޖައްސަވާ (7 ނުވަތަ 9 އިން ފެށޭ 7 އަދަދު)، ނުވަތަ \"އަހަރެންގެ ދިވެހި ނަންބަރެއް ނެތް\" ގައި ފާހަގަ ޖައްސަވާ.",
     ":count day|:count days": ":count ދުވަސް|:count ދުވަސް",
-    ":count country|:count countries": ":count ޤައުމު|:count ޤައުމު"
+    ":count country|:count countries": ":count ޤައުމު|:count ޤައުމު",
+    "Questions? We're happy to help.": "ސުވާލެއް އެބައޮތްތަ؟ އެހީތެރިވުމަށް އަޅުގަނޑުމެން ތައްޔާރު.",
+    "Something not right?": "ކަމެއް ރަނގަޅުނޫންތަ؟",
+    "Tell us in the complaint form": "ޝަކުވާ ފޯމުގައި އަންގަވާ",
+    "Your sign-in code": "ސައިން އިން ކޯޑު",
+    "It expires in 10 minutes and works once. Never share it with anyone: iruali will never ask you for it.": "މި ކޯޑު 10 މިނެޓުން ހަމަވާނެ، އަދި އެއް ފަހަރު ބޭނުންކުރެވޭނެ. އެއްވެސް މީހަކާ ހިއްސާ ނުކުރައްވާ: އިރުއަލީން ދުވަހަކުވެސް މި ކޯޑު ނުއަހާނެ.",
+    "Your sign-in code is :code. It expires in 10 minutes. Never share it.": "ސައިން އިން ކޯޑަކީ :code. 10 މިނެޓުން ހަމަވާނެ. ހިއްސާ ނުކުރައްވާ.",
+    "Your verification code is :code. It expires in 10 minutes.": "ވެރިފިކޭޝަން ކޯޑަކީ :code. 10 މިނެޓުން ހަމަވާނެ.",
+    "Destination": "މަންޒިލު"
 }

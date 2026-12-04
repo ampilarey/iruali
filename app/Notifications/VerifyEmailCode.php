@@ -33,12 +33,15 @@ class VerifyEmailCode extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->salutation(__('The iruali team'))
+        $mail = (new MailMessage)->salutation(__('The iruali team'))
             ->subject(__('Your iruali verification code'))
             ->greeting(__('Hello :name,', ['name' => $notifiable->name]))
             ->line(__('Your verification code is:'))
-            ->line('# '.$this->code)
+            ->line(\App\Support\EmailParts::code((string) $this->code, __('Your code')))
             ->line(__('It expires in 10 minutes. If you did not create an iruali account, you can ignore this email.'))
             ->action(__('Verify my email'), route('verification.notice'));
+        $mail->viewData = ['preheader' => __('Your verification code is :code. It expires in 10 minutes.', ['code' => $this->code]), 'hideHelp' => true];
+
+        return $mail;
     }
 }

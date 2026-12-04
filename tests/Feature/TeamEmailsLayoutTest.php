@@ -15,8 +15,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The team emails (resources/views/mail/ops) look like the customer emails: the iruali logo, a white card with
- * the brand's top edge, and a footer (mail.ops._layout), and none of them scrolls a phone sideways because of a
+ * The team emails (resources/views/mail/ops) look like the customer emails: the white logo on a navy band at
+ * the top of a white card, and a footer (mail.ops._layout), and none of them scrolls a phone sideways because of a
  * long file path or address.
  */
 class TeamEmailsLayoutTest extends TestCase
@@ -41,8 +41,8 @@ class TeamEmailsLayoutTest extends TestCase
         foreach ($mails as $mail) {
             $html = $mail->render();
             $name = class_basename($mail);
-            $this->assertStringContainsString('images/brand/iruali-logo-email.png', $html, $name.' has the logo');
-            $this->assertStringContainsString('border-top:4px solid #0B7A70', $html, $name.' sits in the card');
+            $this->assertStringContainsString('images/brand/iruali-logo-email-reversed.png', $html, $name.' has the logo');
+            $this->assertStringContainsString('background-color:#0F2A3A', $html, $name.' has the navy band');
             $this->assertStringContainsString('team email, sent to', $html, $name.' has the footer');
             $this->assertSame(1, substr_count($html, '<html'), $name.' is one page, not a page inside a page');
         }

@@ -37,18 +37,11 @@ class OrderPlaced extends Notification implements ShouldQueue
             ->greeting(__('Thank you, :name.', ['name' => $notifiable->name ?? $order->customerName()]))
             ->line(__('We have your order :number. The shop will prepare it and we will email you when it ships.', ['number' => $order->order_number]));
 
-        foreach ($order->items as $item) {
-            $mail->line('• '.$item->displayName().' × '.$item->quantity.' — '.Money::format($item->price * $item->quantity));
-        }
+        // The items, discounts, delivery and total as a table, like a receipt
+        $mail->line(\App\Support\EmailParts::orderSummary($order));
         foreach (app(\App\Services\PreorderService::class)->customerNotes($order) as $note) {
             $mail->line($note); // pre-order items: when they should ship
         }
-        if ((float) $order->shop_discount > 0) {
-            $mail->line(__('Shop discounts (multi-buy offers and shop codes)').': −'.Money::format($order->shop_discount));
-        }
-
-        $mail->line(__('Delivery').': '.Money::format($order->shipping_amount))
-            ->line('**'.__('Total').': '.Money::format($order->total_amount).'**');
 
         $mail->action(__('View your order'), $order->customerUrl());
         if ($order->isGuest()) {

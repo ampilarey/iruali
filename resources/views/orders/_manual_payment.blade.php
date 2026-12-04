@@ -17,9 +17,9 @@
         <dl class="rounded-lg bg-white p-3 space-y-1">
             <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Bank') }}</dt><dd class="font-medium text-dark">{{ $bank['bank'] }}</dd></div>
             <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Account name') }}</dt><dd class="font-medium text-dark">{{ $bank['name'] }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Account number') }}</dt><dd class="font-semibold text-dark select-all" dir="ltr">{{ $bank['number'] }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Amount') }}</dt><dd class="font-semibold text-dark" dir="ltr">{{ $amountDue }}</dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-gray-600">{{ __('Reference') }}</dt><dd class="font-semibold text-dark select-all" dir="ltr">{{ $order->order_number }}</dd></div>
+            <div class="flex items-center justify-between gap-3"><dt class="text-gray-600">{{ __('Account number') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span class="select-all whitespace-nowrap" dir="ltr">{{ $bank['number'] }}</span><x-copy-button :value="preg_replace('/\s+/', '', $bank['number'])" :what="__('Account number')" /></dd></div>
+            <div class="flex items-center justify-between gap-3"><dt class="text-gray-600">{{ __('Amount') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span dir="ltr">{{ $amountDue }}</span><x-copy-button :value="number_format($order->cardAmount(), 2, '.', '')" :what="__('Amount')" /></dd></div>
+            <div class="flex items-center justify-between gap-3"><dt class="text-gray-600">{{ __('Reference') }}</dt><dd class="flex items-center gap-2 font-semibold text-dark"><span class="select-all whitespace-nowrap" dir="ltr">{{ $order->order_number }}</span><x-copy-button :value="$order->order_number" :what="__('Reference')" /></dd></div>
         </dl>
         @if($bank['note'] !== '')
             <p class="text-gray-700" dir="auto">{{ $bank['note'] }}</p>
@@ -29,7 +29,8 @@
         @elseif($order->balanceDue())
             <p class="text-gray-700">{{ __('Then upload a photo or PDF of the transfer slip here by :date.', ['date' => $order->balance_due_on?->translatedFormat('j M Y')]) }}</p>
         @else
-            <p class="text-gray-700">{{ __('Then upload a photo or PDF of the transfer slip here within :hours hours, or the order is cancelled.', ['hours' => $manual::payWithinHours()]) }}</p>
+            <p class="text-gray-700">{{ $manual::payWithinHours() === 1 ? __('Then upload a photo or PDF of the transfer slip here within 1 hour, or the order is cancelled.') : __('Then upload a photo or PDF of the transfer slip here within :hours hours, or the order is cancelled.', ['hours' => $manual::payWithinHours()]) }}</p>
+            <p class="text-xs text-gray-500" data-transfer-tip>{{ __('Tip: copy the account number, open your bank\'s app to send the money, then come back to this page with the slip.') }}</p>
         @endif
         <form method="POST" action="{{ $slipAction }}" enctype="multipart/form-data" class="space-y-2">
             @csrf

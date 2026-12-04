@@ -79,7 +79,12 @@ class EsimTransferTest extends EsimPurchaseTest
 
         // The order page: the account, the amount, the slip form, and no QR code yet
         $this->get($order->customerUrl())->assertOk()->assertSee('data-transfer-box', false)->assertSee('7730000123456')->assertSee('MVR 40.00')
-            ->assertSee('Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.')->assertDontSee('data-esim=', false);
+            ->assertSee('Your eSIM is sent by email, and shown on this page, as soon as the payment is confirmed.')->assertDontSee('data-esim=', false)
+            // one press copies the account number, the amount (as typed into a bank app) and the reference
+            ->assertSee('data-copy-value="7730000123456"', false)->assertSee('data-copy-value="40.00"', false)->assertSee('data-copy-value="'.$order->order_number.'"', false);
+        Setting::set(['transfer_pay_within_hours' => 1]);
+        $this->get($order->customerUrl())->assertSee('within 1 hour,')->assertDontSee('1 hours');
+        Setting::set(['transfer_pay_within_hours' => 24]);
         $this->post(URL::signedRoute('guest.orders.payment-slip', ['order' => $order->id, 'token' => $order->guest_token]), ['slip' => UploadedFile::fake()->image('slip.jpg', 600, 800)])->assertRedirect();
         $this->assertNotNull($order->fresh()->payment_slip_uploaded_at);
         $this->assertSame(EsimOrder::AWAITING_PAYMENT, $esim->fresh()->status, 'a slip alone does not issue the eSIM');

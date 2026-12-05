@@ -21,13 +21,13 @@ class ListingReader
     /** Fields read from the label, with their longest length. */
     public const FIELDS = [
         'name' => 200, 'brand' => 120, 'model' => 120, 'size' => 60, 'variant' => 120, 'barcode' => 40,
-        'ingredients' => 2000, 'specifications' => 2000, 'origin' => 80, 'warnings' => 1000,
+        'ingredients' => 2000, 'specifications' => 2000, 'origin' => 80, 'warnings' => 1000, 'expiry' => 40,
     ];
 
     /** What was read, as specification rows: field => label (the common labels of App\Support\ProductSpecs where one fits). */
     public const SPEC_ROWS = [
         'size' => 'Size', 'variant' => 'Variety', 'model' => 'Model number', 'specifications' => 'Specifications',
-        'ingredients' => 'Ingredients', 'origin' => 'Country of origin', 'warnings' => 'Warnings',
+        'ingredients' => 'Ingredients', 'origin' => 'Country of origin', 'warnings' => 'Warnings', 'expiry' => 'Expiry',
     ];
 
     public const INSTRUCTIONS = <<<'TXT'
@@ -41,6 +41,7 @@ class ListingReader
         - variant: colour, flavour or scent as printed.
         - barcode: the digits under the barcode, only when every digit can be read.
         - ingredients, specifications, warnings: copied as printed, in English where the pack has English; keep it plain, no marketing words added. specifications is what an electronic, tool or appliance lists (power, size, what is in the box).
+        - expiry: the expiry or best-before date as printed ("09/2029"), only when one is printed and can be read; not the manufacturing date, not a batch number.
         - origin: the country it was made in, only when printed ("Made in ...", "Product of ...").
         - category_id: the id of the one category in the list that fits best, or 0 when none fits.
         - restricted: "" unless the product is one of: medicine (any medicine, supplement with medical claims), tobacco (including vapes), alcohol, pork (or contains pork or lard), weapon (knives sold as weapons, guns, ammunition), adult (sexual goods). Then that word, and restricted_reason one short sentence on what showed it.

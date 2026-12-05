@@ -188,6 +188,15 @@ class AiSettings
         return max(0, (int) Setting::get('ai_monthly_per_shop', 0));
     }
 
+    /**
+     * A Dhivehi name, description and key points are drafted with every listing, whether or not the site's
+     * own Dhivehi switch is on (the product form always has the Dhivehi boxes).
+     */
+    public function writeDhivehi(): bool
+    {
+        return (bool) Setting::get('ai_write_dhivehi', 1);
+    }
+
     /** Products are looked up online after the label is read (it is the costliest step). */
     public function webLookup(): bool
     {

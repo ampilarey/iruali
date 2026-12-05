@@ -150,7 +150,7 @@ class ListingHelperFormatTest extends TestCase
         $this->assertSame('web', $listing->draft['marks']['specs']);
         $this->assertStringNotContainsString('2000 W', $fields['description_en'], 'the overview does not repeat the specifications');
         // The writer is asked for the new boxes, with the found facts' pages to cite
-        $this->assertSame(['description_en', 'highlights', 'specs', 'in_the_box', 'tags', 'name_dv', 'description_dv', 'highlights_dv'], array_keys(\App\Services\Ai\ListingWriter::schema()['properties']));
+        $this->assertSame(['description_en', 'highlights', 'specs', 'in_the_box', 'tags', 'name_dv', 'description_dv', 'highlights_dv', 'differences'], array_keys(\App\Services\Ai\ListingWriter::schema()['properties']));
         $this->assertStringContainsString(self::MAKER, $this->fake->sent[2]['messages'][0]['content'][0]['text']);
 
         $form = $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
@@ -224,7 +224,76 @@ class ListingHelperFormatTest extends TestCase
         $this->assertArrayNotHasKey('description_en', $listing->draft['fields'], 'nothing goes into the description any more');
 
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
-            ->assertSee('value="Hot surface"', false)->assertSee('data-ai-mark="unsure"', false);
+            ->assertSee('value="Hot surface"', false)->assertSee('data-spec-source="unsure"', false)->assertSee('data-spec-source="label"', false);
+    }
+
+    /** The listing the owner tried: a perfume whose web results were noisy (repeats, a barcode, a package size). */
+    public function test_a_noisy_look_up_is_cleaned_and_the_key_points_and_rows_are_useful(): void
+    {
+        $this->fake->answers = [$this->read([
+            'name' => 'Reef Veridian Perfume 150 ml', 'brand' => 'Reef', 'model' => '', 'size' => '150 ml', 'variant' => 'Veridian', 'barcode' => '6287036286484',
+            'origin' => 'Saudi Arabia', 'warnings' => 'Flammable, keep away from flame & heat.', 'expiry' => '09/2029',
+        ])];
+        $this->lookedUp([
+            ['field' => 'other', 'value' => 'Barcode / item model number 6287036286484', 'url' => self::MAKER],
+            ['field' => 'other', 'value' => 'Manufacturer listed as "Perfume Countryside"', 'url' => self::MAKER],
+            ['field' => 'specifications', 'value' => 'Eau de Parfum (EDP) spray, unisex', 'url' => self::SHOP_PAGE],
+            ['field' => 'specifications', 'value' => 'Eau de Parfum, unisex', 'url' => self::MAKER],
+            ['field' => 'specifications', 'value' => 'Top notes: almond blossom, clementine, incense; heart notes: jasmine, peony', 'url' => self::MAKER],
+            ['field' => 'specifications', 'value' => 'Top notes: almond blossom, clementine, incense', 'url' => self::SHOP_PAGE],
+            ['field' => 'size', 'value' => '150 ml (5.1 oz)', 'url' => self::SHOP_PAGE],
+            ['field' => 'size', 'value' => 'Package size 5 x 10 x 15 cm; weight 730 g', 'url' => self::MAKER],
+        ]);
+        $this->fake->answers[] = $this->written([
+            'description_en' => 'A perfume from Reef, made in Saudi Arabia.',
+            'highlights' => ['Reef Veridian perfume, 150 ml', 'Unisex', 'Top notes: almond blossom, clementine, incense', 'Flammable: keep away from flame and heat'],
+            'specs' => [
+                ['label' => 'Capacity', 'value' => '150 ml', 'from' => 'label'],
+                ['label' => 'Variant', 'value' => 'Veridian', 'from' => 'label'],
+                ['label' => 'Barcode', 'value' => '6287036286484', 'from' => 'label'],
+                ['label' => 'Type', 'value' => 'Eau de Parfum (EDP) spray', 'from' => self::SHOP_PAGE],
+                ['label' => 'Bottle', 'value' => 'Green bottle with canoe artwork', 'from' => self::MAKER],
+                ['label' => 'Details', 'value' => 'Barcode / item model number 6287036286484', 'from' => self::MAKER],
+            ],
+            'in_the_box' => [],
+            'differences' => [
+                ['name' => 'Type', 'label' => 'Perfume', 'web' => 'Eau de Parfum', 'from' => self::SHOP_PAGE],
+                ['name' => 'Size', 'label' => '150 ml', 'web' => '150 ml (5.1 oz)', 'from' => self::SHOP_PAGE],
+                ['name' => 'Colour', 'label' => 'Green', 'web' => 'Blue', 'from' => 'https://made-up.example/never-searched'],
+            ],
+        ]);
+        $listing = $this->upload();
+        $found = $listing->found;
+        $draft = $listing->draft;
+
+        // Found online: no barcode or "manufacturer listed" line, and each fact once (the fuller one)
+        $values = array_column($found['facts'], 'value');
+        $this->assertSame(['Eau de Parfum (EDP) spray, unisex', 'Top notes: almond blossom, clementine, incense; heart notes: jasmine, peony'], $values);
+        // No false alarm: the same size with more words, and a package size, are not "something different"
+        $this->assertSame([], $found['differences']);
+        // The packed weight found online fills the weight box, marked as from the web
+        $this->assertSame(0.73, $found['weight_kg']);
+        $this->assertSame([0.73, 'web'], [$draft['fields']['weight'], $draft['marks']['weight']]);
+
+        // Key points: not the name again, no warning
+        $this->assertSame(['Unisex', 'Top notes: almond blossom, clementine, incense'], $draft['fields']['highlights']['en']);
+        // Rows: no barcode, no bottle artwork, no catch-all; "Variety"; the label's word where the web says another
+        $rows = collect($draft['fields']['specs'])->pluck('value', 'label')->all();
+        $this->assertSame('150 ml', $rows['Capacity']);
+        $this->assertSame('Veridian', $rows['Variety']);
+        $this->assertSame('Perfume', $rows['Type'], 'the label says Perfume: its word is kept');
+        $this->assertSame('09/2029', $rows['Expiry'], 'read from the label');
+        foreach (['Barcode', 'Bottle', 'Details', 'Variant'] as $never) {
+            $this->assertArrayNotHasKey($never, $rows);
+        }
+        $this->assertStringNotContainsString('6287036286484', json_encode($draft['fields']));
+        // The one real difference is listed, with its page; the one citing an unknown page is not
+        $this->assertSame([['field' => 'specifications', 'name' => 'Type', 'label' => 'Perfume', 'web' => 'Eau de Parfum', 'url' => self::SHOP_PAGE]], $draft['differences']);
+
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
+            ->assertSee('data-ai-differences', false)->assertSee('"Eau de Parfum"', false)
+            ->assertSee('value="0.73"', false)->assertSee('value="09/2029"', false)
+            ->assertSee('data-spec-source="label"', false)->assertDontSee('value="Barcode"', false);
     }
 
     public function test_a_fact_too_long_for_a_row_stays_whole_in_the_description(): void
@@ -264,7 +333,7 @@ class ListingHelperFormatTest extends TestCase
         $this->assertSame('web', $listing->draft['marks']['specs']);
     }
 
-    public function test_dhivehi_key_points_only_while_dhivehi_is_on(): void
+    public function test_dhivehi_key_points_are_written_unless_the_helpers_dhivehi_switch_is_off(): void
     {
         $this->fake->answers = [$this->read()];
         $this->lookedUp($this->facts());
@@ -274,13 +343,22 @@ class ListingHelperFormatTest extends TestCase
         $this->assertSame('dv', $on->draft['marks']['highlights_dv']);
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $on->id]))->assertOk()->assertSee('value="200 ml ފެން ޓޭންކް"', false);
 
+        // The site's own Dhivehi switch does not decide it: with it off, the Dhivehi draft is still written
         Setting::set(['dhivehi_enabled' => 0]);
+        $this->fake->answers = [$this->read()];
+        $this->lookedUp($this->facts());
+        $this->fake->answers[] = $this->written();
+        $this->assertSame(['2000 W', '200 ml ފެން ޓޭންކް'], $this->upload()->draft['fields']['highlights']['dv']);
+
+        // The helper's own switch does (Admin → Listing helper → Limits)
+        Setting::set(['ai_write_dhivehi' => 0]);
         $this->fake->answers = [$this->read()];
         $this->lookedUp($this->facts());
         $this->fake->answers[] = $this->written();
         $off = $this->upload();
         $this->assertArrayNotHasKey('dv', $off->draft['fields']['highlights']);
         $this->assertArrayNotHasKey('highlights_dv', $off->draft['marks']);
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $off->id]))->assertOk()->assertSee('data-ai-no-dhivehi', false)->assertSee('Dhivehi drafts are switched off');
     }
 
     public function test_the_saved_product_still_waits_for_an_admin_who_sees_where_each_row_came_from(): void

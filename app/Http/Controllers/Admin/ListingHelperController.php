@@ -278,9 +278,12 @@ class ListingHelperController extends Controller
             'ai_photos_per_listing' => ['required', 'integer', 'min:1', 'max:10'],
             'ai_monthly_per_shop' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
             'ai_web_lookup' => ['sometimes', 'boolean'],
+            'ai_write_dhivehi' => ['sometimes', 'boolean'],
         ]);
-        if ($request->has('ai_web_lookup')) {
-            $data['ai_web_lookup'] = $request->boolean('ai_web_lookup') ? 1 : 0;
+        foreach (['ai_web_lookup', 'ai_write_dhivehi'] as $switch) {
+            if ($request->has($switch)) {
+                $data[$switch] = $request->boolean($switch) ? 1 : 0;
+            }
         }
         Setting::set($data);
         Audit::record('settings.listing_helper', null, ['changed' => array_keys($data)]);

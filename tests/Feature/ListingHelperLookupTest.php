@@ -119,7 +119,7 @@ class ListingHelperLookupTest extends TestCase
         $this->assertSame('web', $listing->draft['marks']['specs']);
 
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
-            ->assertSee('data-ai-mark="web"', false)->assertSee('data-ai-web', false)->assertSee('https://www.philips.test/gc1740', false);
+            ->assertSee('data-spec-source="web"', false)->assertSee('data-ai-web', false)->assertSee('https://www.philips.test/gc1740', false);
 
         // Every step's tokens are kept: the read, the search (with its searches), the shaping call and the writing (Part 4)
         $this->assertSame(['read', 'lookup', 'lookup', 'write'], AiUsage::orderBy('id')->pluck('step')->all());

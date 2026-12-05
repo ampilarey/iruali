@@ -131,6 +131,75 @@ class EsimTransferTest extends EsimPurchaseTest
         $this->assertSame(0, \App\Models\CartItem::count());
     }
 
+    protected function fullAdmin(): User
+    {
+        $admin = User::factory()->create(['two_factor_enabled' => true]);
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+
+        return $admin;
+    }
+
+    public function test_an_admin_deletes_ticked_test_orders_for_good_and_nothing_else(): void
+    {
+        Storage::fake('local');
+        $paid = $this->paidEsim(); // paid by card, eSIM issued
+        $this->transferOnly();
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Second Buyer', 'email' => 'second@example.mv', 'phone' => '7771235', 'confirm_contact' => '1', 'agree' => '1']);
+        $waiting = EsimOrder::latest('id')->first()->order;
+        $this->post(URL::signedRoute('guest.orders.payment-slip', ['order' => $waiting->id, 'token' => $waiting->guest_token]), ['slip' => UploadedFile::fake()->image('slip.jpg', 600, 800)]);
+        $slip = $waiting->fresh()->payment_slip_path;
+        Storage::disk('local')->assertExists($slip);
+        $this->post(route('esim.buy', 'in'), ['package' => $this->plan->id, 'name' => 'Real Customer', 'email' => 'real@example.mv', 'phone' => '7771236', 'confirm_contact' => '1', 'agree' => '1']);
+        $real = EsimOrder::latest('id')->first()->order;
+
+        $this->actingAs($this->fullAdmin())->withSession(['2fa_passed' => true]);
+        $this->get(route('admin.sample-data'))->assertOk()->assertSee('data-test-orders-link', false);
+        $this->get(route('admin.test-orders'))->assertOk()->assertSee($paid->order->order_number)->assertSee($waiting->order_number)->assertSee($real->order_number)
+            ->assertSee('eSIM issued')->assertSee('Paid');
+
+        // Not without the word, and a paid order not without the extra tick: nothing is deleted
+        $this->post(route('admin.test-orders.remove'), ['orders' => [$waiting->id], 'confirm' => 'delete it'])->assertSessionHasErrors('confirm');
+        $this->post(route('admin.test-orders.remove'), ['orders' => [$paid->order_id, $waiting->id], 'confirm' => 'DELETE'])->assertSessionHasErrors('include_paid');
+        $this->post(route('admin.test-orders.remove'), ['confirm' => 'DELETE'])->assertSessionHasErrors('orders');
+        $this->assertSame(3, Order::count());
+
+        $this->post(route('admin.test-orders.remove'), ['orders' => [$paid->order_id, $waiting->id], 'confirm' => 'DELETE', 'include_paid' => '1'])
+            ->assertRedirect(route('admin.test-orders'))->assertSessionHas('success', '2 orders deleted.');
+
+        $this->assertSame([$real->id], Order::withTrashed()->pluck('id')->all());
+        foreach (['order_items', 'seller_orders', 'esim_orders', 'payment_transactions'] as $table) {
+            $this->assertSame(0, \Illuminate\Support\Facades\DB::table($table)->whereIn('order_id', [$paid->order_id, $waiting->id])->count(), $table);
+        }
+        $this->assertSame(1, \Illuminate\Support\Facades\DB::table('order_items')->where('order_id', $real->id)->count(), 'the order not ticked is untouched');
+        $this->assertSame(EsimOrder::AWAITING_PAYMENT, EsimOrder::where('order_id', $real->id)->value('status'));
+        Storage::disk('local')->assertMissing($slip);
+        $this->assertSame(2, \App\Models\AuditLog::where('action', 'order.test_removed')->count());
+        $this->assertSame($waiting->order_number, \App\Models\AuditLog::where('action', 'order.test_removed')->latest('id')->first()->changes['order_number']);
+        // The pages that listed them still open
+        $this->get(route('admin.dashboard'))->assertOk();
+        $this->get(route('admin.orders'))->assertOk()->assertDontSee($waiting->order_number);
+    }
+
+    public function test_an_order_in_a_shop_payout_is_never_deleted_and_only_full_admins_reach_the_page(): void
+    {
+        $esim = $this->paidEsim();
+        $payout = \Illuminate\Support\Facades\DB::table('seller_payouts')->insertGetId(['seller_id' => $this->shop->id, 'amount' => 30, 'status' => 'paid', 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('seller_orders')->where('order_id', $esim->order_id)->update(['payout_id' => $payout]);
+
+        $this->actingAs($this->fullAdmin())->withSession(['2fa_passed' => true]);
+        $this->get(route('admin.test-orders'))->assertOk()->assertSee('data-blocked', false)->assertSee('In a shop payout: cannot be deleted');
+        $this->post(route('admin.test-orders.remove'), ['orders' => [$esim->order_id], 'confirm' => 'DELETE', 'include_paid' => '1'])
+            ->assertSessionHas('success', '0 orders deleted. Not deleted (in a shop payout): '.$esim->order->order_number.'.');
+        $this->assertSame(1, Order::count());
+
+        $support = User::factory()->create(['two_factor_enabled' => true]);
+        $support->roles()->attach(Role::firstOrCreate(['name' => 'support'], ['display_name' => 'Support'])->id);
+        $this->actingAs($support)->withSession(['2fa_passed' => true]);
+        $this->get(route('admin.test-orders'))->assertForbidden();
+        $this->post(route('admin.test-orders.remove'), ['orders' => [$esim->order_id], 'confirm' => 'DELETE', 'include_paid' => '1'])->assertForbidden();
+        $this->assertSame(1, Order::count());
+    }
+
     public function test_an_esim_order_with_no_slip_is_cancelled_and_never_issued(): void
     {
         $this->transferOnly();

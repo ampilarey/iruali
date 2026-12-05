@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Throwable;
 
@@ -179,6 +180,75 @@ class AiSettings
     public function unpaidLimit(): float
     {
         return round(max(0.0, (float) Setting::get('ai_unpaid_limit_mvr', self::UNPAID_LIMIT_MVR)), 2);
+    }
+
+    /** Listings a shop may make in a month; 0 means no limit. */
+    public function monthlyPerShop(): int
+    {
+        return max(0, (int) Setting::get('ai_monthly_per_shop', 0));
+    }
+
+    /** Products are looked up online after the label is read (it is the costliest step). */
+    public function webLookup(): bool
+    {
+        return (bool) Setting::get('ai_web_lookup', 1);
+    }
+
+    /*
+     * One shop's settings. Each is the shop's own value when an admin set one on the shop's page (Admin →
+     * Sellers → the shop → Listing helper), and the common setting above when it is empty.
+     */
+
+    /** The settings a shop can have of its own: column => what it is called on the admin pages. */
+    public const SHOP_SETTINGS = [
+        'ai_fee_mvr' => 'Fee per listing',
+        'ai_daily_limit' => 'Listings a day',
+        'ai_monthly_listings' => 'Listings a month',
+        'ai_unpaid_limit_mvr' => 'Unpaid fees limit',
+        'ai_photos_per_listing' => 'Photos per listing',
+        'ai_web_lookup' => 'Look products up online',
+    ];
+
+    public function feeFor(User $shop): float
+    {
+        return $shop->ai_fee_mvr !== null ? round(max(0.0, (float) $shop->ai_fee_mvr), 2) : $this->fee();
+    }
+
+    public function dailyFor(User $shop): int
+    {
+        return $shop->ai_daily_limit !== null ? max(1, (int) $shop->ai_daily_limit) : $this->dailyPerShop();
+    }
+
+    /** 0 means no limit. */
+    public function monthlyListingsFor(User $shop): int
+    {
+        return $shop->ai_monthly_listings !== null ? max(0, (int) $shop->ai_monthly_listings) : $this->monthlyPerShop();
+    }
+
+    /** 0 means no limit. */
+    public function unpaidLimitFor(User $shop): float
+    {
+        return $shop->ai_unpaid_limit_mvr !== null ? round(max(0.0, (float) $shop->ai_unpaid_limit_mvr), 2) : $this->unpaidLimit();
+    }
+
+    public function photosFor(User $shop): int
+    {
+        return $shop->ai_photos_per_listing !== null ? max(1, min(10, (int) $shop->ai_photos_per_listing)) : $this->photosPerListing();
+    }
+
+    public function webLookupFor(?User $shop): bool
+    {
+        return $shop !== null && $shop->ai_web_lookup !== null ? (bool) $shop->ai_web_lookup : $this->webLookup();
+    }
+
+    /**
+     * The settings this shop has of its own (not following the common ones), by column.
+     *
+     * @return list<string>
+     */
+    public function ownSettings(User $shop): array
+    {
+        return array_values(array_filter(array_keys(self::SHOP_SETTINGS), fn (string $column) => $shop->getAttribute($column) !== null));
     }
 
     /** What the admin page's status card says is missing, or null when the helper is working. */

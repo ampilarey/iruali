@@ -218,3 +218,12 @@ The helper no longer puts everything into the description. It fills:
 When writing fails, the label's facts still arrive as specification rows. One mark per form section says where
 it came from. The admin's "Made with the listing helper" page lists the rows with their source. Price and stock
 are still never filled, and a product made with the helper still waits for an admin.
+
+## Settings for one shop
+
+Every commercial and limit setting can be set for one shop on its page (Admin → Sellers → the shop → Listing
+helper → "This shop's own settings"): the fee per listing, listings a day, listings a month, the unpaid-fees
+limit, photos per listing, and whether products are looked up online. Free tries left can be topped up there
+too. An empty box follows the common setting in Admin → Listing helper (`AiSettings::feeFor()` and the other
+`...For()` methods). iruali's own shop can have limits of its own but never a fee. Common to every shop: the
+keys and the service, the main switch, "Other shops may use it" and the monthly spending limit in dollars.

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\AiListing;
 use App\Notifications\ListingDraftReady;
+use App\Services\Ai\AiSettings;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\ListingLookup;
 use App\Services\Ai\ListingReader;
@@ -58,7 +59,9 @@ class ReadListingPhotos implements ShouldQueue
 
         // Next: looked up online when it can be (Part 3), then written (Part 4); the shop sees the draft after that
         $listing->update(['read' => $read, 'draft' => $reader->draft($read), 'failure' => null]);
-        app(ListingLookup::class)->canRun($read) ? LookUpListing::dispatch($listing) : WriteListing::dispatch($listing);
+        // (the look-up can be switched off for every shop, or for this one: AiSettings::webLookupFor())
+        app(ListingLookup::class)->canRun($read) && app(AiSettings::class)->webLookupFor($listing->shop)
+            ? LookUpListing::dispatch($listing) : WriteListing::dispatch($listing);
     }
 
     public function failed(?Throwable $e): void

@@ -69,6 +69,11 @@
     @elseif(in_array($aiFound['skipped'] ?? null, ['failed', 'not found'], true))
         <p class="text-xs text-gray-600" data-ai-not-looked-up>{{ __('The product could not be looked up online, so everything here comes from the label.') }}</p>
     @endif
+    @if($aiListing->source_url && $aiWebPhotos === [])
+        <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-no-photos>{{ ($aiFound['no_photos'] ?? '') === 'refused'
+            ? __('The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.')
+            : __('No photos could be taken from the page. Upload your own photo as the main image below.') }}</p>
+    @endif
     @if($aiWebPhotos !== [])
         <fieldset data-ai-web-photos>
             <legend class="font-medium text-gray-900">{{ $aiListing->source_url ? __('Photos from the page you gave') : __('Photos from the maker\'s page') }}</legend>
@@ -83,6 +88,7 @@
                     </label>
                 @endforeach
             </div>
+            @error('ai_photos_allowed')<p class="mt-2 text-sm font-medium text-red-600" data-ai-photos-error>{{ $message }}</p>@enderror
             <label class="mt-2 flex items-start gap-2"><input type="checkbox" name="ai_photos_allowed" value="1" @checked(old('ai_photos_allowed')) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
                 <span class="text-xs text-gray-700">{{ __('I am allowed to use these photos (for example, the maker lets its sellers use them).') }}</span></label>
         </fieldset>

@@ -114,12 +114,62 @@ class ProductImportService
         if ($shopify = $this->shopify($page['url'], $page['body'])) {
             $details = $this->merge($shopify, $details);
         }
+        // Pages that do not publish their photos for search engines still show them: those are added after
+        $details['images'] = array_values(array_unique(array_merge($details['images'], self::shownImages($page['body'], $page['url']))));
         $text = self::words($page['body']);
         if (($details['name'] ?? '') === '' && mb_strlen($text) < 200) {
             throw new RuntimeException(__('We couldn\'t find a product on that page. Please check the link, or add the product from photos.'));
         }
 
         return ['url' => $page['url'], 'details' => $details, 'text' => $text];
+    }
+
+    /**
+     * The pictures a page shows (its img tags, also ones loaded late: data-src, the largest of a srcset), in
+     * page order, without the obvious non-product ones (logos, icons, flags, payment marks, tracking pixels).
+     * At most 20; the caller keeps only real, large pictures.
+     *
+     * @return list<string>
+     */
+    public static function shownImages(string $html, string $pageUrl): array
+    {
+        $doc = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $found = [];
+        foreach ($doc->getElementsByTagName('img') as $img) {
+            $src = '';
+            foreach (['data-zoom-image', 'data-large_image', 'data-src', 'data-original', 'data-lazy-src', 'src'] as $attribute) {
+                $src = trim($img->getAttribute($attribute));
+                if ($src !== '' && ! str_starts_with($src, 'data:')) {
+                    break;
+                }
+                $src = '';
+            }
+            $set = trim($img->getAttribute('srcset') ?: $img->getAttribute('data-srcset'));
+            if ($set !== '') {
+                $parts = array_filter(array_map('trim', explode(',', $set)));
+                $last = preg_split('/\s+/', (string) end($parts))[0] ?? ''; // the last is the largest
+                $src = $last !== '' ? $last : $src;
+            }
+            $width = (int) $img->getAttribute('width');
+            if ($src === '' || ($width > 0 && $width < 200)
+                || preg_match('#logo|icon|sprite|avatar|flag|payment|badge|banner|placeholder|pixel|spinner|loading|\.svg(\?|$)|\.gif(\?|$)#i', $src)) {
+                continue;
+            }
+            $absolute = SafeHttp::absolute($pageUrl, $src);
+            if (preg_match('#^https?://#i', $absolute) && ! in_array($absolute, $found, true)) {
+                $found[] = $absolute;
+            }
+            if (count($found) >= 20) {
+                break;
+            }
+        }
+
+        return $found;
     }
 
     /** A page's visible words: no scripts, styles or markup, spaces folded, the first 15,000 characters. */

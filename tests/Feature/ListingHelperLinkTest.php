@@ -30,7 +30,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
     {
         Http::fake([
             'www.philips.test/gc1740' => Http::response($this->page(), 200, ['Content-Type' => 'text/html']),
-            'www.philips.test/img/*' => Http::response(base64_decode(self::PNG), 200, ['Content-Type' => 'image/png']),
+            'www.philips.test/img/*' => Http::response((string) \Illuminate\Http\UploadedFile::fake()->image('photo.png', 800, 800)->get(), 200, ['Content-Type' => 'image/png']),
             '*' => Http::response('', 404),
         ]);
     }
@@ -108,9 +108,20 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
             'price' => 300, 'stock_quantity' => 3, 'reorder_point' => 1, 'has_variants' => 0,
         ] + $extra)->assertSessionHasNoErrors();
 
-        // Ticked photos without "I am allowed": none is used and they are deleted
+        // Ticked photos without "I am allowed": the shop is told, and nothing is saved or deleted yet
         $first = $this->give();
-        $save($first, 'LINK-1', ['ai_web_photos' => [0, 1]]);
+        $this->actingAs($this->shop)->from(route('seller.products.create', ['ai_listing' => $first->id]))->post(route('seller.products.store'), [
+            'ai_listing' => $first->id, 'name_en' => 'Steam iron', 'sku' => 'LINK-0', 'category_id' => $this->category->id,
+            'price' => 300, 'stock_quantity' => 3, 'reorder_point' => 1, 'has_variants' => 0, 'ai_web_photos' => [0, 1],
+        ])->assertSessionHasErrors('ai_photos_allowed');
+        $this->assertSame(0, Product::where('sku', 'LINK-0')->count());
+        foreach ($first->found['maker_photos'] as $path) {
+            Storage::disk('public')->assertExists($path);
+        }
+        $this->get(route('seller.products.create', ['ai_listing' => $first->id]))->assertSee('data-ai-photos-error', false);
+
+        // None ticked: none is used and they are deleted
+        $save($first, 'LINK-1', []);
         $product = Product::where('sku', 'LINK-1')->sole();
         $this->assertSame(0, $product->images()->count());
         $this->assertFalse((bool) $product->is_active, 'a helper product waits for an admin even in a trusted shop');
@@ -124,6 +135,30 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $product = Product::where('sku', 'LINK-2')->sole();
         $this->assertNotNull($product->main_image);
         $this->assertSame($second->id, $product->ai_listing_id);
+    }
+
+    public function test_photos_the_page_only_shows_are_found_and_small_or_marked_ones_are_left_out(): void
+    {
+        // No photos in the page's published product data: only img tags, one loaded late, with a logo and a thumbnail
+        $big = (string) \Illuminate\Http\UploadedFile::fake()->image('big.png', 800, 800)->get();
+        $small = (string) \Illuminate\Http\UploadedFile::fake()->image('small.png', 120, 120)->get();
+        $page = '<html><head><title>GC1740 Steam iron</title></head><body><img src="/assets/logo.png"><h1>Philips Steam Iron GC1740</h1>'
+            .'<img src="/media/front.png"><img src="data:image/gif;base64,R0lGOD" data-src="/media/side.png"><img src="/media/thumb.png" width="80"><img src="/media/tiny.png">'
+            .'<p>'.str_repeat('A light steam iron for everyday clothes. ', 10).'</p></body></html>';
+        Http::fake([
+            'www.philips.test/gc1740' => Http::response($page, 200, ['Content-Type' => 'text/html']),
+            'www.philips.test/media/tiny.png' => Http::response($small, 200, ['Content-Type' => 'image/png']),
+            'www.philips.test/media/*' => Http::response($big, 200, ['Content-Type' => 'image/png']),
+            '*' => Http::response('', 404),
+        ]);
+        $this->fake->answers = [$this->read(), $this->written()];
+
+        $listing = $this->give();
+
+        $this->assertCount(2, $listing->found['maker_photos'], 'front and side: not the logo, the thumbnail or the tiny one');
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'logo.png') || str_contains($request->url(), 'thumb.png'));
+        $this->assertNull($listing->found['no_photos']);
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()->assertSee('data-ai-web-photos', false)->assertDontSee('data-ai-no-photos', false);
     }
 
     public function test_a_page_that_cannot_be_read_or_is_not_a_product_fails_with_a_reason_and_no_fee(): void
@@ -159,6 +194,8 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->assertStringContainsString('https://blocked.test/item', $this->fake->searched[0]);
         $this->assertStringContainsString('200 ml water tank', $this->fake->sent[0]['messages'][0]['content'][0]['text']);
         $this->assertSame([], $listing->found['maker_photos'], 'no photos come this way');
+        $this->assertSame('refused', $listing->found['no_photos']);
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()->assertSee('data-ai-no-photos', false)->assertSee('no photos could be taken');
         $this->assertSame('web', $listing->draft['marks']['name_en']);
 
         // The search opened other sites only: nothing is guessed from them

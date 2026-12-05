@@ -79,6 +79,12 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request, ProductEditService $editor, ProductReviewService $review)
     {
+        // A listing-helper draft: photos from a web page were ticked, but not "I am allowed to use these photos".
+        // Said here, before anything is saved, instead of leaving the photos out without a word.
+        if ($request->filled('ai_listing') && array_filter((array) $request->input('ai_web_photos', []), 'is_numeric') !== [] && ! $request->boolean('ai_photos_allowed')) {
+            return back()->withInput()->withErrors(['ai_photos_allowed' => __('You ticked photos from the web page. Tick "I am allowed to use these photos" to use them, or untick the photos.')]);
+        }
+
         $product = new Product;
         $product->seller_id = CurrentShop::id();
         $product->is_active = false; // new listings wait for admin approval

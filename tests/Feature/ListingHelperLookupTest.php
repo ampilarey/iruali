@@ -185,11 +185,15 @@ class ListingHelperLookupTest extends TestCase
             'price' => 300, 'stock_quantity' => 3, 'reorder_point' => 1, 'has_variants' => 0,
         ] + $extra)->assertSessionHasNoErrors();
 
-        // Ticked photos, but no "I am allowed" tick: none is used, both are deleted
+        // Ticked photos, but no "I am allowed" tick: the shop is told and nothing is saved; with none ticked, none
+        // is used and both are deleted
         $first = $this->upload();
         $this->assertCount(2, $first->found['maker_photos']);
         $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $first->id]))->assertSee('data-ai-web-photos', false)->assertSee('name="ai_photos_allowed"', false);
-        $save($first, 'IRON-1', ['ai_web_photos' => [0, 1]]);
+        $this->post(route('seller.products.store'), ['ai_listing' => $first->id, 'ai_photos' => [0], 'name_en' => 'Steam iron', 'sku' => 'IRON-0', 'category_id' => $category,
+            'price' => 300, 'stock_quantity' => 3, 'reorder_point' => 1, 'has_variants' => 0, 'ai_web_photos' => [0, 1]])->assertSessionHasErrors('ai_photos_allowed');
+        $this->assertSame(0, Product::where('sku', 'IRON-0')->count());
+        $save($first, 'IRON-1', []);
         $this->assertSame(1, Product::where('sku', 'IRON-1')->sole()->images()->count());
         foreach ($first->found['maker_photos'] as $path) {
             Storage::disk('public')->assertMissing($path);

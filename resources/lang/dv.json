@@ -3986,5 +3986,8 @@
     "Try another link": "އެހެން ލިންކެއް ބައްލަވާ",
     "The helper could not finish reading that page. Try again in a few minutes, or add the product from photos.": "ހެލްޕަރަށް އެ ޞަފްޙާ ކިޔައި ނިންމޭކަށް ނެތް. މަދު މިނެޓްކޮޅެއްފަހުން އަލުން ބައްލަވާ، ނުވަތަ ފޮޓޯއިން ޕްރޮޑަކްޓް އިތުރުކުރައްވާ.",
     "The listing helper has read the page you gave. Check every field against the product, add the price and stock, and save. An admin approves the product before shoppers see it.": "ލިސްޓިންގ ހެލްޕަރު ތިޔަ ދެއްވި ޞަފްޙާ ކިޔައިފި. ކޮންމެ ގޮޅިއެއް ޕްރޮޑަކްޓާ އަޅާ ބައްލަވައި، އަގާއި ސްޓޮކް ޖައްސަވައި، ސޭވް ކުރައްވާ. ކަސްޓަމަރުންނަށް ފެނުމުގެ ކުރިން އެޑްމިނަކު ޕްރޮޑަކްޓް އެޕްރޫވް ކުރާނެ.",
-    "The product page could not be read": "ޕްރޮޑަކްޓްގެ ޞަފްޙާ ކިޔޭކަށް ނެތް"
+    "The product page could not be read": "ޕްރޮޑަކްޓްގެ ޞަފްޙާ ކިޔޭކަށް ނެތް",
+    "The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.": "ސައިޓުން އޭގެ ޞަފްޙާ ސީދާ ހުޅުވިޔަ ނުދިންތީ، ޕްރޮޑަކްޓް ކިޔުނީ އެހެން ގޮތަކަށް، އަދި ފޮޓޯއެއް ނެގޭކަށް ނެތް. ތިރީގައި މައި ފޮޓޯގެ ގޮތުގައި އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ކުރައްވާ.",
+    "No photos could be taken from the page. Upload your own photo as the main image below.": "ޞަފްޙާއިން ފޮޓޯއެއް ނެގޭކަށް ނެތް. ތިރީގައި މައި ފޮޓޯގެ ގޮތުގައި އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ކުރައްވާ.",
+    "You ticked photos from the web page. Tick \"I am allowed to use these photos\" to use them, or untick the photos.": "ވެބް ޞަފްޙާގެ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވާފައިވޭ. އެ ފޮޓޯތައް ބޭނުންކުރެއްވުމަށް \"މި ފޮޓޯތައް ބޭނުންކުރުމުގެ ހުއްދަ އަހަންނަށް އެބައޮތް\" ގައި ފާހަގަ ޖައްސަވާ، ނުވަތަ ފޮޓޯތަކުން ފާހަގަ ނައްތަވާ."
 }

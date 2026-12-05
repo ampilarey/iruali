@@ -70,6 +70,34 @@ class ListingHelperAdminTest extends TestCase
         $this->asAdmin()->get('/admin/settings')->assertOk()->assertSee(route('admin.listing-helper'), false)->assertSee('Claude and Gemini keys, who may use it, fees and limits');
     }
 
+    public function test_the_page_says_what_is_missing_for_the_own_shops_add_from_photos_button(): void
+    {
+        // Nothing set: three things missing, each with where to fix it
+        $page = $this->asAdmin()->get('/admin/listing-helper')->assertOk()->assertSee('data-own-shop-check="missing"', false);
+        $this->assertSame(3, substr_count($page->getContent(), 'data-own-check="missing"'));
+        $page->assertSee('Choose it in Admin')->assertDontSee('data-open-from-photos', false);
+
+        // Key saved, switched on, own shop chosen: ready; an admin who is not the shop is told to sign in as it
+        $this->saveKey();
+        \App\Models\Setting::set(['ai_enabled' => 1]);
+        $shop = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'iruali Direct', 'email' => 'shop@iruali.test', 'two_factor_enabled' => true, 'onboarding_completed_at' => now()]);
+        $shop->roles()->attach(Role::firstOrCreate(['name' => 'seller'], ['display_name' => 'Seller'])->id);
+        \App\Models\Setting::set(['own_shop_id' => $shop->id]);
+        \App\Support\OwnShop::flush();
+        $this->asAdmin()->get('/admin/listing-helper')->assertOk()->assertSee('data-own-shop-check="ready"', false)->assertDontSee('data-own-check="missing"', false)
+            ->assertSee('data-own-other-account', false)->assertSee('shop@iruali.test')->assertDontSee('data-open-from-photos', false);
+
+        // The shop's own account (also an admin) gets the button, and it is on its Products page
+        $shop->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        $this->asAdmin($shop->fresh())->get('/admin/listing-helper')->assertOk()->assertSee('data-open-from-photos', false)->assertDontSee('data-own-other-account', false);
+        $this->get(route('seller.products.index'))->assertOk()->assertSee('data-add-from-photos', false);
+
+        // The chosen shop stops being an approved shop: that line goes red
+        $shop->forceFill(['seller_approved' => false])->save();
+        \App\Support\OwnShop::flush();
+        $this->asAdmin()->get('/admin/listing-helper')->assertSee('data-own-shop-check="missing"', false)->assertSee('no longer an approved shop');
+    }
+
     public function test_other_staff_roles_cannot_open_or_change_it(): void
     {
         foreach (['support', 'finance', 'manager'] as $role) {

@@ -31,6 +31,41 @@
             @if($nextStep)<p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-helper-next>{{ $nextStep }}</p>@endif
         </div>
 
+        {{-- Why "Add from photos" does or does not show for iruali's own shop: each thing it needs, with where to fix it --}}
+        @php
+            $ownShop = \App\Support\OwnShop::get();
+            $ownChosen = (int) \App\Models\Setting::get('own_shop_id') > 0;
+            $serviceLabel = \App\Services\Ai\AiSettings::SERVICES[$current]['label'];
+            $ownChecks = [
+                [$s->enabled(), 'The helper is switched on', 'Tick "Switch the listing helper on" under Switch below, and save.'],
+                [$services[$current]['has_key'] && $services[$current]['status'] !== 'refused', 'There is a working '.$serviceLabel.' key',
+                    $services[$current]['has_key'] ? 'The '.$serviceLabel.' key was refused. Paste a new one under Keys below.' : 'The helper works with '.$serviceLabel.', and it has no key. Paste one under Keys below (a key for the other service is not enough), or choose the other service.'],
+                [$ownShop !== null, 'iruali\'s own shop is chosen'.($ownShop ? ': '.$ownShop->shopName() : ''),
+                    $ownChosen ? 'The shop chosen is no longer an approved shop. Approve it under Sellers, or choose another in Settings.' : 'Choose it in Admin → Settings, in the "iruali\'s own shop" list, and save.'],
+            ];
+            $ownReady = collect($ownChecks)->every(fn ($c) => $c[0]);
+            $isOwnAccount = $ownShop && (int) auth()->id() === (int) $ownShop->id;
+        @endphp
+        <div class="rounded-lg bg-white p-4 shadow sm:p-6" data-own-shop-check="{{ $ownReady ? 'ready' : 'missing' }}">
+            <p class="text-base font-semibold text-gray-900">"Add from photos" for iruali's own shop</p>
+            <ul class="mt-2 space-y-2 text-sm">
+                @foreach($ownChecks as [$ok, $label, $fix])
+                    <li class="flex items-start gap-2" data-own-check="{{ $ok ? 'ok' : 'missing' }}">
+                        <span class="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full {{ $ok ? 'bg-green-500' : 'bg-red-500' }}"></span>
+                        <span><span class="font-medium text-gray-900">{{ $label }}</span>@unless($ok)<span class="block text-gray-600">{{ $fix }}@if($loop->last) <a href="{{ route('admin.settings') }}" class="font-medium text-primary-700 underline">Open Settings</a>@endif</span>@endunless</span>
+                    </li>
+                @endforeach
+            </ul>
+            @if($ownReady)
+                <p class="mt-3 text-sm text-gray-700">Everything is set. The button "Add from photos" is in the Seller Centre of <strong>{{ $ownShop->shopName() }}</strong>, under Products.</p>
+                @if($isOwnAccount)
+                    <a href="{{ route('seller.products.from-photos') }}" class="mt-2 inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700" data-open-from-photos>Open "Add from photos"</a>
+                @else
+                    <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-own-other-account>You are signed in as {{ auth()->user()->name }}, which is not that shop's account, so you will not see the button. Sign in as the shop ({{ $ownShop->email ?: $ownShop->phone }}) or as one of its staff.</p>
+                @endif
+            @endif
+        </div>
+
         {{-- 1. Switch --}}
         <x-admin.fold title="Switch" id="helper-switch" :open="true">
             <form method="POST" action="{{ route('admin.listing-helper.switch') }}" class="space-y-3 text-sm">

@@ -22,6 +22,7 @@
         <div class="rounded-lg bg-white p-4 shadow sm:p-6">
             <p class="text-base font-semibold text-gray-900">{{ $product->getTranslation('name', 'en', false) }}</p>
             <p class="text-sm text-gray-600">{{ $product->seller?->shopName() }} · {{ $product->is_active ? 'Live' : 'Waiting for approval' }}</p>
+            @if($listing->source_url)<p class="mt-2 break-all text-xs text-gray-700" data-helper-source>Made from a link, not from photos: <a href="{{ $listing->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary-700 underline">{{ $listing->source_url }}</a></p>@endif
             <p class="mt-2 text-xs text-gray-500">The shop uploaded photos and the listing helper filled in the form; the shop checked it and added the price and stock. Compare the listing with what was read and found below before you approve it.</p>
         </div>
 

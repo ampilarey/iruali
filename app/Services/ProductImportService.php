@@ -97,6 +97,45 @@ class ProductImportService
     }
 
     /**
+     * A product page read without keeping anything: its details (parse()) and its words, for the listing
+     * helper to read the product from (App\Jobs\ReadListingLink).
+     *
+     * @return array{url: string, details: array{name: string, description: ?string, brand: ?string, price: ?float, currency: ?string, weight: ?float, images: list<string>, variants: list<array{attributes: array<string, string>, price: ?float}>}, text: string}
+     *
+     * @throws RuntimeException a message for the shop
+     */
+    public function page(string $url): array
+    {
+        $page = SafeHttp::get($url, self::MAX_PAGE_BYTES);
+        if ($page === null || ! str_contains($page['type'], 'html')) {
+            throw new RuntimeException(__('We couldn\'t read that page. Some shops block this; please add the product from photos, or fill it in yourself.'));
+        }
+        $details = $this->parse($page['body'], $page['url']);
+        if ($shopify = $this->shopify($page['url'], $page['body'])) {
+            $details = $this->merge($shopify, $details);
+        }
+        $text = self::words($page['body']);
+        if (($details['name'] ?? '') === '' && mb_strlen($text) < 200) {
+            throw new RuntimeException(__('We couldn\'t find a product on that page. Please check the link, or add the product from photos.'));
+        }
+
+        return ['url' => $page['url'], 'details' => $details, 'text' => $text];
+    }
+
+    /** A page's visible words: no scripts, styles or markup, spaces folded, the first 15,000 characters. */
+    public static function words(string $html): string
+    {
+        $html = preg_replace('#<(script|style|noscript|svg|template|iframe)\b[^>]*>.*?</\1>#is', ' ', $html) ?? '';
+        $html = preg_replace('#<!--.*?-->#s', ' ', $html) ?? '';
+        $text = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/div|/li|/tr|/h[1-6])\b[^>]*>#i', "\n", $html) ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace('/[^\P{C}\n]+/u', ' ', $text) ?? '';
+        $text = preg_replace('/[ \t\x{00A0}]+/u', ' ', $text) ?? '';
+        $text = preg_replace('/\s*\n\s*/u', "\n", $text) ?? '';
+
+        return mb_substr(trim($text), 0, 15000);
+    }
+
+    /**
      * The draft from the last import, or null.
      *
      * @return array{source_url: string, name: string, description: ?string, brand: ?string, price: ?float, currency: ?string, weight: ?float, variants: list<array{attributes: array<string, string>, price: ?float}>, images: list<string>}|null

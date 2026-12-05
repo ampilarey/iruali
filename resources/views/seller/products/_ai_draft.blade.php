@@ -20,8 +20,9 @@
         <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-restricted>{{ __('This may be a product iruali does not sell or must check first (:what). Read the Prohibited & Restricted Items list before you save it.', ['what' => $aiRestricted]) }}</p>
     @endif
     <div>
-        <h2 class="font-semibold text-gray-900">{{ __('Filled in from your photos') }}</h2>
-        <p class="mt-1 text-xs text-gray-600">{{ __('Check every field against the product: the helper can misread. Boxes it filled carry a mark. Add the price and stock yourself.') }}</p>
+        <h2 class="font-semibold text-gray-900">{{ $aiListing->source_url ? __('Filled in from the page you gave') : __('Filled in from your photos') }}</h2>
+        @if($aiListing->source_url)<p class="mt-1 break-all text-xs" data-ai-source-page><a href="{{ $aiListing->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary-700 underline" dir="ltr">{{ $aiListing->source_url }}</a></p>@endif
+        <p class="mt-1 text-xs text-gray-600">{{ $aiListing->source_url ? __('Check every field against the product in your hands: the page may be for another size or model. Boxes the helper filled carry a mark. Add the price and stock yourself.') : __('Check every field against the product: the helper can misread. Boxes it filled carry a mark. Add the price and stock yourself.') }}</p>
     </div>
     @php
         $aiFieldsFilled = (array) ($aiListing->draft['fields'] ?? []);
@@ -70,8 +71,10 @@
     @endif
     @if($aiWebPhotos !== [])
         <fieldset data-ai-web-photos>
-            <legend class="font-medium text-gray-900">{{ __('Photos from the maker\'s page') }}</legend>
-            <p class="text-xs text-gray-600">{{ __('From :site. They are added after your own photos, only if you tick them and confirm below.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
+            <legend class="font-medium text-gray-900">{{ $aiListing->source_url ? __('Photos from the page you gave') : __('Photos from the maker\'s page') }}</legend>
+            <p class="text-xs text-gray-600">{{ $aiListing->source_url
+                ? __('From :site. Tick the ones to use and confirm below; the first one ticked becomes the main image, unless you upload your own.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)])
+                : __('From :site. They are added after your own photos, only if you tick them and confirm below.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
             <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
                 @foreach($aiWebPhotos as $n => $path)
                     <label class="block cursor-pointer rounded-lg border border-gray-200 bg-white p-1">

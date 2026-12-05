@@ -30,7 +30,7 @@ class AiListing extends Model
     /** Private disk the photos are kept on until the product is saved. */
     public const DISK = 'local';
 
-    protected $fillable = ['seller_id', 'user_id', 'status', 'note', 'photos', 'read', 'found', 'draft', 'failure', 'product_id'];
+    protected $fillable = ['seller_id', 'user_id', 'status', 'note', 'photos', 'read', 'found', 'draft', 'failure', 'product_id', 'source_url'];
 
     // fee is set only by App\Services\Ai\AiFees
 
@@ -70,6 +70,6 @@ class AiListing extends Model
     {
         $name = trim((string) ($this->draft['name_en'] ?? $this->read['name'] ?? ''));
 
-        return $name !== '' ? $name : __('Product from photos');
+        return $name !== '' ? $name : ($this->source_url ? __('Product from a link') : __('Product from photos'));
     }
 }

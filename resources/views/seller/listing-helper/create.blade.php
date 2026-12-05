@@ -12,11 +12,17 @@
             <p class="text-sm text-gray-700">{{ __('Take or choose photos of one product. The listing helper reads the label and fills in the product form for you to check. You add the price and stock.') }}</p>
             <div>
                 <label for="photos" class="block text-sm font-medium text-gray-700">{{ __('Photos of the product') }}</label>
-                <input id="photos" name="photos[]" type="file" multiple required accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-gray-700 file:me-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-primary-50 file:px-4 file:py-2 file:font-semibold file:text-primary-700">
+                <input id="photos" name="photos[]" type="file" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-gray-700 file:me-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-primary-50 file:px-4 file:py-2 file:font-semibold file:text-primary-700">
                 <p class="mt-1 text-xs text-gray-500">{{ __('Up to :count photos, 8 MB each.', ['count' => $maxPhotos]) }}</p>
                 <p class="mt-1 hidden text-xs text-gray-600" data-photos-busy role="status">{{ __('Getting your photos ready…') }}</p>
                 @error('photos')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 @error('photos.*')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div class="rounded-lg border border-gray-200 bg-gray-50 p-3" data-from-link>
+                <label for="link" class="block text-sm font-medium text-gray-700">{{ __('Or paste a link to the product\'s page') }}</label>
+                <input id="link" name="link" type="url" inputmode="url" dir="ltr" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false" value="{{ old('link') }}" placeholder="https://" class="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500">
+                <p class="mt-1 text-xs text-gray-500">{{ __('The maker\'s page or a shop\'s page for this exact product. The helper reads it and writes the listing; the page\'s photos are offered to you, to use only if you are allowed to. Some sites refuse to be read: then use photos.') }}</p>
+                @error('link')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label for="note" class="block text-sm font-medium text-gray-700">{{ __('A note for the helper (optional)') }}</label>
@@ -45,7 +51,7 @@
                 <li>{{ __('Nothing is listed until you save the product and iruali approves it.') }}</li>
             </ul>
             <div class="flex flex-wrap items-center gap-3">
-                <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Read the photos') }}</button>
+                <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Make the listing') }}</button>
                 <a href="{{ route('seller.products.index') }}" class="text-sm text-gray-600 hover:underline">{{ __('Cancel') }}</a>
             </div>
         </form>

@@ -72,6 +72,24 @@ class ListingDrafts
     }
 
     /**
+     * A draft made from a product page (not from a label): everything it holds came from that page, so each
+     * mark that says "label" says "web", and each specification row points at the page.
+     *
+     * @param  array<string, mixed>  $draft
+     * @return array<string, mixed>
+     */
+    public static function fromPage(array $draft, string $url): array
+    {
+        $draft['marks'] = array_map(fn ($mark) => $mark === 'label' ? 'web' : $mark, (array) ($draft['marks'] ?? []));
+        $draft['spec_sources'] = array_map(
+            fn ($source) => in_array($source['from'] ?? 'label', ['label', 'web'], true) ? ['from' => 'web', 'url' => ($source['url'] ?? '') ?: $url] : $source,
+            array_values((array) ($draft['spec_sources'] ?? [])),
+        );
+
+        return $draft;
+    }
+
+    /**
      * Where the web differed from the label: the look-up's list and the writer's.
      *
      * @return list<array<string, string>>

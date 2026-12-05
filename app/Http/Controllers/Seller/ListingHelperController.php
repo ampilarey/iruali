@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ReadListingLink;
 use App\Jobs\ReadListingPhotos;
 use App\Models\AiListing;
 use App\Models\User;
@@ -72,12 +73,17 @@ class ListingHelperController extends Controller
         if ($mustAgree && ! $request->boolean('agree')) {
             return back()->withInput()->withErrors(['agree' => __('Please read what the listing helper costs and tick that you agree.')]);
         }
+        // Photos of the product, or the address of its page (then the page is read instead: ReadListingLink)
+        $link = trim((string) $request->input('link'));
+        $byLink = $link !== '' && ! $request->hasFile('photos');
         $request->validate([
-            'photos' => ['required', 'array', 'min:1', 'max:'.$max],
+            'link' => ['nullable', 'string', 'max:500', 'url:http,https'],
+            'photos' => [$byLink ? 'nullable' : 'required', 'array', 'min:1', 'max:'.$max],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.ListingPhotos::MAX_KB],
             'note' => ['nullable', 'string', 'max:200'],
         ], [
-            'photos.required' => __('Choose at least one photo of the product.'),
+            'photos.required' => __('Choose at least one photo of the product, or paste a link to its page.'),
+            'link.url' => __('Paste the full address of the product\'s page, starting with https://'),
             'photos.max' => __('Up to :count photos for one product.', ['count' => $max]),
             'photos.*.image' => __('Each file must be a photo (JPEG, PNG or WebP).'),
             'photos.*.mimes' => __('Each file must be a photo (JPEG, PNG or WebP).'),
@@ -108,7 +114,14 @@ class ListingHelperController extends Controller
             'user_id' => $request->user()->id,
             'status' => AiListing::READING,
             'note' => trim((string) $request->input('note')) ?: null,
+            'source_url' => $byLink ? $link : null,
         ]);
+        if ($byLink) {
+            $listing->update(['photos' => []]);
+            ReadListingLink::dispatch($listing);
+
+            return redirect()->route('seller.products.from-photos.show', $listing);
+        }
         $paths = $photos->store($listing, array_values((array) $request->file('photos')));
         if ($paths === []) {
             $photos->deleteAll($listing);

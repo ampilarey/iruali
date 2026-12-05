@@ -76,7 +76,9 @@ class ListingWriter
 
         $label = array_filter(array_intersect_key($read, ListingReader::FIELDS), fn ($v) => $v !== '');
         $facts = array_map(fn ($f) => ['about' => ListingLookup::FIELDS[$f['field']] ?? 'Details', 'text' => $f['value'], 'page' => $f['url']], (array) ($found['facts'] ?? []));
-        $prompt = "Read from the label:\n".json_encode($label, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+        // A draft from a link: what was read is the product's page, not a label (ReadListingLink)
+        $page = (string) ($listing->source_url ?? '');
+        $prompt = ($page !== '' ? "Read from the product's web page (".$page."); in specs and differences, \"label\" means this page:\n" : "Read from the label:\n").json_encode($label, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
             .($facts !== [] ? "\n\nFound online:\n".json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) : '')
             ."\n\n".($dhivehi ? 'Write the Dhivehi name, description and key points too.' : 'No Dhivehi: give "" for name_dv and description_dv, and no highlights_dv.');
 
@@ -133,7 +135,7 @@ class ListingWriter
             }
         }
 
-        return $draft;
+        return $page !== '' ? ListingDrafts::fromPage($draft, $page) : $draft;
     }
 
     /**
@@ -256,6 +258,12 @@ class ListingWriter
                     continue;
                 }
                 if (($source['from'] ?? '') === 'web' && in_array($source['url'] ?? '', $usedPages, true)) {
+                    continue;
+                }
+                // The combined "Specifications" line, once the writer has split it into rows of its own: every
+                // number in it is already in a row
+                preg_match_all('/\d+(?:[.,]\d+)?/', $row['value'], $numbers);
+                if ($key === 'specifications' && $numbers[0] !== [] && array_diff($numbers[0], preg_split('/[^\d.,]+/', $values, -1, PREG_SPLIT_NO_EMPTY) ?: []) === []) {
                     continue;
                 }
                 $rows[] = [$row['label'], $row['value'], $source];

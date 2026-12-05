@@ -1,0 +1,157 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AiListing;
+use App\Models\AiUsage;
+use App\Models\Product;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * The listing helper from a link: the shop pastes the address of the product's page instead of taking photos.
+ * The page is read safely, the helper reads the product from it, the page's photos are offered (used only
+ * with the tick), and everything is marked as from the web. Claude is never called and no real site is
+ * reached (FakeAssistant, Http::fake).
+ */
+class ListingHelperLinkTest extends ListingHelperLookupTest
+{
+    protected const PAGE = 'https://www.philips.test/gc1740';
+
+    protected function page(): string
+    {
+        return '<html><head><title>GC1740 Steam iron</title>'
+            .'<script type="application/ld+json">{"@type":"Product","name":"Philips Steam Iron GC1740","brand":{"name":"Philips"},"description":"A light steam iron.","image":["https://www.philips.test/img/a.png","https://www.philips.test/img/b.png"],"offers":{"price":"39.99","priceCurrency":"USD"}}</script>'
+            .'<style>.x{color:red}</style><script>var secret = "do not read me";</script></head>'
+            .'<body><nav>Home Irons Kettles</nav><h1>Philips Steam Iron GC1740</h1><table><tr><td>Power</td><td>2000 W</td></tr><tr><td>Water tank</td><td>200 ml</td></tr></table><p>Free delivery over $50</p></body></html>';
+    }
+
+    protected function fakeSite(): void
+    {
+        Http::fake([
+            'www.philips.test/gc1740' => Http::response($this->page(), 200, ['Content-Type' => 'text/html']),
+            'www.philips.test/img/*' => Http::response(base64_decode(self::PNG), 200, ['Content-Type' => 'image/png']),
+            '*' => Http::response('', 404),
+        ]);
+    }
+
+    protected function written(): array
+    {
+        return [
+            'description_en' => 'A light steam iron for everyday clothes.',
+            'highlights' => ['2000 W for quick heating'],
+            'specs' => [['label' => 'Power', 'value' => '2000 W', 'from' => 'label'], ['label' => 'Capacity', 'value' => '200 ml', 'from' => 'label']],
+            'in_the_box' => [], 'tags' => ['steam iron'], 'name_dv' => 'ފިލިޕްސް އަޔަން', 'description_dv' => 'ސްޓީމް އަޔަނެއް.', 'highlights_dv' => [], 'differences' => [],
+        ];
+    }
+
+    protected function give(array $form = []): AiListing
+    {
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), $form + ['link' => self::PAGE])->assertSessionHasNoErrors()->assertRedirect();
+
+        return AiListing::latest('id')->first();
+    }
+
+    public function test_a_link_makes_a_draft_from_the_page_marked_as_from_the_web(): void
+    {
+        $this->fakeSite();
+        $this->fake->answers = [$this->read(['specifications' => 'Power 2000 W, water tank 200 ml', 'origin' => '']), $this->written()];
+        $this->actingAs($this->shop)->get(route('seller.products.from-photos'))->assertOk()->assertSee('data-from-link', false)->assertSee('name="link"', false);
+
+        $listing = $this->give();
+
+        $this->assertSame([AiListing::READY, self::PAGE, []], [$listing->status, $listing->source_url, $listing->photos]);
+        $this->assertCount(0, $this->fake->searched, 'the page is the source: nothing more is searched');
+        $this->assertSame(['read', 'write'], AiUsage::orderBy('id')->pluck('step')->all());
+
+        // What the helper was sent: no pictures, the page's details and its words, not its scripts or styles
+        $sent = $this->fake->sent[0];
+        $this->assertCount(1, $sent['messages'][0]['content']);
+        $text = $sent['messages'][0]['content'][0]['text'];
+        $this->assertStringContainsString(self::PAGE, $text);
+        $this->assertStringContainsString('2000 W', $text);
+        $this->assertStringContainsString('"brand": "Philips"', $text);
+        $this->assertStringNotContainsString('do not read me', $text);
+        $this->assertStringNotContainsString('color:red', $text);
+        $this->assertStringNotContainsString('39.99', json_encode($listing->draft), 'the page\'s price is never used');
+
+        // Everything is from the web, each row pointing at the page; the page's photos are kept to offer
+        $draft = $listing->draft;
+        $this->assertSame('web', $draft['marks']['name_en']);
+        $this->assertSame([['label' => 'Power', 'value' => '2000 W'], ['label' => 'Capacity', 'value' => '200 ml'], ['label' => 'Model number', 'value' => 'GC1740']], $draft['fields']['specs']);
+        foreach ($draft['spec_sources'] as $source) {
+            $this->assertSame(['from' => 'web', 'url' => self::PAGE], $source);
+        }
+        $this->assertSame('ފިލިޕްސް އަޔަން', $draft['fields']['name_dv']);
+        $this->assertCount(2, $listing->found['maker_photos']);
+        $this->assertSame(self::PAGE, $listing->found['maker_url']);
+
+        $form = $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
+            ->assertSee('Filled in from the page you gave')->assertSee('data-ai-source-page', false)->assertSee('Photos from the page you gave')
+            ->assertSee('name="ai_photos_allowed"', false)->assertSee('data-spec-source="web"', false)->assertDontSee('data-spec-source="label"', false)
+            ->assertDontSee('Your photos')->assertSee('value="Philips Steam Iron GC1740"', false);
+        $html = $form->getContent();
+        $this->assertMatchesRegularExpression('/id="price"[^>]*value=""/', $html);
+        $this->assertMatchesRegularExpression('/id="stock_quantity"[^>]*value=""/', $html);
+    }
+
+    public function test_the_pages_photos_are_used_only_with_the_tick_and_the_product_waits_for_an_admin(): void
+    {
+        $this->fakeSite();
+        $this->shop->forceFill(['auto_approve_listings' => true])->save();
+        $this->fake->answers = [$this->read(), $this->written(), $this->read(), $this->written()];
+        $save = fn (AiListing $l, string $sku, array $extra) => $this->actingAs($this->shop)->post(route('seller.products.store'), [
+            'ai_listing' => $l->id, 'name_en' => 'Steam iron', 'sku' => $sku, 'category_id' => $this->category->id,
+            'price' => 300, 'stock_quantity' => 3, 'reorder_point' => 1, 'has_variants' => 0,
+        ] + $extra)->assertSessionHasNoErrors();
+
+        // Ticked photos without "I am allowed": none is used and they are deleted
+        $first = $this->give();
+        $save($first, 'LINK-1', ['ai_web_photos' => [0, 1]]);
+        $product = Product::where('sku', 'LINK-1')->sole();
+        $this->assertSame(0, $product->images()->count());
+        $this->assertFalse((bool) $product->is_active, 'a helper product waits for an admin even in a trusted shop');
+        foreach ($first->found['maker_photos'] as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+
+        // With the tick, the first one chosen is the main image
+        $second = $this->give();
+        $save($second, 'LINK-2', ['ai_web_photos' => [0, 1], 'ai_photos_allowed' => 1]);
+        $product = Product::where('sku', 'LINK-2')->sole();
+        $this->assertNotNull($product->main_image);
+        $this->assertSame($second->id, $product->ai_listing_id);
+    }
+
+    public function test_a_page_that_cannot_be_read_or_is_not_a_product_fails_with_a_reason_and_no_fee(): void
+    {
+        Http::fake(['blocked.test/*' => Http::response('Robot check', 403, ['Content-Type' => 'text/html'])]);
+        $blocked = $this->give(['link' => 'https://blocked.test/item']);
+        $this->assertSame(AiListing::FAILED, $blocked->status);
+        $this->assertStringContainsString('couldn\'t read that page', (string) $blocked->failure);
+        $this->assertCount(0, $this->fake->sent, 'nothing is sent to the helper for a page that cannot be read');
+        $this->assertNull($blocked->fee);
+
+        // The page opens but is not one product's page
+        $this->fakeSite();
+        $this->fake->answers = [$this->read(['is_product' => false, 'problem' => 'This page lists many products, not one.'])];
+        $many = $this->give();
+        $this->assertSame([AiListing::FAILED, 'This page lists many products, not one.'], [$many->status, $many->failure]);
+        $this->actingAs($this->shop)->get(route('seller.products.from-photos.show', $many))->assertOk()->assertSee('This page lists many products, not one.');
+    }
+
+    public function test_a_link_must_be_a_web_address_and_never_an_inside_one(): void
+    {
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['link' => 'not a link'])->assertSessionHasErrors('link');
+        $this->post(route('seller.products.from-photos.store'), ['link' => 'ftp://files.test/x'])->assertSessionHasErrors('link');
+        $this->post(route('seller.products.from-photos.store'), [])->assertSessionHasErrors('photos');
+        $this->assertSame(0, AiListing::count());
+
+        // An address inside the server's own network is refused by the safe fetch: nothing is requested
+        Http::fake();
+        $inside = $this->give(['link' => 'http://intranet.test/admin']);
+        $this->assertSame(AiListing::FAILED, $inside->status);
+        Http::assertNothingSent();
+        $this->assertCount(0, $this->fake->sent);
+    }
+}

@@ -243,3 +243,14 @@ keys and the service, the main switch, "Other shops may use it" and the monthly 
   listing number or a description of the packaging. Each row shows where it came from on the form.
 - **Dhivehi** is drafted with every listing whether or not the site's own Dhivehi switch is on; it has its own
   switch under Admin → Listing helper → Limits ("Write a Dhivehi draft").
+
+## From a link instead of photos
+
+On "Add from photos" a shop can paste the address of the product's page instead of taking photos
+(`ReadListingLink`). The page is fetched safely and read as "Import from a link" reads one
+(`ProductImportService::page()`: public addresses only, size and time limits); the helper reads the product
+from the page's details and words as it reads a label (`ListingReader::readPage()`), never its price; up to
+four of the page's photos are kept and offered, used only with the "I am allowed to use these photos" tick.
+The page is the source, so nothing more is searched, and every field and row is marked "from the web" with the
+page. The same fee, limits, approval and "price and stock stay empty" rules apply. A page that cannot be read
+(some sites refuse) or that is not one product's page fails with a reason and costs nothing.

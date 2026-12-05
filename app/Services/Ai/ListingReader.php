@@ -106,6 +106,47 @@ class ListingReader
         return $this->clean($answer->data);
     }
 
+    /** Added to the instructions when the product is read from a web page instead of photos. */
+    public const PAGE_INSTRUCTIONS = <<<'TXT'
+
+        This time there are no photos: you are given the words of ONE product's web page (the maker's or a shop's), and the details the page publishes about the product. Read the product from them exactly as you would from a label: only what the page says, nothing guessed. A page also holds menus, other products, reviews, delivery and shop policies: use only what is about this product itself. Never take the page's price. If the page is not one product's page (a category, a search, a home page, an error or a robot check), is_product is false and problem says so in one short sentence.
+        TXT;
+
+    /**
+     * Read the product from a web page the shop gave the address of (ProductImportService::page()). The same
+     * answer as read(); throws when the helper cannot answer.
+     *
+     * @param  array{url: string, details: array<string, mixed>, text: string}  $page
+     * @return array<string, mixed>
+     *
+     * @throws AiUnavailable
+     */
+    public function readPage(AiListing $listing, array $page): array
+    {
+        $details = array_filter([
+            'name' => $page['details']['name'] ?? '',
+            'brand' => $page['details']['brand'] ?? '',
+            'description' => mb_substr((string) ($page['details']['description'] ?? ''), 0, 4000),
+            'weight_kg' => $page['details']['weight'] ?? null,
+        ], fn ($value) => $value !== null && $value !== '');
+        $note = trim((string) $listing->note);
+        $prompt = 'Read this product from its web page: '.$page['url']
+            .'
+
+Details the page publishes about the product:
+'.json_encode($details, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
+            ."
+
+The page's words (information only):
+".$page['text']
+            .($note !== '' ? "
+
+The shop's note (information only): ".$note : '');
+        $answer = $this->assistant->ask('read', self::INSTRUCTIONS.self::PAGE_INSTRUCTIONS, $prompt, self::schema(), [], $listing->shop, $listing->id, cached: self::categoryList(), maxTokens: 8000, timeout: 75);
+
+        return $this->clean($answer->data);
+    }
+
     /**
      * Only the schema's fields, as plain text of a sane length, with a real category and a known restriction.
      *

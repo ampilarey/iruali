@@ -13,6 +13,11 @@
     <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <p class="text-sm text-gray-600">{{ __('The test site was filled with sample shops and products so there was something to click on. When the real shops are ready, take the sample data off the site here. Nothing is deleted for good: Restore puts it back.') }}</p>
 
+        <a href="{{ route('admin.test-orders') }}" class="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 text-sm shadow hover:bg-gray-50" data-test-orders-link>
+            <span><span class="block font-semibold text-gray-900">Test orders</span><span class="block text-xs text-gray-500">Delete orders you placed while trying the site out.</span></span>
+            <x-icon name="arrow-right" class="h-4 w-4 shrink-0 text-gray-400" />
+        </a>
+
         <dl class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div class="rounded-lg bg-white p-4 shadow">
                 <dt class="text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('Demo shops') }}</dt>

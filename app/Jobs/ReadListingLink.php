@@ -31,7 +31,7 @@ class ReadListingLink extends ReadListingPhotos
         $imports = app(ProductImportService::class);
 
         // The queued job has 85 seconds: the page (10), or a web search for it when the site refuses (30), the
-        // reading (40 to 60), and the photos only in what is left
+        // page's photos (20 at most, usually a second or two), and the reading in what is left
         $started = microtime(true);
         $viaSearch = false;
         try {
@@ -46,29 +46,13 @@ class ReadListingLink extends ReadListingPhotos
             $viaSearch = true;
         }
 
-        try {
-            $read = $reader->readPage($listing, $page, $viaSearch ? 40 : 60);
-        } catch (AiUnavailable $e) {
-            if ($e->retry && $this->attempts() < $this->tries) {
-                $this->release(60);
-
-                return;
-            }
-            $this->giveUp($listing, $e->getMessage());
-
-            return;
-        }
-        if (! $read['is_product']) {
-            $this->giveUp($listing, $read['problem'] !== '' ? $read['problem'] : __('No product could be read from that page. Check the link opens one product, or add it from photos.'), $read);
-
-            return;
-        }
-
-        // The page's own photos, offered to the shop (it must tick that it may use them)
+        // The page's own photos, offered to the shop (it must tick that it may use them). Taken before the page is
+        // read: reading can use up the job's time, and the photos take a second or two
         $photos = [];
+        $photosFrom = microtime(true);
         // Only real pictures of some size: a page also shows thumbnails and marks
         foreach (array_slice($page['details']['images'], 0, 16) as $src) {
-            if (count($photos) >= ListingLookup::MAX_PHOTOS || microtime(true) - $started > 68) {
+            if (count($photos) >= ListingLookup::MAX_PHOTOS || microtime(true) - $photosFrom > 20) {
                 break;
             }
             if (! ($path = $imports->downloadImage($src))) {
@@ -76,11 +60,32 @@ class ReadListingLink extends ReadListingPhotos
             }
             $size = @getimagesize(Storage::disk('public')->path($path));
             if ($size === false || min($size[0], $size[1]) < self::MIN_PHOTO_SIDE) {
-                Storage::disk('public')->delete($path);
+                $this->drop([$path]);
 
                 continue;
             }
             $photos[] = $path;
+        }
+
+        try {
+            $read = $reader->readPage($listing, $page, max(20, min(60, (int) (78 - (microtime(true) - $started)))));
+        } catch (AiUnavailable $e) {
+            if ($e->retry && $this->attempts() < $this->tries) {
+                $this->drop($photos); // taken again on the next try
+                $this->release(60);
+
+                return;
+            }
+            $this->drop($photos);
+            $this->giveUp($listing, $e->getMessage());
+
+            return;
+        }
+        if (! $read['is_product']) {
+            $this->drop($photos);
+            $this->giveUp($listing, $read['problem'] !== '' ? $read['problem'] : __('No product could be read from that page. Check the link opens one product, or add it from photos.'), $read);
+
+            return;
         }
 
         $draft = $reader->draft($read);
@@ -96,6 +101,12 @@ class ReadListingLink extends ReadListingPhotos
             'failure' => null,
         ]);
         WriteListing::dispatch($listing);
+    }
+
+    /** @param list<string> $photos stored paths that will not be offered after all */
+    protected function drop(array $photos): void
+    {
+        ListingLookup::deletePhotos(['maker_photos' => $photos]); // with the smaller copies made of each
     }
 
     /**

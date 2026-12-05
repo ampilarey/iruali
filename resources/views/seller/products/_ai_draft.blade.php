@@ -6,7 +6,9 @@
     $aiKept = array_map('intval', (array) old('ai_photos', range(0, max(0, $aiPhotoCount - 1))));
     $aiFound = (array) ($aiListing->found ?? []);
     $aiWebPhotos = array_values((array) ($aiFound['maker_photos'] ?? []));
-    $aiWebKept = array_map('intval', (array) old('ai_web_photos', []));
+    // From a link the page's photos are the only ones, so they start ticked (the shop still has to tick that it may
+    // use them: saving without that says so); maker photos beside the shop's own start unticked
+    $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiListing->source_url && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
     $aiFieldNames = \App\Services\Ai\ListingLookup::FIELDS;
     $aiDifferences = \App\Services\Ai\ListingDrafts::differences($aiListing);
     $aiRestricted = match ($aiRead['restricted'] ?? '') {

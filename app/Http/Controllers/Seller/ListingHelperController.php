@@ -43,13 +43,20 @@ class ListingHelperController extends Controller
         abort_unless((int) $listing->seller_id === (int) $this->shop()->id, 404);
     }
 
-    public function create(AiSettings $settings): View
+    /** "Add from a web page": the same form with a link box instead of the photo chooser. */
+    public function createFromPage(AiSettings $settings): View
+    {
+        return $this->create($settings, 'link');
+    }
+
+    public function create(AiSettings $settings, string $mode = 'photos'): View
     {
         $this->mustBeAllowed();
 
         $shop = $this->shop();
 
         return view('seller.listing-helper.create', [
+            'mode' => $mode,
             'maxPhotos' => $settings->photosFor($shop),
             // A shop that pays is shown the cost once, and agrees, before its first upload
             'mustAgree' => ! \App\Support\OwnShop::is($shop) && $shop->ai_listings_agreed_at === null,
@@ -73,17 +80,19 @@ class ListingHelperController extends Controller
         if ($mustAgree && ! $request->boolean('agree')) {
             return back()->withInput()->withErrors(['agree' => __('Please read what the listing helper costs and tick that you agree.')]);
         }
-        // Photos of the product, or the address of its page (then the page is read instead: ReadListingLink)
+        // Photos of the product ("Add from photos"), or the address of its page ("Add from a web page": the page is
+        // read instead, ReadListingLink). Each has a page of its own; the form says which it is.
         $link = trim((string) $request->input('link'));
-        $byLink = $link !== '' && ! $request->hasFile('photos');
+        $byLink = $request->input('mode') === 'link' || ($link !== '' && ! $request->hasFile('photos'));
         $request->validate([
-            'link' => ['nullable', 'string', 'max:500', 'url:http,https'],
+            'link' => [$byLink ? 'required' : 'nullable', 'string', 'max:500', 'url:http,https'],
             'photos' => [$byLink ? 'nullable' : 'required', 'array', 'min:1', 'max:'.$max],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.ListingPhotos::MAX_KB],
             'note' => ['nullable', 'string', 'max:200'],
         ], [
             'photos.required' => __('Choose at least one photo of the product, or paste a link to its page.'),
             'link.url' => __('Paste the full address of the product\'s page, starting with https://'),
+            'link.required' => __('Paste the full address of the product\'s page, starting with https://'),
             'photos.max' => __('Up to :count photos for one product.', ['count' => $max]),
             'photos.*.image' => __('Each file must be a photo (JPEG, PNG or WebP).'),
             'photos.*.mimes' => __('Each file must be a photo (JPEG, PNG or WebP).'),

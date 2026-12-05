@@ -32,12 +32,14 @@ class ListingDraftReady extends Notification implements ShouldQueue
 
         if ($this->listing->isReady()) {
             return $mail->subject(__('Your product draft is ready: :product', ['product' => $this->listing->title()]))
-                ->line(__('The listing helper has read your photos. Check every field, add the price and stock, and save. An admin approves the product before shoppers see it.'))
+                ->line($this->listing->source_url
+                    ? __('The listing helper has read the page you gave. Check every field against the product, add the price and stock, and save. An admin approves the product before shoppers see it.')
+                    : __('The listing helper has read your photos. Check every field, add the price and stock, and save. An admin approves the product before shoppers see it.'))
                 ->action(__('Check the draft'), $link);
         }
 
-        return $mail->subject(__('Your photos could not be read'))
+        return $mail->subject($this->listing->source_url ? __('The product page could not be read') : __('Your photos could not be read'))
             ->line((string) $this->listing->failure)
-            ->action(__('Try again'), route('seller.products.from-photos'));
+            ->action(__('Try again'), route($this->listing->source_url ? 'seller.products.from-page' : 'seller.products.from-photos'));
     }
 }

@@ -47,7 +47,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
 
     protected function give(array $form = []): AiListing
     {
-        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), $form + ['link' => self::PAGE])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), $form + ['mode' => 'link', 'link' => self::PAGE])->assertSessionHasNoErrors()->assertRedirect();
 
         return AiListing::latest('id')->first();
     }
@@ -56,7 +56,10 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
     {
         $this->fakeSite();
         $this->fake->answers = [$this->read(['specifications' => 'Power 2000 W, water tank 200 ml', 'origin' => '']), $this->written()];
-        $this->actingAs($this->shop)->get(route('seller.products.from-photos'))->assertOk()->assertSee('data-from-link', false)->assertSee('name="link"', false);
+        // A page of its own, with its own button; the photos page has no link box and the link page no photo chooser
+        $this->actingAs($this->shop)->get(route('seller.products.index'))->assertOk()->assertSee('data-add-from-page', false)->assertSee('data-add-from-photos', false);
+        $this->get(route('seller.products.from-page'))->assertOk()->assertSee('Add from a web page')->assertSee('name="link"', false)->assertDontSee('name="photos[]"', false);
+        $this->get(route('seller.products.from-photos'))->assertOk()->assertSee('name="photos[]"', false)->assertDontSee('name="link"', false);
 
         $listing = $this->give();
 
@@ -131,6 +134,10 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->assertStringContainsString('couldn\'t read that page', (string) $blocked->failure);
         $this->assertCount(0, $this->fake->sent, 'nothing is sent to the helper for a page that cannot be read');
         $this->assertNull($blocked->fee);
+        // The page says what failed in words about a page, not about photos, and offers both ways on
+        $this->actingAs($this->shop)->get(route('seller.products.from-photos.show', $blocked))->assertOk()->assertSee('data-failed-page', false)
+            ->assertSee('This page could not be read')->assertDontSee('These photos could not be read')
+            ->assertSee(route('seller.products.from-page'), false)->assertSee('https://blocked.test/item');
 
         // The page opens but is not one product's page
         $this->fakeSite();
@@ -140,11 +147,33 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->actingAs($this->shop)->get(route('seller.products.from-photos.show', $many))->assertOk()->assertSee('This page lists many products, not one.');
     }
 
+    public function test_a_page_the_site_refuses_is_read_through_the_assistants_web_search_without_photos(): void
+    {
+        Http::fake(['blocked.test/*' => Http::response('Robot check', 403, ['Content-Type' => 'text/html'])]);
+        $this->fake->searches = [['text' => 'The page is for the Philips Steam Iron GC1740. It lists 2000 W of power and a 200 ml water tank. Made in Indonesia.', 'sources' => [['url' => 'https://blocked.test/item', 'title' => 'GC1740']]]];
+        $this->fake->answers = [$this->read(['origin' => 'Indonesia']), $this->written()];
+
+        $listing = $this->give(['link' => 'https://blocked.test/item']);
+
+        $this->assertSame(AiListing::READY, $listing->status);
+        $this->assertStringContainsString('https://blocked.test/item', $this->fake->searched[0]);
+        $this->assertStringContainsString('200 ml water tank', $this->fake->sent[0]['messages'][0]['content'][0]['text']);
+        $this->assertSame([], $listing->found['maker_photos'], 'no photos come this way');
+        $this->assertSame('web', $listing->draft['marks']['name_en']);
+
+        // The search opened other sites only: nothing is guessed from them
+        $this->fake->searches = [['text' => 'I could not open that page. Another shop lists a Philips iron with 1800 W and a 180 ml tank.', 'sources' => [['url' => 'https://other-shop.test/iron', 'title' => 'Iron']]]];
+        $other = $this->give(['link' => 'https://blocked.test/item']);
+        $this->assertSame(AiListing::FAILED, $other->status);
+        $this->assertStringContainsString('couldn\'t read that page', (string) $other->failure);
+    }
+
     public function test_a_link_must_be_a_web_address_and_never_an_inside_one(): void
     {
-        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['link' => 'not a link'])->assertSessionHasErrors('link');
-        $this->post(route('seller.products.from-photos.store'), ['link' => 'ftp://files.test/x'])->assertSessionHasErrors('link');
-        $this->post(route('seller.products.from-photos.store'), [])->assertSessionHasErrors('photos');
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['mode' => 'link', 'link' => 'not a link'])->assertSessionHasErrors('link');
+        $this->post(route('seller.products.from-photos.store'), ['mode' => 'link', 'link' => 'ftp://files.test/x'])->assertSessionHasErrors('link');
+        $this->post(route('seller.products.from-photos.store'), ['mode' => 'link'])->assertSessionHasErrors('link');
+        $this->post(route('seller.products.from-photos.store'), ['mode' => 'photos'])->assertSessionHasErrors('photos');
         $this->assertSame(0, AiListing::count());
 
         // An address inside the server's own network is refused by the safe fetch: nothing is requested

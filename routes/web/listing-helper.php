@@ -30,6 +30,8 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
 // Seller Centre → Products → Add from photos (a 404 for a shop that may not use the helper)
 Route::middleware(['auth', 'role:seller'])->prefix('seller')->name('seller.')->group(function () {
     Route::get('/products/from-photos', [\App\Http\Controllers\Seller\ListingHelperController::class, 'create'])->name('products.from-photos');
+    // The same helper from the address of the product's page, on a page of its own
+    Route::get('/products/from-page', [\App\Http\Controllers\Seller\ListingHelperController::class, 'createFromPage'])->name('products.from-page');
     Route::post('/products/from-photos', [\App\Http\Controllers\Seller\ListingHelperController::class, 'store'])->name('products.from-photos.store')->middleware('throttle:20,60,seller.products.from-photos');
     Route::get('/products/from-photos/{listing}', [\App\Http\Controllers\Seller\ListingHelperController::class, 'show'])->name('products.from-photos.show');
     Route::get('/products/from-photos/{listing}/status', [\App\Http\Controllers\Seller\ListingHelperController::class, 'status'])->name('products.from-photos.status')->middleware('throttle:60,1,seller.products.from-photos.status');

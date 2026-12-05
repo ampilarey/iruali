@@ -3969,5 +3969,22 @@
     "Filled in from the page you gave": "ތިޔަ ދެއްވި ޞަފްޙާއިން ފުރާފައި",
     "Check every field against the product in your hands: the page may be for another size or model. Boxes the helper filled carry a mark. Add the price and stock yourself.": "ކޮންމެ ގޮޅިއެއް އަތުގައި ހުރި ޕްރޮޑަކްޓާ އަޅާ ބައްލަވާ: ޞަފްޙާއަކީ އެހެން ސައިޒެއްގެ ނުވަތަ މޮޑެލްއެއްގެ ޞަފްޙާއަކަށް ވެދާނެ. ހެލްޕަރު ފުރި ގޮޅިތަކުގައި ނިޝާނެއް ހުންނާނެ. އަގާއި ސްޓޮކް އަމިއްލައަށް ޖައްސަވާ.",
     "Product from a link": "ލިންކަކުން ހެދި ޕްރޮޑަކްޓް",
-    "From :site. Tick the ones to use and confirm below; the first one ticked becomes the main image, unless you upload your own.": ":site އިން. ބޭނުންކުރާ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވައި ތިރީގައި ކަށަވަރުކުރައްވާ؛ އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ނުކުރައްވާނަމަ، ފުރަތަމަ ފާހަގަޖެއްސި ފޮޓޯ މައި ފޮޓޯއަށް ވާނެ."
+    "From :site. Tick the ones to use and confirm below; the first one ticked becomes the main image, unless you upload your own.": ":site އިން. ބޭނުންކުރާ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވައި ތިރީގައި ކަށަވަރުކުރައްވާ؛ އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ނުކުރައްވާނަމަ، ފުރަތަމަ ފާހަގަޖެއްސި ފޮޓޯ މައި ފޮޓޯއަށް ވާނެ.",
+    "Add from a web page": "ވެބް ޞަފްޙާއަކުން އިތުރުކުރައްވާ",
+    "Paste the address of one product's page. The listing helper reads the page and fills in the product form for you to check. You add the price and stock.": "އެއް ޕްރޮޑަކްޓެއްގެ ޞަފްޙާގެ އެޑްރެސް ޕޭސްޓް ކުރައްވާ. ލިސްޓިންގ ހެލްޕަރު އެ ޞަފްޙާ ކިޔައި، ޗެކްކުރެއްވުމަށް ޕްރޮޑަކްޓް ފޯމް ފުރައިދޭނެ. އަގާއި ސްޓޮކް ޖައްސަވާނީ ތިޔަ ފަރާތުން.",
+    "Link to the product's page": "ޕްރޮޑަކްޓްގެ ޞަފްޙާގެ ލިންކް",
+    "The maker's page or a shop's page for this exact product: the same size and model.": "ހަމަ މި ޕްރޮޑަކްޓްގެ، އުފެއްދި ފަރާތުގެ ނުވަތަ ފިހާރައެއްގެ ޞަފްޙާ: އެއް ސައިޒާއި އެއް މޮޑެލް.",
+    "The page's photos are offered to you. Use them only if you are allowed to (for example, the maker lets its sellers use them).": "ޞަފްޙާގެ ފޮޓޯތައް ހުށަހަޅާނެ. ބޭނުންކުރައްވާނީ ހުއްދަ އޮތްނަމަ އެކަނި (މިސާލަކަށް، އުފެއްދި ފަރާތުން ވިއްކާ ފަރާތްތަކަށް ހުއްދަ ދީފައިވާނަމަ).",
+    "Some sites refuse to be read. If that happens, add the product from photos instead.": "ބައެއް ސައިޓްތައް ނުކިޔޭ. އެހެން ވެއްޖެނަމަ، ފޮޓޯއިން ޕްރޮޑަކްޓް އިތުރުކުރައްވާ.",
+    "Check the result against the product in your hands: a page may be for another size or model.": "ނަތީޖާ އަތުގައި ހުރި ޕްރޮޑަކްޓާ އަޅާ ބައްލަވާ: ޞަފްޙާއަކީ އެހެން ސައިޒެއްގެ ނުވަތަ މޮޑެލްއެއްގެ ޞަފްޙާއަކަށް ވެދާނެ.",
+    "Read the page": "ޞަފްޙާ ކިޔުއްވާ",
+    "Use photos instead": "އޭގެ ބަދަލުގައި ފޮޓޯ ބޭނުންކުރައްވާ",
+    "Use a link instead": "އޭގެ ބަދަލުގައި ލިންކެއް ބޭނުންކުރައްވާ",
+    "Reading the page…": "ޞަފްޙާ ކިޔަނީ…",
+    "This page could not be read": "މި ޞަފްޙާ ކިޔޭކަށް ނެތް",
+    "Try another page for the same product, or add it from photos.": "ހަމަ އެ ޕްރޮޑަކްޓްގެ އެހެން ޞަފްޙާއެއް ބައްލަވާ، ނުވަތަ ފޮޓޯއިން އިތުރުކުރައްވާ.",
+    "Try another link": "އެހެން ލިންކެއް ބައްލަވާ",
+    "The helper could not finish reading that page. Try again in a few minutes, or add the product from photos.": "ހެލްޕަރަށް އެ ޞަފްޙާ ކިޔައި ނިންމޭކަށް ނެތް. މަދު މިނެޓްކޮޅެއްފަހުން އަލުން ބައްލަވާ، ނުވަތަ ފޮޓޯއިން ޕްރޮޑަކްޓް އިތުރުކުރައްވާ.",
+    "The listing helper has read the page you gave. Check every field against the product, add the price and stock, and save. An admin approves the product before shoppers see it.": "ލިސްޓިންގ ހެލްޕަރު ތިޔަ ދެއްވި ޞަފްޙާ ކިޔައިފި. ކޮންމެ ގޮޅިއެއް ޕްރޮޑަކްޓާ އަޅާ ބައްލަވައި، އަގާއި ސްޓޮކް ޖައްސަވައި، ސޭވް ކުރައްވާ. ކަސްޓަމަރުންނަށް ފެނުމުގެ ކުރިން އެޑްމިނަކު ޕްރޮޑަކްޓް އެޕްރޫވް ކުރާނެ.",
+    "The product page could not be read": "ޕްރޮޑަކްޓްގެ ޞަފްޙާ ކިޔޭކަށް ނެތް"
 }

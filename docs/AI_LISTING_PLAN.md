@@ -246,7 +246,7 @@ keys and the service, the main switch, "Other shops may use it" and the monthly 
 
 ## From a link instead of photos
 
-On "Add from photos" a shop can paste the address of the product's page instead of taking photos
+Seller Centre → Products → "Add from a web page" (a page of its own, beside "Add from photos"): a shop pastes the address of the product's page instead of taking photos
 (`ReadListingLink`). The page is fetched safely and read as "Import from a link" reads one
 (`ProductImportService::page()`: public addresses only, size and time limits); the helper reads the product
 from the page's details and words as it reads a label (`ListingReader::readPage()`), never its price; up to
@@ -254,3 +254,7 @@ four of the page's photos are kept and offered, used only with the "I am allowed
 The page is the source, so nothing more is searched, and every field and row is marked "from the web" with the
 page. The same fee, limits, approval and "price and stock stay empty" rules apply. A page that cannot be read
 (some sites refuse) or that is not one product's page fails with a reason and costs nothing.
+When the site refuses the page to iruali's server, the assistant's own web search is asked to open that address
+and its notes stand in for the page's words (no photos come that way); if the search did not open that site
+itself, nothing is guessed from other pages and the draft fails with the reason. The waiting, failure and email
+wording speak of the page, not of photos.

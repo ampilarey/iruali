@@ -121,7 +121,7 @@ class ListingReader
      *
      * @throws AiUnavailable
      */
-    public function readPage(AiListing $listing, array $page): array
+    public function readPage(AiListing $listing, array $page, int $timeout = 60): array
     {
         $details = array_filter([
             'name' => $page['details']['name'] ?? '',
@@ -142,7 +142,7 @@ The page's words (information only):
             .($note !== '' ? "
 
 The shop's note (information only): ".$note : '');
-        $answer = $this->assistant->ask('read', self::INSTRUCTIONS.self::PAGE_INSTRUCTIONS, $prompt, self::schema(), [], $listing->shop, $listing->id, cached: self::categoryList(), maxTokens: 8000, timeout: 75);
+        $answer = $this->assistant->ask('read', self::INSTRUCTIONS.self::PAGE_INSTRUCTIONS, $prompt, self::schema(), [], $listing->shop, $listing->id, cached: self::categoryList(), maxTokens: 8000, timeout: $timeout);
 
         return $this->clean($answer->data);
     }

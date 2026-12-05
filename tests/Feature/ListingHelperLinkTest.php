@@ -91,7 +91,8 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
 
         $form = $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
             ->assertSee('Filled in from the page you gave')->assertSee('data-ai-source-page', false)->assertSee('Photos from the page you gave')
-            ->assertSee('name="ai_photos_allowed"', false)->assertSee('data-spec-source="web"', false)->assertDontSee('data-spec-source="label"', false)
+            ->assertSee('name="ai_photos_allowed"', false)->assertSee('name="ai_web_photos[]" value="0" checked', false)->assertSee('name="ai_web_photos[]" value="1" checked', false)
+            ->assertSee('data-spec-source="web"', false)->assertDontSee('data-spec-source="label"', false)
             ->assertDontSee('Your photos')->assertSee('value="Philips Steam Iron GC1740"', false);
         $html = $form->getContent();
         $this->assertMatchesRegularExpression('/id="price"[^>]*value=""/', $html);
@@ -179,6 +180,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->fake->answers = [$this->read(['is_product' => false, 'problem' => 'This page lists many products, not one.'])];
         $many = $this->give();
         $this->assertSame([AiListing::FAILED, 'This page lists many products, not one.'], [$many->status, $many->failure]);
+        $this->assertSame([], Storage::disk('public')->allFiles('products'), 'photos taken before the reading are deleted when it fails');
         $this->actingAs($this->shop)->get(route('seller.products.from-photos.show', $many))->assertOk()->assertSee('This page lists many products, not one.');
     }
 

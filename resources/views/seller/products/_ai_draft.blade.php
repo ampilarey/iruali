@@ -23,6 +23,15 @@
         <h2 class="font-semibold text-gray-900">{{ __('Filled in from your photos') }}</h2>
         <p class="mt-1 text-xs text-gray-600">{{ __('Check every field against the product: the helper can misread. Boxes it filled carry a mark. Add the price and stock yourself.') }}</p>
     </div>
+    @php
+        $aiFieldsFilled = (array) ($aiListing->draft['fields'] ?? []);
+        $aiNoDhivehi = ($aiFieldsFilled['name_dv'] ?? '') === '' && ($aiFieldsFilled['description_dv'] ?? '') === '';
+    @endphp
+    @if($aiNoDhivehi)
+        <p class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700" data-ai-no-dhivehi>{{ app(\App\Services\Ai\AiSettings::class)->writeDhivehi()
+            ? __('The Dhivehi name and description could not be written this time. Type them yourself, or leave them empty.')
+            : __('Dhivehi drafts are switched off for the listing helper, so the Dhivehi boxes are empty.') }}</p>
+    @endif
     @if($aiPhotoCount > 0)
         <fieldset>
             <legend class="font-medium text-gray-900">{{ __('Your photos') }}</legend>

@@ -109,9 +109,14 @@ class ListingHelperWriteTest extends TestCase
         $this->assertSame(['coconut oil', 'cooking oil', 'sri lanka'], Product::where('sku', 'OIL-500')->sole()->tags);
     }
 
-    public function test_with_dhivehi_switched_off_no_dhivehi_is_asked_for_or_used(): void
+    public function test_dhivehi_is_written_with_the_sites_dhivehi_off_and_not_with_the_helpers_own_switch_off(): void
     {
         Setting::set(['dhivehi_enabled' => 0]);
+        $this->fake->answers = [$this->read(), $this->written()];
+        $this->assertSame('ކާށިތެޔޮ 500 ml', $this->upload()->draft['fields']['name_dv']);
+        $this->fake->sent = [];
+
+        Setting::set(['ai_write_dhivehi' => 0]);
         $this->fake->answers = [$this->read(), $this->written()];
         $listing = $this->upload();
 

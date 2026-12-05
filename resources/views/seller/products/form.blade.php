@@ -101,7 +101,8 @@
                 </div>
                 <div>
                     <label for="flash_sale_ends_at" class="block text-sm font-medium text-gray-700">Sale ends <span class="font-normal text-gray-500">(optional, shows a countdown)</span></label>
-                    <input id="flash_sale_ends_at" name="flash_sale_ends_at" type="datetime-local" class="{{ $field }}" value="{{ old('flash_sale_ends_at', $product->flash_sale_ends_at?->format('Y-m-d\TH:i')) }}">
+                    {{-- min-w-0 and no native appearance: an iPhone draws a date box wider than its column otherwise --}}
+                    <input id="flash_sale_ends_at" name="flash_sale_ends_at" type="datetime-local" class="{{ $field }} min-w-0 max-w-full appearance-none" style="-webkit-appearance: none; min-width: 0; box-sizing: border-box;" value="{{ old('flash_sale_ends_at', $product->flash_sale_ends_at?->format('Y-m-d\TH:i')) }}">
                     <p class="mt-1 text-xs text-gray-500">Only used when a compare-at price is set.</p>
                 </div>
                 <div>

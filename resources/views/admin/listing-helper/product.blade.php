@@ -7,7 +7,7 @@
     $read = (array) ($listing->read ?? []);
     $found = (array) ($listing->found ?? []);
     $photoCount = count((array) $listing->photos);
-    $labels = ['name' => 'Name', 'brand' => 'Brand', 'model' => 'Model', 'size' => 'Size', 'variant' => 'Variety', 'barcode' => 'Barcode', 'origin' => 'Made in', 'ingredients' => 'Ingredients', 'specifications' => 'Specifications', 'warnings' => 'Warnings'];
+    $labels = ['name' => 'Name', 'brand' => 'Brand', 'model' => 'Model', 'size' => 'Size', 'variant' => 'Variety', 'barcode' => 'Barcode', 'origin' => 'Made in', 'ingredients' => 'Ingredients', 'specifications' => 'Specifications', 'warnings' => 'Warnings', 'expiry' => 'Expiry'];
     $fieldNames = \App\Services\Ai\ListingLookup::FIELDS;
     $differences = \App\Services\Ai\ListingDrafts::differences($listing);
     $specRows = \App\Services\Ai\ListingDrafts::specRows($listing);

@@ -227,3 +227,19 @@ limit, photos per listing, and whether products are looked up online. Free tries
 too. An empty box follows the common setting in Admin → Listing helper (`AiSettings::feeFor()` and the other
 `...For()` methods). iruali's own shop can have limits of its own but never a fee. Common to every shop: the
 keys and the service, the main switch, "Other shops may use it" and the monthly spending limit in dollars.
+
+## Cleaning what the web gives (after the first real listings)
+
+- **Found online** is cleaned before it is kept: a fact repeated by another page is kept once (the fuller one);
+  lines a shopper has no use for (the product's own barcode, who a marketplace lists as the manufacturer,
+  listing codes) are dropped. The catch-all "other" facts are shown to the shop but never become a row.
+- **"The web says something different"** is listed only when it really does: not when one side says the same
+  with more words ("150 ml" and "150 ml (5.1 oz)"), and not when a package's dimensions were filed as its size.
+  The writer also reports where a page's words differ from the label's ("Perfume" on the box, "Eau de Parfum"
+  online): the label's word is used and the difference is listed with its page.
+- **The packed weight** found online fills the product's weight box when the label gave none, marked "from the web".
+- **Expiry** is read from the label when printed and becomes an "Expiry" row.
+- **Key points** never repeat the product's name and never carry a warning; **rows** never hold a barcode, a
+  listing number or a description of the packaging. Each row shows where it came from on the form.
+- **Dhivehi** is drafted with every listing whether or not the site's own Dhivehi switch is on; it has its own
+  switch under Admin → Listing helper → Limits ("Write a Dhivehi draft").

@@ -136,6 +136,13 @@ class User extends Authenticatable implements HasLocalePreference
         'ai_listing_free_left' => 'integer',
         'ai_listings_requested_at' => 'datetime',
         'ai_listings_agreed_at' => 'datetime',
+        // The listing helper's settings for this shop; null follows the common setting (AiSettings::...For())
+        'ai_fee_mvr' => 'float',
+        'ai_daily_limit' => 'integer',
+        'ai_monthly_listings' => 'integer',
+        'ai_unpaid_limit_mvr' => 'float',
+        'ai_photos_per_listing' => 'integer',
+        'ai_web_lookup' => 'boolean',
         'preorders_allowed_at' => 'datetime',
         'coming_soon_allowed' => 'boolean',
         'coming_soon_allowed_at' => 'datetime',

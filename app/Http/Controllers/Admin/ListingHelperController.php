@@ -60,7 +60,7 @@ class ListingHelperController extends Controller
 
         return view('admin.listing-helper.index', [
             'listings' => $listings,
-            'allowedShops' => User::where('ai_listings_allowed', true)->orderBy('business_name')->get(['id', 'name', 'business_name', 'ai_listing_free_left', 'is_seller', 'seller_approved', 'status']),
+            'allowedShops' => User::where('ai_listings_allowed', true)->orderBy('business_name')->get(),
             'askingShops' => User::where('ai_listings_allowed', false)->whereNotNull('ai_listings_requested_at')->orderByDesc('ai_listings_requested_at')->get(['id', 'name', 'business_name', 'ai_listings_requested_at']),
             's' => $this->settings,
             'services' => $services,
@@ -201,6 +201,44 @@ class ListingHelperController extends Controller
     }
 
     /**
+     * One shop's own listing-helper settings, from the shop's admin page. An empty box clears the shop's own
+     * value, so the shop follows the common setting again. iruali's own shop pays no fee, so its fee, free
+     * tries and unpaid limit are not taken.
+     */
+    public function saveShopSettings(Request $request, User $seller): RedirectResponse
+    {
+        abort_unless($seller->is_seller, 404);
+        $data = $request->validate([
+            'ai_fee_mvr' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'ai_daily_limit' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'ai_monthly_listings' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'ai_unpaid_limit_mvr' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'ai_photos_per_listing' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'ai_web_lookup' => ['nullable', 'in:1,0'],
+            'ai_listing_free_left' => ['nullable', 'integer', 'min:0', 'max:100000'],
+        ]);
+        $own = \App\Support\OwnShop::is($seller);
+        $values = [];
+        foreach (array_keys(AiSettings::SHOP_SETTINGS) as $column) {
+            $typed = $data[$column] ?? null;
+            $values[$column] = $typed === null || $typed === '' ? null : ($column === 'ai_web_lookup' ? (bool) (int) $typed : $typed + 0);
+        }
+        if ($own) {
+            $values['ai_fee_mvr'] = $values['ai_unpaid_limit_mvr'] = null;
+        } elseif (($data['ai_listing_free_left'] ?? null) !== null) {
+            $values['ai_listing_free_left'] = (int) $data['ai_listing_free_left'];
+        }
+        $before = $seller->only(array_keys($values));
+        $seller->forceFill($values)->save();
+        $changed = array_keys(array_filter($values, fn ($value, $column) => $before[$column] != $value || ($before[$column] === null) !== ($value === null), ARRAY_FILTER_USE_BOTH));
+        if ($changed !== []) {
+            Audit::record('seller.listing_helper_settings', $seller, ['business_name' => $seller->business_name, 'changed' => $changed, 'values' => array_intersect_key($values, array_flip($changed))]);
+        }
+
+        return back()->with('success', 'The listing helper settings for '.$seller->shopName().' are saved. Empty boxes follow the common settings.');
+    }
+
+    /**
      * "Made with the listing helper" for one product (docs/AI_LISTING_BUILD.md, Part 4): the shop's photos,
      * what was read, each fact found online with its page, where the product's photos came from, any
      * restricted mark and any difference between the label and the web.
@@ -238,7 +276,12 @@ class ListingHelperController extends Controller
             'ai_monthly_limit_usd' => ['required', 'numeric', 'min:0', 'max:100000'],
             'ai_daily_per_shop' => ['required', 'integer', 'min:1', 'max:1000'],
             'ai_photos_per_listing' => ['required', 'integer', 'min:1', 'max:10'],
+            'ai_monthly_per_shop' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
+            'ai_web_lookup' => ['sometimes', 'boolean'],
         ]);
+        if ($request->has('ai_web_lookup')) {
+            $data['ai_web_lookup'] = $request->boolean('ai_web_lookup') ? 1 : 0;
+        }
         Setting::set($data);
         Audit::record('settings.listing_helper', null, ['changed' => array_keys($data)]);
 

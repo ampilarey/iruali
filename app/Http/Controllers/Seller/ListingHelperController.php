@@ -49,11 +49,11 @@ class ListingHelperController extends Controller
         $shop = $this->shop();
 
         return view('seller.listing-helper.create', [
-            'maxPhotos' => $settings->photosPerListing(),
+            'maxPhotos' => $settings->photosFor($shop),
             // A shop that pays is shown the cost once, and agrees, before its first upload
             'mustAgree' => ! \App\Support\OwnShop::is($shop) && $shop->ai_listings_agreed_at === null,
             'isOwner' => (int) auth()->id() === (int) $shop->id,
-            'fee' => $settings->fee(),
+            'fee' => $settings->feeFor($shop),
             'freeLeft' => (int) $shop->ai_listing_free_left,
             'isOwnShop' => \App\Support\OwnShop::is($shop),
             'recent' => AiListing::where('seller_id', $this->shop()->id)->whereIn('status', [AiListing::READING, AiListing::READY, AiListing::FAILED])->latest('id')->limit(10)->get(),
@@ -63,7 +63,7 @@ class ListingHelperController extends Controller
     public function store(Request $request, AiSettings $settings, AiBudget $budget, ListingPhotos $photos, AiFees $fees): RedirectResponse
     {
         $this->mustBeAllowed();
-        $max = $settings->photosPerListing();
+        $max = $settings->photosFor($this->shop());
         $mustAgree = ! \App\Support\OwnShop::is($this->shop()) && $this->shop()->ai_listings_agreed_at === null;
         // Only the shop's owner agrees to what it costs; staff can use it once the owner has
         if ($mustAgree && (int) $request->user()->id !== (int) $this->shop()->id) {
@@ -86,11 +86,15 @@ class ListingHelperController extends Controller
 
         $shop = $this->shop();
         $today = AiListing::where('seller_id', $shop->id)->where('created_at', '>=', now()->startOfDay())->count();
-        if ($today >= $settings->dailyPerShop()) {
-            return back()->withErrors(['photos' => __('Your shop has used the listing helper :count times today, the most for one day. Try again tomorrow, or add the product yourself.', ['count' => $settings->dailyPerShop()])]);
+        if ($today >= $settings->dailyFor($shop)) {
+            return back()->withErrors(['photos' => __('Your shop has used the listing helper :count times today, the most for one day. Try again tomorrow, or add the product yourself.', ['count' => $settings->dailyFor($shop)])]);
+        }
+        $monthly = $settings->monthlyListingsFor($shop);
+        if ($monthly > 0 && AiListing::where('seller_id', $shop->id)->where('created_at', '>=', now()->startOfMonth())->count() >= $monthly) {
+            return back()->withErrors(['photos' => __('Your shop has used the listing helper :count times this month, the most for one month. It works again on the 1st; meanwhile, add the product yourself.', ['count' => $monthly])]);
         }
         if ($fees->overUnpaidLimit($shop)) {
-            return back()->withErrors(['photos' => __('Your listing helper fees not yet taken from a payout have reached :limit. It works again after your next payout.', ['limit' => \App\Support\Money::format($settings->unpaidLimit())])]);
+            return back()->withErrors(['photos' => __('Your listing helper fees not yet taken from a payout have reached :limit. It works again after your next payout.', ['limit' => \App\Support\Money::format($settings->unpaidLimitFor($shop))])]);
         }
         if (! $budget->allows($shop)) {
             return back()->withErrors(['photos' => __('The listing helper has reached its limit for this month. It works again on the 1st; meanwhile, add the product yourself.')]);

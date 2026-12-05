@@ -142,6 +142,12 @@
                     <input id="ai_daily_per_shop" name="ai_daily_per_shop" type="number" min="1" max="1000" value="{{ old('ai_daily_per_shop', $s->dailyPerShop()) }}" class="{{ $field }}"></div>
                 <div><label for="ai_photos_per_listing" class="block font-medium text-gray-700">Photos per listing</label>
                     <input id="ai_photos_per_listing" name="ai_photos_per_listing" type="number" min="1" max="10" value="{{ old('ai_photos_per_listing', $s->photosPerListing()) }}" class="{{ $field }}"></div>
+                <div><label for="ai_monthly_per_shop" class="block font-medium text-gray-700">Listings per shop per month</label>
+                    <input id="ai_monthly_per_shop" name="ai_monthly_per_shop" type="number" min="0" max="100000" value="{{ old('ai_monthly_per_shop', $s->monthlyPerShop()) }}" class="{{ $field }}">
+                    <p class="mt-1 text-xs text-gray-500">0 means no limit.</p></div>
+                <label class="flex items-start gap-2"><input type="hidden" name="ai_web_lookup" value="0"><input type="checkbox" name="ai_web_lookup" value="1" @checked(old('ai_web_lookup', $s->webLookup())) class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600">
+                    <span><span class="font-medium text-gray-900">Look products up online</span><span class="block text-xs text-gray-500">After the label is read, search the web for the product's facts and the maker's photos. It is the costliest step; off, a listing is made from the label alone.</span></span></label>
+                <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">These are the common settings. A shop can have its own on its page (Admin → Sellers → the shop → Listing helper); a shop with none follows these.</p>
                 <button class="{{ $button }}">Save</button>
             </form>
         </x-admin.fold>
@@ -177,7 +183,8 @@
                 <h3 class="font-semibold text-gray-900">Shops allowed</h3>
                 <ul class="mt-1 divide-y divide-gray-100">
                     @forelse($allowedShops as $shop)
-                        <li class="flex items-center justify-between gap-3 py-2"><a href="{{ route('admin.sellers.performance', $shop) }}" class="min-w-0 truncate font-medium text-primary-700 hover:underline">{{ $shop->business_name ?: $shop->name }}</a><span class="shrink-0 text-xs text-gray-500">{{ $shop->ai_listing_free_left }} free left</span></li>
+                        <li class="flex items-center justify-between gap-3 py-2"><a href="{{ route('admin.sellers.performance', $shop) }}" class="min-w-0 truncate font-medium text-primary-700 hover:underline">{{ $shop->business_name ?: $shop->name }}</a><span class="shrink-0 text-end text-xs text-gray-500">MVR {{ number_format($s->feeFor($shop), 2) }} · {{ $shop->ai_listing_free_left }} free left
+                            @if($s->ownSettings($shop) !== [])<span class="block font-medium text-primary-700" data-own-settings>Own settings: {{ count($s->ownSettings($shop)) }}</span>@endif</span></li>
                     @empty
                         <li class="py-2 text-gray-500">None yet.</li>
                     @endforelse

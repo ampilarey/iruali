@@ -20,6 +20,8 @@ Route::middleware(['auth', 'staff', 'staff.2fa'])->prefix('admin')->name('admin.
     // Section 6: other shops and the fee; a shop allowed or not (from the shop's admin page)
     Route::put('/listing-helper/shops', [ListingHelperController::class, 'saveShops'])->name('listing-helper.shops');
     Route::post('/listing-helper/shops/{seller}', [ListingHelperController::class, 'allowShop'])->name('listing-helper.shop')->whereNumber('seller');
+    // One shop's own fee and limits (empty follows the common setting)
+    Route::put('/listing-helper/shops/{seller}/settings', [ListingHelperController::class, 'saveShopSettings'])->name('listing-helper.shop.settings')->whereNumber('seller');
     // What the helper read and found for a product, for the admin who approves it
     Route::get('/listing-helper/products/{product}', [ListingHelperController::class, 'product'])->name('listing-helper.product');
     Route::get('/listing-helper/drafts/{listing}/photos/{n}', [ListingHelperController::class, 'photo'])->name('listing-helper.photo')->whereNumber('n');

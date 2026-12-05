@@ -126,6 +126,32 @@ class ListingHelperLookupTest extends TestCase
         $this->assertSame(3, (int) AiUsage::where('step', 'lookup')->sum('searches'));
     }
 
+    public function test_the_look_up_can_be_switched_off_for_every_shop_or_for_one(): void
+    {
+        // Off for every shop: nothing is searched, and the draft is made from the label alone
+        Setting::set(['ai_web_lookup' => 0]);
+        $this->fake->answers = [$this->read()];
+        $this->fake->searches = [$this->search()];
+        $listing = $this->upload();
+        $this->assertSame(AiListing::READY, $listing->status);
+        $this->assertCount(0, $this->fake->searched);
+        $this->assertNull($listing->found);
+
+        // On for this shop alone
+        $this->shop->forceFill(['ai_web_lookup' => true])->save();
+        $this->fake->answers = [$this->read(), $this->shaped([])];
+        $this->fake->searches = [$this->search()];
+        $this->upload();
+        $this->assertCount(1, $this->fake->searched);
+
+        // On for every shop, off for this one
+        Setting::set(['ai_web_lookup' => 1]);
+        $this->shop->forceFill(['ai_web_lookup' => false])->save();
+        $this->fake->answers = [$this->read()];
+        $this->upload();
+        $this->assertCount(1, $this->fake->searched, 'no new search');
+    }
+
     public function test_the_label_wins_and_the_difference_is_listed(): void
     {
         Http::fake(['*' => Http::response('', 404)]);

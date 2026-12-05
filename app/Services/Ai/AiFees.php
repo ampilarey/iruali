@@ -38,7 +38,7 @@ class AiFees
 
                 return;
             }
-            $fee = $this->settings->fee();
+            $fee = $this->settings->feeFor($shop); // the shop's own fee when it has one
             if ($fee > 0) {
                 SellerAdjustment::create([
                     'seller_id' => $shop->id,
@@ -60,7 +60,7 @@ class AiFees
     /** Whether unpaid fees stop new uploads for this shop. */
     public function overUnpaidLimit(User $shop): bool
     {
-        $limit = $this->settings->unpaidLimit();
+        $limit = $this->settings->unpaidLimitFor($shop);
 
         return $limit > 0 && ! OwnShop::is($shop) && $this->unpaid($shop) >= $limit;
     }

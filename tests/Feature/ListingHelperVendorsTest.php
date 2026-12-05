@@ -243,6 +243,85 @@ class ListingHelperVendorsTest extends TestCase
         $this->get(route('policies.privacy'))->assertOk()->assertSee('photos of products being listed, so their labels can be read');
     }
 
+    public function test_a_shop_follows_the_common_settings_until_it_is_given_its_own(): void
+    {
+        $settings = app(AiSettings::class);
+        Setting::set(['ai_daily_per_shop' => 30, 'ai_photos_per_listing' => 6, 'ai_monthly_per_shop' => 0, 'ai_web_lookup' => 1]);
+        $this->allow($this->vendor);
+        $other = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Island Mart']);
+
+        // Nothing of its own: everything follows the common settings
+        $this->assertSame([10.0, 30, 0, 25.0, 6, true], [$settings->feeFor($this->vendor), $settings->dailyFor($this->vendor), $settings->monthlyListingsFor($this->vendor), $settings->unpaidLimitFor($this->vendor), $settings->photosFor($this->vendor), $settings->webLookupFor($this->vendor)]);
+        $this->assertSame([], $settings->ownSettings($this->vendor));
+        $this->asAdmin()->get(route('admin.sellers.performance', $this->vendor))->assertOk()->assertSee('data-helper-shop-settings', false)
+            ->assertSee('follows the common settings')->assertSee('placeholder="Common: 10.00"', false);
+
+        // Its own fee (free), limits, photos and no look-up; free tries topped up
+        $this->put(route('admin.listing-helper.shop.settings', $this->vendor), [
+            'ai_fee_mvr' => '0', 'ai_daily_limit' => '2', 'ai_monthly_listings' => '3', 'ai_unpaid_limit_mvr' => '', 'ai_photos_per_listing' => '3', 'ai_web_lookup' => '0', 'ai_listing_free_left' => '7',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $vendor = $this->vendor->fresh();
+        $this->assertSame([0.0, 2, 3, 25.0, 3, false, 7], [$settings->feeFor($vendor), $settings->dailyFor($vendor), $settings->monthlyListingsFor($vendor), $settings->unpaidLimitFor($vendor), $settings->photosFor($vendor), $settings->webLookupFor($vendor), $vendor->ai_listing_free_left]);
+        $this->assertSame(['ai_fee_mvr', 'ai_daily_limit', 'ai_monthly_listings', 'ai_photos_per_listing', 'ai_web_lookup'], $settings->ownSettings($vendor));
+        $this->assertSame(10.0, $settings->feeFor($other), 'another shop is not touched');
+        $this->assertSame(1, \App\Models\AuditLog::where('action', 'seller.listing_helper_settings')->count());
+        $this->asAdmin()->get(route('admin.sellers.performance', $vendor))->assertSee('5 of its own');
+        $this->get(route('admin.listing-helper'))->assertOk()->assertSee('data-own-settings', false)->assertSee('Own settings: 5');
+
+        // The common settings change: the shop keeps its own, the rest follow
+        Setting::set(['ai_fee_mvr' => 20, 'ai_unpaid_limit_mvr' => 50]);
+        $this->assertSame([0.0, 50.0], [$settings->feeFor($vendor), $settings->unpaidLimitFor($vendor)]);
+        $this->assertSame(20.0, $settings->feeFor($other));
+
+        // Emptied boxes go back to the common settings
+        $this->asAdmin()->put(route('admin.listing-helper.shop.settings', $vendor), ['ai_fee_mvr' => '', 'ai_daily_limit' => '', 'ai_monthly_listings' => '', 'ai_unpaid_limit_mvr' => '', 'ai_photos_per_listing' => '', 'ai_web_lookup' => ''])->assertSessionHasNoErrors();
+        $vendor->refresh();
+        $this->assertSame([], $settings->ownSettings($vendor));
+        $this->assertSame([20.0, 30, 6, true, 7], [$settings->feeFor($vendor), $settings->dailyFor($vendor), $settings->photosFor($vendor), $settings->webLookupFor($vendor), $vendor->ai_listing_free_left]);
+    }
+
+    public function test_a_shops_own_fee_and_limits_are_what_it_is_charged_and_held_to(): void
+    {
+        Setting::set(['ai_free_tries' => 0, 'ai_unpaid_limit_mvr' => 0]);
+        $this->allow($this->vendor);
+        $this->asAdmin()->put(route('admin.listing-helper.shop.settings', $this->vendor), ['ai_fee_mvr' => '4.50', 'ai_daily_limit' => '2', 'ai_photos_per_listing' => '1'])->assertSessionHasNoErrors();
+        $this->vendor->refresh();
+
+        // Its own fee on the page and on the charge
+        $this->actingAs($this->vendor)->get(route('seller.products.from-photos'))->assertOk()->assertSee('MVR 4.50')->assertSee('Up to 1 photos');
+        $this->queue(2);
+        $this->upload($this->vendor)->assertRedirect();
+        $this->assertSame(4.5, (float) AiListing::latest('id')->first()->fee);
+        $this->assertSame(-4.5, (float) \App\Models\SellerAdjustment::where('seller_id', $this->vendor->id)->sole()->amount);
+
+        // Its own photo limit and its own daily limit
+        $this->actingAs($this->vendor)->post(route('seller.products.from-photos.store'), ['photos' => [UploadedFile::fake()->image('a.jpg', 500, 500), UploadedFile::fake()->image('b.jpg', 500, 500)], 'agree' => 1])->assertSessionHasErrors('photos');
+        $this->upload($this->vendor)->assertRedirect();
+        $this->upload($this->vendor)->assertSessionHasErrors(['photos' => 'Your shop has used the listing helper 2 times today, the most for one day. Try again tomorrow, or add the product yourself.']);
+        $this->assertSame(2, AiListing::where('seller_id', $this->vendor->id)->count());
+
+        // A monthly limit of its own stops it for the month; the own shop, with none, carries on
+        $this->asAdmin()->put(route('admin.listing-helper.shop.settings', $this->vendor), ['ai_daily_limit' => '', 'ai_monthly_listings' => '2'])->assertSessionHasNoErrors();
+        $this->vendor->refresh();
+        $this->upload($this->vendor)->assertSessionHasErrors('photos');
+        $this->assertSame(2, AiListing::where('seller_id', $this->vendor->id)->count());
+        $this->queue();
+        $this->upload($this->own)->assertRedirect();
+        $this->assertSame(1, AiListing::where('seller_id', $this->own->id)->count());
+    }
+
+    public function test_the_own_shop_can_have_limits_of_its_own_but_never_a_fee_and_only_admins_set_them(): void
+    {
+        $this->asAdmin()->get(route('admin.sellers.performance', $this->own))->assertOk()->assertSee('data-helper-shop-settings', false)->assertDontSee('name="ai_fee_mvr"', false)->assertDontSee('name="ai_listing_free_left"', false);
+        $this->put(route('admin.listing-helper.shop.settings', $this->own), ['ai_fee_mvr' => '5', 'ai_unpaid_limit_mvr' => '9', 'ai_daily_limit' => '4', 'ai_web_lookup' => '0'])->assertSessionHasNoErrors();
+        $own = $this->own->fresh();
+        $this->assertSame([null, null, 4, false], [$own->ai_fee_mvr, $own->ai_unpaid_limit_mvr, $own->ai_daily_limit, $own->ai_web_lookup]);
+
+        $this->put(route('admin.listing-helper.shop.settings', $this->vendor), ['ai_daily_limit' => '0'])->assertSessionHasErrors('ai_daily_limit');
+        $this->actingAs($this->vendor)->put(route('admin.listing-helper.shop.settings', $this->vendor), ['ai_fee_mvr' => '0'])->assertForbidden();
+        $this->assertNull($this->vendor->fresh()->ai_fee_mvr);
+    }
+
     public function test_only_admins_can_allow_a_shop(): void
     {
         $support = User::factory()->create(['two_factor_enabled' => true]);

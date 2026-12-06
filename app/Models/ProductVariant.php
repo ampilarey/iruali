@@ -27,6 +27,7 @@ class ProductVariant extends Model
         'units',
         'typed_amount',
         'min_quantity',
+        'wholesale',
         'image',
         'is_active',
         'sort_order',
@@ -41,6 +42,7 @@ class ProductVariant extends Model
         'low_stock_threshold' => 'integer',
         'units' => 'integer',
         'typed_amount' => 'boolean',
+        'wholesale' => 'boolean',
         'min_quantity' => 'integer',
         'sort_order' => 'integer',
         'is_active' => 'boolean',
@@ -54,8 +56,12 @@ class ProductVariant extends Model
                 app(\App\Services\StockAlertService::class)->variantRestocked($variant);
             }
             $variant->product?->syncStockFromVariants();
+            $variant->product?->syncWholesale();
         });
-        static::deleted(fn (ProductVariant $variant) => $variant->product?->syncStockFromVariants());
+        static::deleted(function (ProductVariant $variant) {
+            $variant->product?->syncStockFromVariants();
+            $variant->product?->syncWholesale();
+        });
     }
 
     /** @return BelongsTo<Product, $this> */

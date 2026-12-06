@@ -80,6 +80,7 @@ class Product extends Model
         'is_active' => 'boolean',
         'has_variants' => 'boolean',
         'shared_stock' => 'boolean',
+        'has_wholesale' => 'boolean',
         'is_featured' => 'boolean',
         'is_sponsored' => 'boolean',
         'sponsored_until' => 'datetime',
@@ -265,6 +266,12 @@ class Product extends Model
     public function scopeFeatured($query)
     {
         return $query->where('is_featured', true);
+    }
+
+    /** Has an option the shop sells wholesale (a box, a carton): kept in step by syncWholesale(). */
+    public function scopeWholesale($query)
+    {
+        return $query->where('has_wholesale', true);
     }
 
     public function scopeInStock($query)
@@ -603,6 +610,16 @@ class Product extends Model
 
         // Options sharing one stock: the most that can be bought of any one option (their stocks overlap)
         return (int) ($this->sharesStock() ? $variants->max('stock_quantity') : $variants->sum('stock_quantity'));
+    }
+
+    /** Keep has_wholesale equal to "an active variant is marked wholesale" (the label on cards, the shop's filter). */
+    public function syncWholesale(): void
+    {
+        $has = (bool) $this->has_variants && $this->variants()->where('is_active', true)->where('wholesale', true)->exists();
+        if ((bool) $this->has_wholesale !== $has) {
+            static::whereKey($this->id)->update(['has_wholesale' => $has]);
+            $this->setAttribute('has_wholesale', $has)->syncOriginalAttribute('has_wholesale');
+        }
     }
 
     /** Its variants are selling options that share one stock, counted in stock_unit (App\Support\StockUnits). */

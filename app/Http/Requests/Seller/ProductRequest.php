@@ -117,6 +117,9 @@ class ProductRequest extends FormRequest
             'variants.*.price' => 'nullable|numeric|min:0.01|max:999999.99',
             'variants.*.stock_quantity' => [\Illuminate\Validation\Rule::excludeIf(fn () => $this->sharesStock()), 'required', 'integer', 'min:0', 'max:999999'],
             'variants.*.typed_amount' => 'nullable|boolean',
+            // Wholesale options (a box, a carton) and the fewest of an option one order may hold
+            'variants.*.wholesale' => 'nullable|boolean',
+            'variants.*.min_quantity' => 'nullable|integer|min:1|max:999',
             'variants.*.smallest' => 'nullable|integer|min:1|max:'.\App\Support\StockUnits::MAX_UNITS,
             'variants.*.units' => [\Illuminate\Validation\Rule::excludeIf(fn () => ! $this->sharesStock()), 'required', 'integer', 'min:1', 'max:'.\App\Support\StockUnits::MAX_UNITS],
             'variants.*.low_stock_threshold' => 'nullable|integer|min:0|max:999999',

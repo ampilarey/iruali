@@ -47,7 +47,11 @@ class VariantService
                     // The shopper types the amount, in steps of the units: only for a stock counted by weight or volume
                     'typed_amount' => $typed = $product->sharesStock() && $product->stock_unit !== 'piece' && ! empty($row['typed_amount']),
                     // The fewest steps sold: given as such (an approved edit), or as the smallest amount the form typed
-                    'min_quantity' => ! $typed ? null : (isset($row['min_quantity']) ? max(1, (int) $row['min_quantity']) : max(1, (int) ceil((int) ($row['smallest'] ?? 0) / max(1, (int) ($row['units'] ?? 1))))),
+                    // The fewest sold. A typed option's form gives it as the smallest amount; otherwise it is a number of the option
+                    'min_quantity' => $typed
+                        ? max(1, filled($row['smallest'] ?? null) ? (int) ceil((int) $row['smallest'] / max(1, (int) ($row['units'] ?? 1))) : (int) ($row['min_quantity'] ?? 1))
+                        : ((int) ($row['min_quantity'] ?? 0) > 1 ? (int) $row['min_quantity'] : null),
+                    'wholesale' => ! empty($row['wholesale']),
                     'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
                     'is_active' => ! empty($row['is_active']),
                     'sort_order' => $index,
@@ -87,6 +91,7 @@ class VariantService
             }
 
             $product->refresh()->syncStockFromVariants();
+            $product->syncWholesale();
         });
     }
 

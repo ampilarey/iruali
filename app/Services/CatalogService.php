@@ -120,6 +120,11 @@ class CatalogService
             $query->onSale();
         }
 
+        // Only products with a wholesale option (a box, a carton)
+        if ($except !== 'wholesale' && $r->boolean('wholesale')) {
+            $query->wholesale();
+        }
+
         if ($except !== 'in_stock' && $r->boolean('in_stock')) {
             $query->inStock()->notComingSoon();
         }
@@ -196,6 +201,7 @@ class CatalogService
             'price_min' => (int) floor((float) ($prices->min ?? 0)),
             'price_max' => (int) ceil((float) ($prices->max ?? 0)),
             'deals_count' => $this->filtered('deals')->onSale()->count(),
+            'wholesale_count' => $this->filtered('wholesale')->wholesale()->count(),
             'in_stock_count' => $this->filtered('in_stock')->inStock()->notComingSoon()->count(),
             'preorder_count' => $this->filtered('preorder')->preorderable()->count(),
             'coming_soon_count' => $this->filtered('coming_soon')->comingSoon()->count(),
@@ -233,6 +239,9 @@ class CatalogService
         }
         if (empty($this->locked['deals']) && $r->boolean('deals')) {
             $chips->push(['label' => __('On sale'), 'url' => $this->urlWithout('deals')]);
+        }
+        if ($r->boolean('wholesale')) {
+            $chips->push(['label' => __('Wholesale'), 'url' => $this->urlWithout('wholesale')]);
         }
         if ($r->boolean('in_stock')) {
             $chips->push(['label' => __('In stock'), 'url' => $this->urlWithout('in_stock')]);

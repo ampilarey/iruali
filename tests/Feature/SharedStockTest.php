@@ -297,4 +297,46 @@ class SharedStockTest extends TestCase
         $this->assertSame(2000 - 350, (int) $product->fresh()->stock_quantity);
         $this->assertSame('per 50 g', $result['order']->items()->sole()->variant_name);
     }
+
+    public function test_a_wholesale_option_labels_the_product_is_filtered_for_and_has_a_minimum_quantity(): void
+    {
+        $category = Category::factory()->create(['status' => 'active']);
+        $this->product->forceFill(['is_active' => true, 'approved_at' => now(), 'category_id' => $category->id, 'brand' => 'Reef'])->save();
+        $retail = Product::factory()->create(['seller_id' => $this->shop->id, 'category_id' => $category->id, 'is_active' => true, 'approved_at' => now(), 'name' => ['en' => 'Plain candle'], 'stock_quantity' => 5]);
+        $this->assertFalse((bool) $this->product->fresh()->has_wholesale);
+
+        $rows = fn (array $box) => [
+            ['id' => $this->piece->id, 'attributes' => json_encode(['Pack' => '1 piece']), 'sku' => 'SCENT-1', 'units' => 1, 'price' => 10, 'is_active' => 1],
+            ['id' => $this->box->id, 'attributes' => json_encode(['Pack' => 'Box of 24']), 'sku' => 'SCENT-24', 'units' => 24, 'price' => 200, 'is_active' => 1] + $box,
+        ];
+        $form = fn (array $box) => ['name_en' => 'Scent stick', 'sku' => $this->product->sku, 'category_id' => $category->id, 'price' => 10, 'brand' => 'Reef', 'has_variants' => 1, 'shared_stock' => 1, 'stock_unit' => 'piece', 'stock_quantity' => 240, 'variants' => $rows($box)];
+
+        $this->shop->forceFill(['auto_approve_listings' => true])->save(); // the edit goes live at once
+        $this->actingAs($this->shop)->get(route('seller.products.edit', $this->product))->assertOk()->assertSee('data-wholesale', false)->assertSee('data-min-quantity', false);
+        $this->put(route('seller.products.update', $this->product), $form(['wholesale' => 1, 'min_quantity' => 2]))->assertSessionHasNoErrors();
+
+        $this->assertTrue($this->box->fresh()->wholesale);
+        $this->assertSame(2, $this->box->fresh()->minimumQuantity());
+        $this->assertSame(1, $this->piece->fresh()->minimumQuantity());
+        $this->assertTrue((bool) $this->product->fresh()->has_wholesale);
+        auth()->logout();
+
+        // The shop: a label on the card, the brand name a link, and a filter for wholesale only
+        $this->get(route('products.index'))->assertOk()->assertSee('Scent stick')->assertSee('Plain candle')->assertSee('data-wholesale-label', false)->assertSee('data-wholesale-filter', false)->assertSee('data-card-brand', false);
+        $this->assertContains($this->get(route('brands.show', ['brand' => 'Reef']))->status(), [200, 301, 302], 'the card links to the brand by name');
+        $this->get(route('products.index', ['wholesale' => 1]))->assertOk()->assertSee('Scent stick')->assertDontSee('Plain candle');
+        $this->get(route('products.show', $this->product))->assertOk()->assertSee('Sold from 2', false)->assertSee('&quot;min&quot;:2', false);
+
+        // One box is under the minimum; two are sold
+        $this->actingAs($this->customer)->post(route('cart.add'), ['product_id' => $this->product->id, 'product_variant_id' => $this->box->id, 'quantity' => 1])->assertRedirect();
+        $this->assertSame(0, CartItem::where('product_id', $this->product->id)->count());
+        $this->post(route('cart.add'), ['product_id' => $this->product->id, 'product_variant_id' => $this->box->id, 'quantity' => 2])->assertRedirect(route('cart'));
+        $this->assertSame(2, CartItem::where('product_id', $this->product->id)->sole()->quantity);
+
+        // No longer wholesale, or the option switched off: the label goes
+        $this->actingAs($this->shop)->put(route('seller.products.update', $this->product), $form(['wholesale' => 0]))->assertSessionHasNoErrors();
+        $this->assertFalse((bool) $this->product->fresh()->has_wholesale);
+        $this->assertSame(1, $this->box->fresh()->minimumQuantity());
+        $this->assertFalse((bool) $retail->fresh()->has_wholesale);
+    }
 }

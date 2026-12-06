@@ -51,7 +51,7 @@ class ProductReviewService
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
-    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image', 'units', 'typed_amount', 'min_quantity'];
+    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image', 'units', 'typed_amount', 'min_quantity', 'wholesale'];
 
     public function __construct(protected ProductEditService $editor, protected MultiBuyService $multibuy) {}
 
@@ -222,7 +222,10 @@ class ProductReviewService
                 'image' => $staged ?? ($id ? ($liveVariants->get($id)['image'] ?? null) : null),
                 'units' => ! empty($form['product']['shared_stock']) ? max(1, (int) ($row['units'] ?? 1)) : null,
                 'typed_amount' => $typed = ! empty($form['product']['shared_stock']) && ($form['product']['stock_unit'] ?? null) !== 'piece' && ! empty($row['typed_amount']),
-                'min_quantity' => $typed ? max(1, (int) ceil((int) ($row['smallest'] ?? 0) / max(1, (int) ($row['units'] ?? 1)))) : null,
+                'min_quantity' => $typed
+                    ? max(1, filled($row['smallest'] ?? null) ? (int) ceil((int) $row['smallest'] / max(1, (int) ($row['units'] ?? 1))) : (int) ($row['min_quantity'] ?? 1))
+                    : ((int) ($row['min_quantity'] ?? 0) > 1 ? (int) $row['min_quantity'] : null),
+                'wholesale' => ! empty($row['wholesale']),
                 'stock_quantity' => (int) ($row['stock_quantity'] ?? 0),
                 'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
             ];
@@ -309,7 +312,8 @@ class ProductReviewService
                 'image' => $v->image ?: null,
                 'units' => $product->sharesStock() ? max(1, (int) $v->units) : null,
                 'typed_amount' => $v->isTypedAmount(),
-                'min_quantity' => $v->isTypedAmount() ? $v->minimumQuantity() : null,
+                'min_quantity' => $v->isTypedAmount() ? $v->minimumQuantity() : ((int) $v->min_quantity > 1 ? (int) $v->min_quantity : null),
+                'wholesale' => (bool) $v->wholesale,
                 'stock_quantity' => (int) $v->stock_quantity,
                 'low_stock_threshold' => $v->low_stock_threshold,
             ])->values()->all()
@@ -425,7 +429,7 @@ class ProductReviewService
             return [
                 'product' => $product,
                 // "units" is null in an edit saved before options could share one stock
-                'variants' => array_map(fn ($row) => Arr::only((array) $row + ['units' => null, 'typed_amount' => false, 'min_quantity' => null], self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
+                'variants' => array_map(fn ($row) => Arr::only((array) $row + ['units' => null, 'typed_amount' => false, 'min_quantity' => null, 'wholesale' => false], self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
                 'multibuy' => [
                     'group' => (string) ($multibuy['group'] ?? ''),
                     'group_name' => $multibuy['group_name'] ?? null,
@@ -630,6 +634,7 @@ class ProductReviewService
                 'units' => $row['units'] ?? null,
                 'typed_amount' => ! empty($row['typed_amount']),
                 'min_quantity' => $row['min_quantity'] ?? null,
+                'wholesale' => ! empty($row['wholesale']),
             ];
         }
 

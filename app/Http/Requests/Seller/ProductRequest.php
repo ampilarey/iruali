@@ -88,6 +88,12 @@ class ProductRequest extends FormRequest
             // Bulky items: added to the delivery fee per unit delivered, never waived by free delivery
             'delivery_surcharge' => 'nullable|numeric|min:0|max:99999.99',
             'main_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            // More photos after the main one (ProductEditService::MAX_GALLERY in all); gallery_form says the section was sent
+            'gallery_form' => ['nullable', 'boolean'],
+            'more_images' => ['nullable', 'array', 'max:'.\App\Services\ProductEditService::MAX_GALLERY],
+            'more_images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048',
+            'gallery_remove' => ['nullable', 'array', 'max:50'],
+            'gallery_remove.*' => ['string', 'max:255'],
             'video_url' => ['nullable', 'string', 'max:500', new \App\Rules\ProductVideoUrl],
             // Up to three more videos after the first (App\Support\ProductVideo::MAX_EXTRA)
             'extra_video_urls' => ['nullable', 'array', 'max:'.\App\Support\ProductVideo::MAX_EXTRA],

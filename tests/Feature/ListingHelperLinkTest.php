@@ -95,6 +95,11 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
             ->assertSee('data-spec-source="web"', false)->assertDontSee('data-spec-source="label"', false)
             ->assertDontSee('Your photos')->assertSee('value="Philips Steam Iron GC1740"', false);
         $html = $form->getContent();
+        // The page's photos sit with "Main image", where a shop looks for the product's photo, once only
+        $this->assertSame(1, substr_count($html, 'data-ai-web-photos'));
+        $this->assertGreaterThan(strpos($html, 'id="description_en"'), strpos($html, 'data-ai-page-photos'));
+        $this->assertLessThan(strpos($html, 'id="main_image"'), strpos($html, 'data-ai-page-photos'));
+        $form->assertSee('data-ai-photos-pointer', false);
         $this->assertMatchesRegularExpression('/id="price"[^>]*value=""/', $html);
         $this->assertMatchesRegularExpression('/id="stock_quantity"[^>]*value=""/', $html);
     }

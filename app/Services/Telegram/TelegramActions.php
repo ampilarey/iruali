@@ -25,16 +25,21 @@ class TelegramActions
 
     /**
      * A button was pressed. $telegramUserId: who pressed it (in a group, not the group itself).
-     * Returns [the short answer shown to them, whether the button is now done and can go].
+     * Returns [the short answer shown to them, whether the button is now done and can go, the buttons to
+     * show instead (a "Yes?" step or the next step), or null].
      *
-     * @return array{0: string, 1: bool}
+     * @return array{0: string, 1: bool, 2?: list<list<array{text: string, data?: string, url?: string}>>|null}
      */
     public function press(string $data, string $telegramUserId): array
     {
-        if (! preg_match('/^prep:(\d+)$/', $data, $m)) {
+        if (TeamActions::handles($data)) {
+            return app(TeamActions::class)->press($data, $telegramUserId);
+        }
+        if (! preg_match('/^(prep|ship):(\d+)$/', $data, $m)) {
             return ['This button no longer works.', true];
         }
-        $part = SellerOrder::with('order')->find((int) $m[1]);
+        $status = $m[1] === 'prep' ? 'processing' : 'shipped';
+        $part = SellerOrder::with('order')->find((int) $m[2]);
         if (! $part || ! $part->order || ! $part->seller_id) {
             return ['This order is no longer there.', true];
         }
@@ -42,17 +47,30 @@ class TelegramActions
         if (! $actor) {
             return ['Connect your own Telegram in the Seller Centre (Settings → Telegram) to use this button.', false];
         }
-        if ($part->status !== 'pending') {
-            return ['This order is already '.str_replace('_', ' ', (string) $part->status).'.', true];
+        if (! in_array($status, $this->fulfilment->nextStatuses($part), true)) {
+            if (in_array($part->status, ['cancelled', 'shipped', 'out_for_delivery', 'delivered', 'ready_for_pickup', 'completed'], true) || ($status === 'processing' && $part->status !== 'pending')) {
+                return ['This order is already '.str_replace('_', ' ', (string) $part->status).'.', true];
+            }
+
+            return [$part->order->mayBeFulfilled() ? 'This order cannot be '.($status === 'processing' ? 'started' : 'marked as sent').' right now. Open it in the Seller Centre.' : 'This order is not paid yet.', false];
         }
-        if (! $this->fulfilment->advance($part, 'processing')) {
-            return [$part->order->mayBeFulfilled() ? 'This order cannot be started right now. Open it in the Seller Centre.' : 'This order is not paid yet.', false];
+        if (! $this->fulfilment->advance($part, $status)) {
+            return ['This order cannot be moved on right now. Open it in the Seller Centre.', false];
         }
         // In the audit log as the person who pressed it (nobody is signed in on a call from Telegram)
-        Audit::record('order.part_status', $part->order, ['status' => 'processing', 'source' => 'telegram', 'order_number' => $part->order->order_number])
+        Audit::record('order.part_status', $part->order, ['status' => $status, 'source' => 'telegram', 'order_number' => $part->order->order_number])
             ?->forceFill(['user_id' => $actor->id, 'ip' => null, 'user_agent' => 'Telegram'])->save();
 
-        return ['Order '.$part->order->order_number.' is now being prepared.', true];
+        if ($status === 'shipped') {
+            return ['Order '.$part->order->order_number.' is marked as sent (by '.$actor->name.'). The customer was told.', true];
+        }
+        // Started: the next step is offered under the same message (not for a pickup, which is marked ready on the website)
+        $part->refresh();
+        $next = in_array('shipped', $this->fulfilment->nextStatuses($part), true)
+            ? [[['text' => 'Mark as sent', 'data' => 'ship:'.$part->id], ['text' => 'Open', 'url' => route('seller.orders.show', $part->order)]]]
+            : null;
+
+        return ['Order '.$part->order->order_number.' is now being prepared (by '.$actor->name.').', $next === null, $next];
     }
 
     /**
@@ -141,10 +159,11 @@ class TelegramActions
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';
             $lines[] = '/today - today\'s orders and sales';
-            $lines[] = 'Under a new order, "Start preparing" marks it as being prepared.';
+            $lines[] = 'Under a new order, "Start preparing" marks it as being prepared, then "Mark as sent" when it leaves.';
         }
         if ($team) {
             $lines[] = '/today - the day so far across all shops (managers and admins)';
+            $lines[] = 'Under alerts: approve products, edits and shops, or mark a bank transfer paid (as on the website, for those allowed).';
         }
         $lines[] = '/stop - stop messages in this chat';
 

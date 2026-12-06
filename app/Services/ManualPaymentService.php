@@ -157,7 +157,7 @@ class ManualPaymentService
             $this->deletePrivateFile($old, self::SLIP_DISK);
         }
 
-        \App\Support\TeamAlerts::send('bank_slip', 'iruali: bank transfer slip to check for '.$order->order_number.' ('.\App\Support\Money::format($order->cardAmount()).').', route('admin.orders.show', $order));
+        \App\Support\TeamAlerts::send('bank_slip', 'iruali: bank transfer slip to check for '.$order->order_number.' ('.\App\Support\Money::format($order->cardAmount()).').', route('admin.orders.show', $order), \App\Services\Telegram\TeamActions::slipButtons($order));
 
         try {
             if ($email = trim((string) Setting::get('contact_email'))) {

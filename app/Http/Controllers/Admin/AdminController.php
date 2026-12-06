@@ -101,39 +101,16 @@ class AdminController extends Controller
     {
         $this->checkAdminRole();
 
-        $seller = User::findOrFail($id);
-        // iruali's team runs the website and never sells (an admin account may be iruali's own shop)
-        if (! $seller->maySell()) {
-            return redirect()->back()->with('error', 'This is an iruali team account (support, finance or catalogue), so it cannot be a shop. The shop must apply with an account of its own.');
-        }
-        $seller->forceFill([
-            'status' => 'active',
-            'is_seller' => true,
-            'seller_approved' => true,
-            'seller_approved_at' => now(),
-        ])->save();
-        \App\Support\Audit::record('seller.approved', $seller, ['business_name' => $seller->business_name]);
+        $error = app(\App\Services\ShopApprovalService::class)->approveShop(User::findOrFail($id), auth()->user());
 
-        return redirect()->back()->with('success', 'Seller approved successfully.');
+        return $error ? redirect()->back()->with('error', $error) : redirect()->back()->with('success', 'Seller approved successfully.');
     }
 
     public function rejectSeller($id)
     {
         $this->checkAdminRole();
 
-        $seller = User::findOrFail($id);
-        $sellerRole = Role::where('name', 'seller')->first();
-        if ($sellerRole) {
-            $seller->roles()->detach($sellerRole->id);
-        }
-        $seller->forceFill([
-            'is_seller' => false,
-            'seller_approved' => false,
-            'seller_approved_at' => null,
-        ])->save();
-        // No seller access, so nothing of theirs stays on sale (as for a suspension)
-        $deactivated = Product::where('seller_id', $seller->id)->where('is_active', true)->update(['is_active' => false]);
-        \App\Support\Audit::record('seller.rejected', $seller, ['business_name' => $seller->business_name, 'products_deactivated' => $deactivated]);
+        app(\App\Services\ShopApprovalService::class)->rejectShop(User::findOrFail($id), auth()->user());
 
         return redirect()->back()->with('success', 'Seller application rejected.');
     }
@@ -192,19 +169,10 @@ class AdminController extends Controller
         $this->checkAdminRole();
 
         $product = Product::findOrFail($id);
-        // A customer's item request product is never put on sale (Admin → Item requests)
         abort_if($product->item_request_id !== null || $product->isSystem(), 404);
-        if (app(\App\Services\OnboardingService::class)->blocksActivation($product->seller)) {
-            return redirect()->back()->with('error', __('This shop has not completed its checklist yet (logo, banner, about, phone, delivery, bank account, a product), so its products cannot go live.'));
-        }
-        $product->update(['is_active' => true, 'approved_at' => $product->approved_at ?? now()]);
-        \App\Support\Audit::record('product.approved', $product, ['name' => $product->name]);
-        // A social post draft for the new product, waiting for approval (Admin → Social posts)
-        if (filter_var(\App\Models\Setting::get('social_auto_drafts', 0), FILTER_VALIDATE_BOOL) && \App\Services\SocialPublisher::configuredChannels() !== []) {
-            \App\Models\SocialPost::draftForProduct($product);
-        }
+        $error = app(\App\Services\ShopApprovalService::class)->approveProduct($product, auth()->user());
 
-        return redirect()->back()->with('success', 'Product approved successfully.');
+        return $error ? redirect()->back()->with('error', $error) : redirect()->back()->with('success', 'Product approved successfully.');
     }
 
     public function orders()

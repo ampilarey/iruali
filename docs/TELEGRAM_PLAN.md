@@ -244,6 +244,14 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   says how many must connect again; the team group must add the new bot.
 - **Long messages** are cut in the middle so the link on the last line stays. Updates that fail are read again
   (three tries), and a chat gets 20 answers a minute at most.
+- **Buttons for the team** (`App\Services\Telegram\TeamActions`) under team alerts, in a staff member's own
+  chat or the team group: **Approve** a new product; **Approve** a shop's edit or **Do not approve…** with a
+  reason to pick (the shop is emailed it); **Approve the shop** or **Decline…**; **Mark paid…** for a bank
+  slip. Whoever presses must have connected their own Telegram (Admin → My alerts) and be allowed the same
+  page on the website (config/staff.php), checked on every press; declining and money ask "Yes?" first, and
+  Cancel puts the buttons back. Audited as that person, from Telegram. The website and the buttons share the
+  same code (`ShopApprovalService`, `ProductReviewService`, `ManualPaymentService::confirm`).
+- **Shops**: after "Start preparing", the button becomes **Mark as sent**.
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

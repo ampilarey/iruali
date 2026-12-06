@@ -50,9 +50,12 @@ class TeamAlerts
     public const TELEGRAM_ONLY = ['daily_summary'];
 
     /**
-     * Tell the team. $url is opened from the Telegram message (and added to SMS when short).
+     * Tell the team. $url is opened from the Telegram message (and added to SMS when short). $buttons go
+     * under the Telegram message (App\Services\Telegram\TeamActions).
+     *
+     * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
      */
-    public static function send(string $event, string $text, ?string $url = null): void
+    public static function send(string $event, string $text, ?string $url = null, array $buttons = []): void
     {
         if (! isset(self::EVENTS[$event])) {
             return;
@@ -65,7 +68,7 @@ class TeamAlerts
                 return;
             }
 
-            SendTeamAlert::dispatch($event, $text, $url)->afterCommit();
+            SendTeamAlert::dispatch($event, $text, $url, $buttons)->afterCommit();
         } catch (Throwable $e) {
             report($e);
         }

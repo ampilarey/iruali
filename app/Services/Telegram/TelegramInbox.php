@@ -214,12 +214,27 @@ class TelegramInbox
     protected function pressed(array $query): void
     {
         $from = (string) ($query['from']['id'] ?? '');
-        [$answer, $done] = $this->actions->press((string) ($query['data'] ?? ''), $from);
-        $this->telegram->call('answerCallbackQuery', ['callback_query_id' => (string) ($query['id'] ?? ''), 'text' => mb_substr($answer, 0, 190), 'show_alert' => ! $done]);
+        // A chat pressing buttons too fast is not answered (thirty presses a minute)
+        if (! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-press:'.$from, 30, fn () => true, 60)) {
+            return;
+        }
+        $result = $this->actions->press((string) ($query['data'] ?? ''), $from);
+        [$answer, $done] = $result;
+        $next = $result[2] ?? null;
+        $this->telegram->call('answerCallbackQuery', ['callback_query_id' => (string) ($query['id'] ?? ''), 'text' => mb_substr($answer, 0, 190), 'show_alert' => ! $done && $next === null]);
 
         $chatId = $query['message']['chat']['id'] ?? null;
         $messageId = $query['message']['message_id'] ?? null;
-        if ($done && $chatId !== null && $messageId !== null) {
+        if ($chatId === null || $messageId === null) {
+            return;
+        }
+        if ($next !== null) {
+            // A "Yes?" step, the reasons to pick from, the buttons put back, or the next step
+            $this->telegram->call('editMessageReplyMarkup', ['chat_id' => (string) $chatId, 'message_id' => $messageId, 'reply_markup' => Telegram::keyboard($next)]);
+            if ($done || str_contains($answer, '(by ')) {
+                $this->telegram->send((string) $chatId, $answer);
+            }
+        } elseif ($done) {
             $this->telegram->call('editMessageReplyMarkup', ['chat_id' => (string) $chatId, 'message_id' => $messageId, 'reply_markup' => ['inline_keyboard' => []]]);
             $this->telegram->send((string) $chatId, $answer);
         }

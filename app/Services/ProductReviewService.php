@@ -497,7 +497,7 @@ class ProductReviewService
 
         // The team hears of a new edit to review (a shop changing its waiting edit again does not alert twice)
         if (! $pending) {
-            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit to review: '.$product->getTranslation('name', 'en', false).' ('.($product->seller?->shopName() ?? 'shop').').', route('admin.product-changes.show', $change));
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit to review: '.$product->getTranslation('name', 'en', false).' ('.($product->seller?->shopName() ?? 'shop').').', route('admin.product-changes.show', $change), \App\Services\Telegram\TeamActions::editButtons($change));
         }
 
         return $change;

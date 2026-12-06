@@ -33,7 +33,8 @@ class StockEdits
         DB::transaction(function () use ($products, $variants, $original, &$changed, &$arrivals) {
             foreach ($products as $id => $stock) {
                 $locked = Product::whereKey((int) $id)->lockForUpdate()->first();
-                if (! $locked || $locked->has_variants) {
+                // A product with variants has no stock of its own, unless its options share one (StockUnits)
+                if (! $locked || ($locked->has_variants && ! $locked->sharesStock())) {
                     continue;
                 }
                 $delta = (int) $stock - $this->originalOf($original['products'] ?? [], $id, (int) $locked->stock_quantity);
@@ -49,7 +50,8 @@ class StockEdits
             }
             foreach ($variants as $id => $stock) {
                 $locked = ProductVariant::whereKey((int) $id)->lockForUpdate()->first();
-                if (! $locked) {
+                // An option sharing the product's stock has none to edit: its number is worked out
+                if (! $locked || $locked->product?->sharesStock()) {
                     continue;
                 }
                 $delta = (int) $stock - $this->originalOf($original['variants'] ?? [], $id, (int) $locked->stock_quantity);
@@ -89,14 +91,17 @@ class StockEdits
     public function fromProductForm(Product $product, array $form, array $original, bool $apply = true): array
     {
         $products = [];
-        if (! $product->has_variants && empty($form['product']['has_variants']) && array_key_exists('stock_quantity', $form['product'])) {
+        $shares = $product->sharesStock() && ! empty($form['product']['shared_stock']) && ! empty($form['product']['has_variants']);
+        $plain = ! $product->has_variants && empty($form['product']['has_variants']);
+        if (($plain || $shares) && array_key_exists('stock_quantity', $form['product'])) {
             $products[$product->id] = (int) $form['product']['stock_quantity'];
         }
         $own = $product->variants()->pluck('id')->map(fn ($id) => (int) $id)->all();
         $variants = [];
         foreach ($form['variants'] as $row) {
             $id = (int) ($row['id'] ?? 0);
-            if ($id && in_array($id, $own, true) && empty($row['remove']) && array_key_exists('stock_quantity', $row)) {
+            // Options that shared one stock had no number of their own: what the form types now is saved as typed
+            if ($id && in_array($id, $own, true) && empty($row['remove']) && array_key_exists('stock_quantity', $row) && ! $product->sharesStock()) {
                 $variants[$id] = (int) $row['stock_quantity'];
             }
         }

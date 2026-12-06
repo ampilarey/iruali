@@ -38,6 +38,8 @@ class Product extends Model
         'compare_price',
         'stock_quantity',
         'has_variants',
+        'shared_stock',
+        'stock_unit',
         'reorder_point',
         'is_active',
         'approved_at',
@@ -77,6 +79,7 @@ class Product extends Model
         'wholesale_pricing' => 'array',
         'is_active' => 'boolean',
         'has_variants' => 'boolean',
+        'shared_stock' => 'boolean',
         'is_featured' => 'boolean',
         'is_sponsored' => 'boolean',
         'sponsored_until' => 'datetime',
@@ -507,6 +510,10 @@ class Product extends Model
         });
 
         static::updated(function ($product) {
+            // Options sharing one stock follow the product's stock (and a change of the setting itself)
+            if ($product->sharesStock() && $product->wasChanged(['stock_quantity', 'shared_stock', 'has_variants'])) {
+                $product->syncVariantsFromSharedStock();
+            }
             // Not while it is still "coming soon": nobody can buy it yet
             if ($product->wasChanged('stock_quantity') && (int) $product->getOriginal('stock_quantity') <= 0 && (int) $product->stock_quantity > 0 && $product->is_active && ! $product->isComingSoon()) {
                 app(\App\Services\StockAlertService::class)->productRestocked($product);
@@ -594,7 +601,14 @@ class Product extends Model
 
         $variants = $this->relationLoaded('variants') ? $this->variants->where('is_active', true) : $this->activeVariants()->get();
 
-        return (int) $variants->sum('stock_quantity');
+        // Options sharing one stock: the most that can be bought of any one option (their stocks overlap)
+        return (int) ($this->sharesStock() ? $variants->max('stock_quantity') : $variants->sum('stock_quantity'));
+    }
+
+    /** Its variants are selling options that share one stock, counted in stock_unit (App\Support\StockUnits). */
+    public function sharesStock(): bool
+    {
+        return (bool) $this->has_variants && (bool) $this->shared_stock;
     }
 
     /**
@@ -606,6 +620,12 @@ class Product extends Model
         if (! $this->has_variants) {
             return;
         }
+        // Options sharing one stock: the other way round, each option's stock comes from the product's
+        if ($this->sharesStock()) {
+            $this->syncVariantsFromSharedStock();
+
+            return;
+        }
 
         $total = (int) $this->variants()->where('is_active', true)->sum('stock_quantity');
         if ((int) $this->stock_quantity !== $total) {
@@ -615,11 +635,33 @@ class Product extends Model
     }
 
     /**
+     * Options sharing one stock: each option can be bought as many times as its units fit into the shared
+     * stock. Written without model events (a variant's saved hook calls back here); shoppers waiting for an
+     * option that can be bought again are told.
+     */
+    public function syncVariantsFromSharedStock(): void
+    {
+        $stock = max(0, (int) static::whereKey($this->id)->value('stock_quantity'));
+        foreach ($this->variants()->get() as $variant) {
+            $fits = intdiv($stock, max(1, (int) $variant->units));
+            if ((int) $variant->stock_quantity === $fits) {
+                continue;
+            }
+            $was = (int) $variant->stock_quantity;
+            ProductVariant::whereKey($variant->id)->update(['stock_quantity' => $fits]);
+            if ($was <= 0 && $fits > 0 && $variant->is_active) {
+                app(\App\Services\StockAlertService::class)->variantRestocked($variant->forceFill(['stock_quantity' => $fits])->syncOriginal());
+            }
+        }
+        $this->unsetRelation('variants');
+    }
+
+    /**
      * Running low: any active variant at or under its threshold, or the product at its reorder point.
      */
     public function isLowStock(): bool
     {
-        if ($this->has_variants) {
+        if ($this->has_variants && ! $this->sharesStock()) {
             $variants = $this->relationLoaded('variants') ? $this->variants->where('is_active', true) : $this->activeVariants()->get();
 
             return $variants->contains(fn ($v) => $v->isLowStock());

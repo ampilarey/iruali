@@ -24,6 +24,7 @@ class ProductVariant extends Model
         'price_adjustment',
         'stock_quantity',
         'low_stock_threshold',
+        'units',
         'image',
         'is_active',
         'sort_order',
@@ -36,6 +37,7 @@ class ProductVariant extends Model
         'price_adjustment' => 'decimal:2',
         'stock_quantity' => 'integer',
         'low_stock_threshold' => 'integer',
+        'units' => 'integer',
         'sort_order' => 'integer',
         'is_active' => 'boolean',
     ];
@@ -97,6 +99,9 @@ class ProductVariant extends Model
      */
     public function isLowStock(): bool
     {
+        if ($this->product?->sharesStock()) {
+            return false; // the product's one stock is what runs low (Product::isLowStock())
+        }
         $threshold = $this->low_stock_threshold ?? $this->product->reorder_point ?? 5;
 
         return $this->stock_quantity <= (int) $threshold;

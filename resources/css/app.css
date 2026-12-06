@@ -711,6 +711,10 @@ body {
         text-align: end;
         white-space: normal !important;
     }
+    /* A cell a page hides (class "hidden") stays hidden in the card too */
+    main table:has(> thead):not([data-no-stack]) > :is(tbody, tfoot) > tr > :is(td, th).hidden {
+        display: none;
+    }
     main table:has(> thead):not([data-no-stack]) > tbody > tr > :is(td, th) + :is(td, th) {
         border-top: 1px solid var(--color-gray-100, #f3f4f6) !important;
     }

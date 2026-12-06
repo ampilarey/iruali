@@ -356,6 +356,17 @@ class OrderService
      */
     protected function takeStock(int $productId, ?int $variantId, int $quantity): int
     {
+        if ($variantId && ($units = $this->sharedUnits($productId, $variantId)) !== null) {
+            // Options sharing one stock: the line takes quantity × the option's units from the product's stock
+            $taken = Product::whereKey($productId)
+                ->where('stock_quantity', '>=', $quantity * $units)
+                ->decrement('stock_quantity', $quantity * $units);
+            if ($taken > 0) {
+                Product::find($productId)?->syncVariantsFromSharedStock();
+            }
+
+            return $taken;
+        }
         if ($variantId) {
             $taken = ProductVariant::whereKey($variantId)->where('product_id', $productId)
                 ->where('stock_quantity', '>=', $quantity)
@@ -373,10 +384,31 @@ class OrderService
     }
 
     /**
+     * How many of the product's stock unit one of this variant uses, when the product's options share one
+     * stock (App\Support\StockUnits); null when they do not, or the variant is not the product's.
+     */
+    protected function sharedUnits(int $productId, int $variantId): ?int
+    {
+        $product = Product::withTrashed()->find($productId);
+        if (! $product || ! $product->sharesStock()) {
+            return null;
+        }
+        $variant = ProductVariant::whereKey($variantId)->where('product_id', $productId)->first();
+
+        return $variant ? max(1, (int) $variant->units) : null;
+    }
+
+    /**
      * Put units back on the row they were taken from (a cancelled order, an approved return).
      */
     public function restock(Product $product, ?int $variantId, int $quantity): void
     {
+        if ($variantId && ($units = $this->sharedUnits((int) $product->id, $variantId)) !== null) {
+            Product::whereKey($product->id)->increment('stock_quantity', $quantity * $units);
+            $product->refresh()->syncVariantsFromSharedStock();
+
+            return;
+        }
         if ($variantId && $product->variants()->whereKey($variantId)->exists()) {
             ProductVariant::whereKey($variantId)->increment('stock_quantity', $quantity);
             $product->syncStockFromVariants();

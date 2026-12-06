@@ -44,14 +44,14 @@ class ProductReviewService
     /** The product columns a change to which needs review (the seller form's fields, plus sale_price from CSV). */
     public const REVIEWED = [
         'name', 'description', 'sku', 'category_id', 'price', 'compare_price', 'sale_price', 'flash_sale_ends_at',
-        'has_variants', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
+        'has_variants', 'shared_stock', 'stock_unit', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
         'preorder_enabled', 'preorder_ship_date', 'preorder_limit', 'preorder_note', 'preorder_closes_on', 'quote_min_quantity',
         'preorder_lead_days', 'preorder_deposit_type', 'preorder_deposit_value', 'preorder_confirm_first', 'preorder_balance_days', 'preorder_late_days', 'source_url',
         'specs', 'highlights', 'in_the_box', 'extra_videos',
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
-    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image'];
+    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image', 'units'];
 
     public function __construct(protected ProductEditService $editor, protected MultiBuyService $multibuy) {}
 
@@ -160,7 +160,7 @@ class ProductReviewService
     {
         // "Coming soon" and its launch day apply at once too (ComingSoonService)
         $attributes = Arr::only($form['product'], ['reorder_point']) + ($form['launch'] ?? []);
-        if (! $product->has_variants && array_key_exists('stock_quantity', $form['product'])) {
+        if ((! $product->has_variants || $product->sharesStock()) && array_key_exists('stock_quantity', $form['product'])) {
             $attributes['stock_quantity'] = (int) $form['product']['stock_quantity'];
         }
         if ($attributes) {
@@ -170,7 +170,7 @@ class ProductReviewService
         $variants = $product->variants()->get()->keyBy('id');
         foreach ($form['variants'] as $row) {
             $variant = $variants->get((int) ($row['id'] ?? 0));
-            if ($variant && empty($row['remove'])) {
+            if ($variant && empty($row['remove']) && array_key_exists('stock_quantity', $row) && ! $product->sharesStock()) {
                 $variant->update([
                     'stock_quantity' => (int) $row['stock_quantity'],
                     'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
@@ -220,7 +220,8 @@ class ProductReviewService
                 'price' => isset($row['price']) && $row['price'] !== '' ? $this->money($row['price']) : null,
                 'is_active' => ! empty($row['is_active']),
                 'image' => $staged ?? ($id ? ($liveVariants->get($id)['image'] ?? null) : null),
-                'stock_quantity' => (int) $row['stock_quantity'],
+                'units' => ! empty($form['product']['shared_stock']) ? max(1, (int) ($row['units'] ?? 1)) : null,
+                'stock_quantity' => (int) ($row['stock_quantity'] ?? 0),
                 'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
             ];
         }
@@ -304,6 +305,7 @@ class ProductReviewService
                 'price' => $v->price !== null ? $this->money($v->price) : null,
                 'is_active' => (bool) $v->is_active,
                 'image' => $v->image ?: null,
+                'units' => $product->sharesStock() ? max(1, (int) $v->units) : null,
                 'stock_quantity' => (int) $v->stock_quantity,
                 'low_stock_threshold' => $v->low_stock_threshold,
             ])->values()->all()
@@ -352,6 +354,8 @@ class ProductReviewService
             'sale_price' => $nullableMoney($product->sale_price),
             'flash_sale_ends_at' => $product->flash_sale_ends_at?->format('Y-m-d H:i:s'),
             'has_variants' => (bool) $product->has_variants,
+            'shared_stock' => (bool) $product->has_variants && (bool) $product->shared_stock,
+            'stock_unit' => $product->has_variants && $product->shared_stock ? ($product->stock_unit ?: null) : null,
             'brand' => filled($product->brand) ? trim((string) $product->brand) : null,
             'weight' => $nullableMoney($product->weight),
             'delivery_surcharge' => $this->money($product->delivery_surcharge ?? 0),
@@ -407,13 +411,17 @@ class ProductReviewService
     {
         $reviewed = function (array $state): array {
             $product = Arr::only((array) $state['product'], self::REVIEWED);
+            if ($product !== []) {
+                $product += ['shared_stock' => false, 'stock_unit' => null]; // as above
+            }
             $product['brand'] = Brand::keyFor($product['brand'] ?? null); // "SAMSUNG" is the brand "Samsung"
             ksort($product);
             $multibuy = (array) ($state['multibuy'] ?? []);
 
             return [
                 'product' => $product,
-                'variants' => array_map(fn ($row) => Arr::only((array) $row, self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
+                // "units" is null in an edit saved before options could share one stock
+                'variants' => array_map(fn ($row) => Arr::only((array) $row + ['units' => null], self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
                 'multibuy' => [
                     'group' => (string) ($multibuy['group'] ?? ''),
                     'group_name' => $multibuy['group_name'] ?? null,
@@ -597,6 +605,10 @@ class ProductReviewService
         if ($product->has_variants && empty($columns['has_variants']) && isset($payload['stock_quantity'])) {
             $extra['stock_quantity'] = (int) $payload['stock_quantity'];
         }
+        // The edit makes the options share one stock: the stock typed with it becomes that stock
+        if (! empty($columns['has_variants']) && ! empty($columns['shared_stock']) && ! $product->sharesStock() && isset($payload['stock_quantity'])) {
+            $extra['stock_quantity'] = (int) $payload['stock_quantity'];
+        }
 
         $live = $product->variants()->get()->keyBy('id');
         $rows = [];
@@ -611,6 +623,7 @@ class ProductReviewService
                 'low_stock_threshold' => $variant ? $variant->low_stock_threshold : ($row['low_stock_threshold'] ?? null),
                 'is_active' => (bool) $row['is_active'],
                 'image' => $row['image'] ?? null,
+                'units' => $row['units'] ?? null,
             ];
         }
 
@@ -773,6 +786,8 @@ class ProductReviewService
         $add(__('Weight (kg)'), $before['weight'] ?? null, $after['weight'] ?? null);
         $add(__('Extra delivery charge per item (MVR)'), $before['delivery_surcharge'] ?? null, $after['delivery_surcharge'] ?? null);
         $add(__('Sold in variants'), isset($before['has_variants']) ? ($before['has_variants'] ? __('Yes') : __('No')) : null, ($after['has_variants'] ?? false) ? __('Yes') : __('No'));
+        $shared = fn (array $state) => empty($state['shared_stock']) ? __('No') : __('Yes, counted in :unit', ['unit' => \App\Support\StockUnits::options()[$state['stock_unit'] ?? ''] ?? '?']);
+        $add(__('Options share one stock'), $shared($before), $shared($after));
         $add(__('Video link'), $video($before), $video($after), 'link');
         $extraVideos = fn ($cols) => implode("\n", array_map(fn ($v) => $v->watchUrl(), \App\Support\ProductVideo::fromList($cols['extra_videos'] ?? []))) ?: null;
         $add(__('More videos'), $extraVideos($before), $extraVideos($after), 'long');

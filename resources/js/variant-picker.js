@@ -98,6 +98,12 @@ function initPicker(form) {
         if (priceBox) {
             priceBox.textContent = variant.price_text;
         }
+        // Options sharing one stock: what this one holds and its price per piece or per 100 g
+        const unitNote = form.querySelector('[data-variant-unit-note]');
+        if (unitNote) {
+            unitNote.textContent = variant.unit_note || '';
+            unitNote.classList.toggle('hidden', !variant.unit_note);
+        }
         setStock(variant.stock, variant.preorder);
         if (qty) {
             const most = variant.stock > 0 ? variant.stock : variant.preorder;

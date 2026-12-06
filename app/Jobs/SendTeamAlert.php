@@ -4,7 +4,6 @@ namespace App\Jobs;
 
 use App\Services\Sms\SmsManager;
 use App\Services\Sms\SmsText;
-use App\Services\Telegram;
 use App\Support\TeamAlerts;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -24,9 +23,9 @@ class SendTeamAlert implements ShouldQueue
 
     public function __construct(public string $event, public string $text, public ?string $url = null) {}
 
-    public function handle(SmsManager $sms, Telegram $telegram): void
+    public function handle(SmsManager $sms): void
     {
-        $urgent = in_array($this->event, ['payment_error', 'backup_failed'], true);
+        $urgent = in_array($this->event, (array) config('telegram.team_urgent'), true);
         foreach (TeamAlerts::smsRecipients($this->event) as $staff) {
             try {
                 $sms->send($staff->phone, new SmsText('team_alert', $this->text, $urgent));
@@ -38,7 +37,11 @@ class SendTeamAlert implements ShouldQueue
         $body = $this->text.($this->url ? "\n".$this->url : '');
         $group = TeamAlerts::telegramChatId();
         if ($group && in_array($this->event, TeamAlerts::telegramEvents(), true)) {
-            $telegram->send($group, $body);
+            try {
+                app(\App\Services\Telegram\TelegramSender::class)->deliverToTeamGroup($group, $this->event, $body);
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
         // Each staff member's own chat (Admin → My alerts), by role
         foreach (TeamAlerts::telegramRecipients($this->event) as $link) {

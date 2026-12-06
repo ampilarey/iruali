@@ -17,6 +17,8 @@
 
             <x-admin.fold title="Telegram group" body="space-y-4 text-sm" :open="! $chatId" id="alerts-telegram">
                 <x-slot:badge><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $telegramConfigured && $chatId ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $telegramConfigured && $chatId ? 'On' : 'Not set up' }}</span></x-slot:badge>
+                @php $groupProblem = (string) \App\Models\Setting::get('telegram_group_problem'); @endphp
+                @if($groupProblem !== '')<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" data-telegram-group-problem>{{ $groupProblem }}</div>@endif
                 @unless($telegramConfigured)
                     <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
                         <p class="font-semibold">To set up</p>

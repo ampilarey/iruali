@@ -151,7 +151,7 @@
                     <div class="mt-2 flex items-center gap-2 text-sm text-gray-700" data-discount>
                         <label for="discount_percent" class="shrink-0">{{ __('or % off') }}</label>
                         <input id="discount_percent" type="number" inputmode="numeric" min="1" max="99" step="1" class="w-20 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" dir="ltr" data-discount-percent>
-                        <span class="text-xs text-gray-500" data-discount-note>{{ __('Type the compare-at price first, then the % off: the price is worked out.') }}</span>
+                        <span class="text-xs text-gray-500" data-discount-note>{{ __('Type the usual price in Price, then the % off: the sale price is worked out.') }}</span>
                     </div>
                 </div>
                 <div>
@@ -273,17 +273,45 @@
 </div>
 <script @nonce>
     (function () {
-        // "% off": with a compare-at price, a percentage sets the Price; a Price typed by hand shows its percentage
-        var price = document.getElementById('price'), compare = document.getElementById('compare_price'), percent = document.querySelector('[data-discount-percent]');
+        // "% off": the percentage comes off the usual price. With no compare-at price yet, the Price typed so far is the
+        // usual price: it moves to Compare-at (shown crossed out) and the Price becomes the sale price. A Price typed by
+        // hand shows its percentage. The note under the box says what customers will see.
+        var price = document.getElementById('price'), compare = document.getElementById('compare_price'), percent = document.querySelector('[data-discount-percent]'), note = document.querySelector('[data-discount-note]');
         if (!price || !compare || !percent) return;
+        var hint = note ? note.textContent : '';
+        var money = function (n) { return 'MVR ' + n.toFixed(2); };
+        function describe() {
+            if (!note) return;
+            var c = parseFloat(compare.value), p = parseFloat(price.value);
+            if (c > 0 && p >= 0 && p < c) {
+                note.textContent = @json(__('Customers see')) + ' ' + money(p) + ', ' + @json(__('was')) + ' ' + money(c) + ' (' + Math.round((1 - p / c) * 100) + '% ' + @json(__('off')) + ')';
+                note.className = 'text-xs font-semibold text-green-700';
+            } else {
+                note.textContent = hint;
+                note.className = 'text-xs text-gray-500';
+            }
+        }
         function show() {
             var c = parseFloat(compare.value), p = parseFloat(price.value);
             percent.value = c > 0 && p >= 0 && p < c ? String(Math.round((1 - p / c) * 100)) : '';
+            describe();
         }
         percent.addEventListener('input', function () {
-            var c = parseFloat(compare.value), off = parseFloat(percent.value);
-            if (!(c > 0) || !(off >= 1 && off <= 99)) return;
+            var off = parseFloat(percent.value);
+            if (percent.value === '') {
+                // Box cleared: back to the usual price, no sale
+                if (parseFloat(compare.value) > 0) { price.value = parseFloat(compare.value).toFixed(2); compare.value = ''; }
+                describe();
+                return;
+            }
+            if (!(off >= 1 && off <= 99)) return;
+            if (!(parseFloat(compare.value) > 0)) {
+                if (!(parseFloat(price.value) > 0)) return;
+                compare.value = parseFloat(price.value).toFixed(2);
+            }
+            var c = parseFloat(compare.value);
             price.value = (Math.round(c * (1 - off / 100) * 100) / 100).toFixed(2);
+            describe();
         });
         price.addEventListener('input', show);
         compare.addEventListener('input', show);

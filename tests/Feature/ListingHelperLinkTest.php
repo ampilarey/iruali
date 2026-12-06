@@ -340,4 +340,23 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->assertSame('https://blocked.test/item', $listing->read['unread_link']);
         $this->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()->assertSee('data-ai-unread-link', false)->assertSee('filled in from your photos alone');
     }
+
+    public function test_a_link_for_another_product_than_the_photos_is_not_used_and_the_form_says_so(): void
+    {
+        $this->fakeSite();
+        $this->fake->answers = [$this->read(['name' => 'Borges Apple Cider Vinegar', 'brand' => 'Borges', 'specifications' => '', 'origin' => '', 'problem' => 'PAGE MISMATCH: The page is for a Philips steam iron; the photos show a bottle of vinegar.']), $this->written()];
+
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['link' => self::PAGE, 'photos' => [\Illuminate\Http\UploadedFile::fake()->image('front.jpg', 900, 600)]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $listing = AiListing::latest('id')->first();
+        $this->assertNotSame(AiListing::FAILED, $listing->status);
+        $this->assertNull($listing->source_url, 'it goes on as a listing from photos');
+        $this->assertSame(self::PAGE, $listing->read['mismatched_link']['url']);
+        $this->assertSame([], array_values((array) ($listing->found['maker_photos'] ?? [])), 'none of the other product\'s photos are offered');
+        $this->assertSame([], \Illuminate\Support\Facades\Storage::disk('public')->allFiles('products'), 'and none are kept');
+
+        $this->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
+            ->assertSee('data-ai-mismatched-link', false)->assertSee('The link is for a different product, so it was not used.')
+            ->assertSee('The page is for a Philips steam iron; the photos show a bottle of vinegar.')->assertSee('Filled in from your photos');
+    }
 }

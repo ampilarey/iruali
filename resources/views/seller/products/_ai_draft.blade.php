@@ -25,6 +25,14 @@
     <div>
         <h2 class="font-semibold text-gray-900">{{ $aiPageOnly ? __('Filled in from the page you gave') : ($aiListing->source_url ? __('Filled in from your photos and the page you gave') : __('Filled in from your photos')) }}</h2>
         @if($aiListing->source_url)<p class="mt-1 break-all text-xs" data-ai-source-page><a href="{{ $aiListing->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary-700 underline" dir="ltr">{{ $aiListing->source_url }}</a></p>@endif
+        @if(! empty($aiListing->read['mismatched_link']['url']))
+            <div class="mt-1 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900" data-ai-mismatched-link>
+                <p class="font-semibold">{{ __('The link is for a different product, so it was not used. Everything here comes from your photos.') }}</p>
+                @if(! empty($aiListing->read['mismatched_link']['why']))<p>{{ $aiListing->read['mismatched_link']['why'] }}</p>@endif
+                <p class="break-all" dir="ltr">{{ $aiListing->read['mismatched_link']['url'] }}</p>
+                <p>{{ __('If you meant the product on the link, start again with the link alone.') }}</p>
+            </div>
+        @endif
         @if(! empty($aiListing->read['unread_link']))
             <p class="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-unread-link>{{ __('The link could not be opened (some sites refuse), so this was filled in from your photos alone.') }} <span class="break-all" dir="ltr">{{ $aiListing->read['unread_link'] }}</span></p>
         @endif

@@ -115,8 +115,11 @@ class ListingReader
     /** Added to the instructions when the shop sent its own photos and the address of the product's page. */
     public const BOTH_INSTRUCTIONS = <<<'TXT'
 
-        This time you are given the shop's own photos of the product AND the words of ONE product's web page (the maker's or a shop's), with the details the page publishes. The photos show the product the shop actually has: take the name, brand, size, contents, variety, barcode and anything printed on it from the photos first. Use the page to add what the photos do not show (description, specifications, ingredients, what is in the box, how to use it), only where it is about this same product. Where the page and the photos disagree (another size, colour or model), the photos win. A page also holds menus, other products, reviews, delivery and shop policies: ignore those. Never take the page's price. Nothing guessed. If the photos do not show a product, is_product is false and problem says so in one short sentence.
+        This time you are given the shop's own photos of the product AND the words of ONE product's web page (the maker's or a shop's), with the details the page publishes. The photos show the product the shop actually has: take the name, brand, size, contents, variety, barcode and anything printed on it from the photos first. Use the page to add what the photos do not show (description, specifications, ingredients, what is in the box, how to use it), only where it is about this same product. Where the page and the photos disagree (another size, colour or model), the photos win. A page also holds menus, other products, reviews, delivery and shop policies: ignore those. Never take the page's price. Nothing guessed. If the photos do not show a product, is_product is false and problem says so in one short sentence. First check that the page is about the same product as the photos (the same brand and kind of product; another size or colour of the same product still counts as the same). If the page is clearly for a DIFFERENT product, use nothing from the page: read the product from the photos alone, keep is_product true, and set problem to "PAGE MISMATCH: " followed by one short sentence naming what the page is for and what the photos show.
         TXT;
+
+    /** How the reading says the page was for another product than the shop's photos (BOTH_INSTRUCTIONS) */
+    public const MISMATCH = 'PAGE MISMATCH:';
 
     /**
      * Read the product from a web page the shop gave the address of (ProductImportService::page()). The same

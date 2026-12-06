@@ -48,11 +48,11 @@ class StockController extends Controller
     {
         $data = $request->validate([
             'products' => 'nullable|array|max:500',
-            'products.*' => 'required|integer|min:0|max:999999',
+            'products.*' => 'required|integer|min:0|max:99999999', // up to 999,999, or more for a stock counted in grams
             'variants' => 'nullable|array|max:2000',
             'variants.*' => 'required|integer|min:0|max:999999',
             'original.products' => 'nullable|array|max:500',
-            'original.products.*' => 'nullable|integer|min:0|max:999999',
+            'original.products.*' => 'nullable|integer|min:0|max:99999999',
             'original.variants' => 'nullable|array|max:2000',
             'original.variants.*' => 'nullable|integer|min:0|max:999999',
         ]);
@@ -72,7 +72,7 @@ class StockController extends Controller
         );
 
         $changed = app(\App\Services\StockEdits::class)->apply(
-            array_filter($data['products'] ?? [], fn ($id) => ! $products[(int) $id]->has_variants, ARRAY_FILTER_USE_KEY),
+            array_filter($data['products'] ?? [], fn ($id) => ! $products[(int) $id]->has_variants || $products[(int) $id]->sharesStock(), ARRAY_FILTER_USE_KEY),
             $data['variants'] ?? [],
             $data['original'] ?? [],
             'stock_page',

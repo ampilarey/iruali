@@ -65,8 +65,11 @@ class ProductEditService
     public function apply(Product $product, array $form): Product
     {
         $product->fill($form['product']);
-        if (! $product->exists && $product->has_variants) {
+        if (! $product->exists && $product->has_variants && ! $product->shared_stock) {
             $product->stock_quantity = 0; // set from the variants below
+        }
+        if ($product->has_variants && $product->shared_stock) {
+            $form['extra'] = ['preorder_enabled' => false] + $form['extra']; // one shared stock takes no pre-orders (StockUnits)
         }
         $product->forceFill($form['extra']); // video link, pre-orders (a new date emails waiting customers), quote minimum
         $product->forceFill($form['launch'] ?? []); // "coming soon" and its launch day

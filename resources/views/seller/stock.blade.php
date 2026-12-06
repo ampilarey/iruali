@@ -43,17 +43,18 @@
                                     <td class="px-4 py-3">
                                         <p class="text-sm font-medium text-gray-900">{{ $product->name }}</p>
                                         @unless($product->is_active)<span class="text-xs text-yellow-800">{{ __('Awaiting approval') }}</span>@endunless
-                                        @if($product->has_variants)<span class="text-xs text-gray-500">{{ trans_choice(':count variant|:count variants', $product->variants->count(), ['count' => $product->variants->count()]) }}</span>@endif
+                                        @if($product->sharesStock())<span class="text-xs text-gray-500" data-shared-stock>{{ __('One stock for all options, counted in :unit', ['unit' => \App\Support\StockUnits::options()[$product->stock_unit] ?? '']) }}</span>
+                                        @elseif($product->has_variants)<span class="text-xs text-gray-500">{{ trans_choice(':count variant|:count variants', $product->variants->count(), ['count' => $product->variants->count()]) }}</span>@endif
                                     </td>
                                     <td class="px-4 py-3 text-sm text-gray-700" dir="ltr">{{ $product->sku }}</td>
                                     <td class="px-4 py-3 text-end text-sm text-gray-900">{{ \App\Support\Money::format($product->price) }}</td>
                                     <td class="px-4 py-3 text-end text-sm text-gray-500">{{ $product->reorder_point }}</td>
                                     <td class="px-4 py-3 text-end">
-                                        @if($product->has_variants)
+                                        @if($product->has_variants && ! $product->sharesStock())
                                             <span class="text-sm {{ $low ? 'font-semibold text-red-700' : 'text-gray-700' }}" title="{{ __('With variants, stock is the total of the variants below.') }}">{{ $product->stock_quantity }}</span>
                                         @else
                                             <input type="hidden" name="original[products][{{ $product->id }}]" value="{{ old('original.products.'.$product->id, $product->stock_quantity) }}">
-                                            <input type="number" name="products[{{ $product->id }}]" aria-label="{{ __('Stock of :name', ['name' => $product->name]) }}" value="{{ old('products.'.$product->id, $product->stock_quantity) }}" min="0" max="999999" dir="ltr"
+                                            <input type="number" name="products[{{ $product->id }}]" aria-label="{{ __('Stock of :name', ['name' => $product->name]) }}" value="{{ old('products.'.$product->id, $product->stock_quantity) }}" min="0" max="{{ $product->sharesStock() ? 99999999 : 999999 }}" dir="ltr"
                                                    class="w-24 rounded-md border px-2 py-1 text-end text-sm focus:border-primary-500 focus:ring-primary-500 {{ $low ? 'border-red-300 font-semibold text-red-700' : 'border-gray-300' }}">
                                         @endif
                                     </td>
@@ -70,9 +71,14 @@
                                             <td class="px-4 py-2 text-end text-sm text-gray-900">{{ \App\Support\Money::format($variant->effectivePrice()) }}</td>
                                             <td class="px-4 py-2 text-end text-sm text-gray-500">{{ $variant->low_stock_threshold ?? $product->reorder_point }}</td>
                                             <td class="px-4 py-2 text-end">
+                                                @if($product->sharesStock())
+                                                    {{-- Worked out from the product's stock: how many of this option it covers --}}
+                                                    <span class="text-sm text-gray-700" data-option-covers>{{ __(':count can be sold (uses :amount each)', ['count' => $variant->stock_quantity, 'amount' => \App\Support\StockUnits::amount(max(1, (int) $variant->units), $product->stock_unit)]) }}</span>
+                                                @else
                                                 <input type="hidden" name="original[variants][{{ $variant->id }}]" value="{{ old('original.variants.'.$variant->id, $variant->stock_quantity) }}">
                                                 <input type="number" name="variants[{{ $variant->id }}]" aria-label="{{ __('Stock of :name', ['name' => $product->name.' '.$variant->displayNameWithKeys()]) }}" value="{{ old('variants.'.$variant->id, $variant->stock_quantity) }}" min="0" max="999999" dir="ltr"
                                                        class="w-24 rounded-md border px-2 py-1 text-end text-sm focus:border-primary-500 focus:ring-primary-500 {{ $vLow ? 'border-red-300 font-semibold text-red-700' : 'border-gray-300' }}">
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach

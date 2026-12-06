@@ -1,5 +1,9 @@
 @php
     $hasVariants = (bool) old('has_variants', $product->has_variants);
+    // Options that share one stock (App\Support\StockUnits): the stock is the product's, each row says what it uses
+    $sharedStock = $hasVariants && (bool) old('shared_stock', $product->shared_stock);
+    $own = $sharedStock ? 'hidden' : '';
+    $uses = $sharedStock ? '' : 'hidden';
     $options = app(\App\Services\VariantService::class)->optionsOf($variants);
     // Rows come back from a failed submit as typed, else from the saved variants
     $rows = old('variants');
@@ -10,6 +14,7 @@
             'sku' => $v->sku,
             'price' => $v->price,
             'stock_quantity' => $v->stock_quantity,
+            'units' => $v->units,
             'low_stock_threshold' => $v->low_stock_threshold,
             'is_active' => $v->is_active,
             'image_url' => $v->image ? \Illuminate\Support\Facades\Storage::url($v->image) : null,
@@ -49,6 +54,25 @@
             <p class="mt-1 text-xs text-gray-500">{{ __('Existing rows are kept; new combinations are added below.') }}</p>
         </div>
 
+        <div class="rounded-md border border-primary-200 bg-primary-50 p-3" data-shared-stock-box>
+            <label class="flex items-start gap-2 text-sm font-medium text-gray-800">
+                <input type="hidden" name="shared_stock" value="0">
+                <input type="checkbox" name="shared_stock" value="1" data-shared-stock class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @checked($sharedStock)>
+                <span>{{ __('These options share one stock (packs, boxes or weights)') }}
+                    <span class="block text-xs font-normal text-gray-600">{{ __('For example "1 piece" and "Box of 24", or "100 g" and "1 kg". You type the stock once; each option says how much of it one sale uses.') }}</span></span>
+            </label>
+            <div class="mt-3 {{ $uses }}" data-shared-stock-fields>
+                <label for="stock_unit" class="block text-sm font-medium text-gray-700">{{ __('The stock is counted in') }}</label>
+                <select id="stock_unit" name="stock_unit" class="{{ $small }} mt-1 sm:w-56">
+                    @foreach(\App\Support\StockUnits::options() as $unit => $unitName)
+                        <option value="{{ $unit }}" @selected(old('stock_unit', $product->stock_unit ?: 'piece') === $unit)>{{ $unitName }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-gray-600">{{ __('Type the stock in this unit in the "Stock" box above (2 kg is 2000 grams). In each row below, "Uses" is how many of the unit one sale of that option takes.') }}</p>
+                @error('stock_unit')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+        </div>
+
         @error('variants')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
 
         <div class="overflow-x-auto">
@@ -58,8 +82,9 @@
                         <th class="px-2 py-2 text-start">{{ __('Variant') }}</th>
                         <th class="px-2 py-2 text-start">{{ __('SKU') }}</th>
                         <th class="px-2 py-2 text-start">{{ __('Price') }}</th>
-                        <th class="px-2 py-2 text-start">{{ __('Stock') }}</th>
-                        <th class="px-2 py-2 text-start">{{ __('Low-stock alert at') }}</th>
+                        <th class="px-2 py-2 text-start {{ $uses }}" data-uses-cell>{{ __('Uses') }}</th>
+                        <th class="px-2 py-2 text-start {{ $own }}" data-own-stock-cell>{{ __('Stock') }}</th>
+                        <th class="px-2 py-2 text-start {{ $own }}" data-own-stock-cell>{{ __('Low-stock alert at') }}</th>
                         <th class="px-2 py-2 text-start">{{ __('Image') }}</th>
                         <th class="px-2 py-2 text-start">{{ __('Active') }}</th>
                         <th class="px-2 py-2"></th>
@@ -85,11 +110,15 @@
                                 <input type="number" name="variants[{{ $i }}][price]" value="{{ $row['price'] ?? '' }}" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr">
                                 @error("variants.$i.price")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
-                            <td class="px-2 py-2 align-top">
+                            <td class="px-2 py-2 align-top {{ $uses }}" data-uses-cell>
+                                <input type="number" name="variants[{{ $i }}][units]" aria-label="{{ __('Uses') }}" value="{{ $row['units'] ?? '' }}" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input @disabled(! $sharedStock)>
+                                @error("variants.$i.units")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
+                            </td>
+                            <td class="px-2 py-2 align-top {{ $own }}" data-own-stock-cell>
                                 <input type="number" name="variants[{{ $i }}][stock_quantity]" aria-label="{{ __('Stock') }}" value="{{ $row['stock_quantity'] ?? 0 }}" min="0" required class="{{ $small }} w-20" dir="ltr">
                                 @error("variants.$i.stock_quantity")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
-                            <td class="px-2 py-2 align-top">
+                            <td class="px-2 py-2 align-top {{ $own }}" data-own-stock-cell>
                                 <input type="number" name="variants[{{ $i }}][low_stock_threshold]" aria-label="{{ __('Low-stock alert at') }}" value="{{ $row['low_stock_threshold'] ?? '' }}" min="0" placeholder="{{ old('reorder_point', $product->reorder_point ?? 5) }}" class="{{ $small }} w-20" dir="ltr">
                             </td>
                             <td class="px-2 py-2 align-top">
@@ -124,8 +153,9 @@
             </td>
             <td class="px-2 py-2 align-top"><input type="text" name="variants[__I__][sku]" value="" required class="{{ $small }} min-w-[8rem]" dir="ltr"></td>
             <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][price]" value="" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr"></td>
-            <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][stock_quantity]" aria-label="{{ __('Stock') }}" value="0" min="0" required class="{{ $small }} w-20" dir="ltr"></td>
-            <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][low_stock_threshold]" aria-label="{{ __('Low-stock alert at') }}" value="" min="0" class="{{ $small }} w-20" dir="ltr"></td>
+            <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled></td>
+            <td class="px-2 py-2 align-top" data-own-stock-cell><input type="number" name="variants[__I__][stock_quantity]" aria-label="{{ __('Stock') }}" value="0" min="0" required class="{{ $small }} w-20" dir="ltr"></td>
+            <td class="px-2 py-2 align-top" data-own-stock-cell><input type="number" name="variants[__I__][low_stock_threshold]" aria-label="{{ __('Low-stock alert at') }}" value="" min="0" class="{{ $small }} w-20" dir="ltr"></td>
             <td class="px-2 py-2 align-top"><input type="file" name="variants[__I__][image]" accept="image/jpeg,image/png,image/gif" class="block w-36 text-xs text-gray-700"></td>
             <td class="px-2 py-2 align-top">
                 <input type="hidden" name="variants[__I__][is_active]" value="0">

@@ -15,8 +15,19 @@
     $variants = $product->has_variants ? $product->variants->where('is_active', true)->sortBy([['sort_order', 'asc'], ['id', 'asc']])->values() : collect();
     $variants->each(fn ($v) => $v->setRelation('product', $product));
     $variantOptions = app(\App\Services\VariantService::class)->optionsOf($variants);
+    // Options sharing one stock (App\Support\StockUnits): what each holds and what its price works out to
+    $unitNote = function ($v) use ($product) {
+        if (! $product->sharesStock()) {
+            return null;
+        }
+        $units = max(1, (int) $v->units);
+        $per = \App\Support\StockUnits::unitPrice((float) $v->effectivePrice(), $units, $product->stock_unit);
+
+        return \App\Support\StockUnits::amount($units, $product->stock_unit).($per ? ' · '.\App\Support\Money::format($per['price']).' '.$per['per'] : '');
+    };
     $variantData = $variants->map(fn ($v) => [
         'id' => $v->id,
+        'unit_note' => $unitNote($v),
         'attributes' => $v->attributes_list,
         'price' => $v->effectivePrice(),
         'price_text' => \App\Support\Money::format($v->effectivePrice()),
@@ -184,6 +195,7 @@
                                 </select>
                                 <p class="hidden text-sm font-medium text-danger" data-variant-hint role="alert">{{ __('Please choose an option first.') }}</p>
                                 <p class="text-xs text-danger hidden" data-variant-unavailable>{{ __('This combination is not available.') }}</p>
+                                @if($product->sharesStock())<p class="hidden text-sm text-gray-600" data-variant-unit-note></p>@endif
                             </div>
                         @endif
                         <label for="quantity" class="text-sm font-medium text-gray-700">{{ __('Quantity') }}</label>

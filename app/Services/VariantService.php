@@ -41,7 +41,9 @@ class VariantService
                     'sku' => trim((string) $row['sku']),
                     'price' => isset($row['price']) && $row['price'] !== '' ? round((float) $row['price'], 2) : null,
                     'price_adjustment' => 0,
-                    'stock_quantity' => (int) $row['stock_quantity'],
+                    // With one shared stock the option's own number is worked out from it (Product::syncVariantsFromSharedStock)
+                    'stock_quantity' => (int) ($row['stock_quantity'] ?? ($variant ? $variant->stock_quantity : 0)),
+                    'units' => $product->sharesStock() ? max(1, (int) ($row['units'] ?? 1)) : null,
                     'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
                     'is_active' => ! empty($row['is_active']),
                     'sort_order' => $index,

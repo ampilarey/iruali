@@ -21,14 +21,29 @@ function initEditor(editor) {
     const stockNote = productStock ? productStock.querySelector('[data-stock-derived]') : null;
     const productSku = document.getElementById(rowsBody.dataset.productSkuInput || 'sku');
 
+    // Options that share one stock: the product's Stock box stays, and each row says what it uses
+    const shared = editor.querySelector('[data-shared-stock]');
+    const sharedFields = editor.querySelector('[data-shared-stock-fields]');
+
+    function applyShared() {
+        const on = !!(shared && shared.checked);
+        if (sharedFields) sharedFields.classList.toggle('hidden', !on);
+        editor.querySelectorAll('[data-uses-cell]').forEach((cell) => cell.classList.toggle('hidden', !on));
+        editor.querySelectorAll('[data-own-stock-cell]').forEach((cell) => cell.classList.toggle('hidden', on));
+        rowsBody.querySelectorAll('[data-uses-input]').forEach((input) => { input.disabled = !on; input.required = on; });
+        rowsBody.querySelectorAll('input[name$="[stock_quantity]"]').forEach((input) => { input.disabled = on; });
+    }
+
     function applyToggle() {
         const on = toggle.checked;
+        const ownStock = on && !(shared && shared.checked);
         section.classList.toggle('hidden', !on);
         if (productStock) {
-            productStock.classList.toggle('hidden', on);
-            if (stockInput) stockInput.disabled = on;
-            if (stockNote) stockNote.classList.toggle('hidden', !on);
+            productStock.classList.toggle('hidden', ownStock);
+            if (stockInput) stockInput.disabled = ownStock;
+            if (stockNote) stockNote.classList.toggle('hidden', !ownStock);
         }
+        applyShared();
     }
 
     function refreshEmpty() {
@@ -85,6 +100,7 @@ function initEditor(editor) {
         const base = productSku && productSku.value ? slug(productSku.value) : 'VAR';
         row.querySelector('input[name$="[sku]"]').value = base + '-' + Object.values(attributes).map(slug).join('-');
         rowsBody.appendChild(row);
+        applyShared();
     }
 
     generate.addEventListener('click', () => {
@@ -115,6 +131,7 @@ function initEditor(editor) {
     });
 
     toggle.addEventListener('change', applyToggle);
+    if (shared) shared.addEventListener('change', applyToggle);
     applyToggle();
     refreshEmpty();
 }

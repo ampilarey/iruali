@@ -4005,5 +4005,20 @@
     "(optional, up to :max)": "(އިޚްތިޔާރީ، :max އާ ހަމައަށް)",
     "Choose several at once. Shoppers see them after the main image. JPEG, PNG or GIF, up to 2 MB each.": "އެއްފަހަރާ ގިނަ ފޮޓޯ ހޮއްވެވިދާނެ. ކަސްޓަމަރުންނަށް ފެންނާނީ މައި ފޮޓޯއަށްފަހު. JPEG، PNG ނުވަތަ GIF، ކޮންމެ ފޮޓޯއެއް 2 MB އާ ހަމައަށް.",
     "Photo added": "ފޮޓޯއެއް އިތުރުކުރި",
-    "Photo removed": "ފޮޓޯއެއް ނެގި"
+    "Photo removed": "ފޮޓޯއެއް ނެގި",
+    "One stock for all options, counted in :unit": "ހުރިހާ އޮޕްޝަނަކަށް އެއް ސްޓޮކެއް، ގުނަނީ :unit އިން",
+    ":count can be sold (uses :amount each)": ":count ވިއްކޭނެ (ކޮންމެއަކަށް :amount ބޭނުންވޭ)",
+    "These options share one stock (packs, boxes or weights)": "މި އޮޕްޝަންތައް ބޭނުންކުރަނީ އެއް ސްޓޮކެއް (ޕެކް، ފޮށި ނުވަތަ ބަރުދަން)",
+    "For example \"1 piece\" and \"Box of 24\", or \"100 g\" and \"1 kg\". You type the stock once; each option says how much of it one sale uses.": "މިސާލަކަށް \"1 piece\" އާއި \"Box of 24\"، ނުވަތަ \"100 g\" އާއި \"1 kg\". ސްޓޮކް ޖައްސަވާނީ އެއްފަހަރު؛ ކޮންމެ އޮޕްޝަނެއްގައި ބުނާނީ އެއް ވިއްކުމަކަށް އޭގެން ބޭނުންވާ މިންވަރު.",
+    "The stock is counted in": "ސްޓޮކް ގުނަނީ",
+    "Type the stock in this unit in the \"Stock\" box above (2 kg is 2000 grams). In each row below, \"Uses\" is how many of the unit one sale of that option takes.": "މަތީގައިވާ \"Stock\" ގޮޅީގައި މި ޔުނިޓުން ސްޓޮކް ޖައްސަވާ (2 kg އަކީ 2000 ގްރާމް). ތިރީގައިވާ ކޮންމެ ސަފެއްގައި \"Uses\" އަކީ އެ އޮޕްޝަނުގެ އެއް ވިއްކުމަކަށް ބޭނުންވާ ޔުނިޓުގެ އަދަދު.",
+    "Yes, counted in :unit": "އާއެކެވެ، ގުނަނީ :unit އިން",
+    "Options share one stock": "އޮޕްޝަންތައް ބޭނުންކުރަނީ އެއް ސްޓޮކެއް",
+    "amount the option uses": "އޮޕްޝަނަށް ބޭނުންވާ މިންވަރު",
+    "Pieces": "އަދަދު",
+    "Grams (g)": "ގްރާމް (g)",
+    "Millilitres (ml)": "މިލިލީޓަރު (ml)",
+    "per 100 g": "ކޮންމެ 100 g އަކަށް",
+    "per 100 ml": "ކޮންމެ 100 ml އަކަށް",
+    ":count piece|:count pieces": ":count ޕީސް|:count ޕީސް"
 }

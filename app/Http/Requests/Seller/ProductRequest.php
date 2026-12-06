@@ -41,6 +41,9 @@ class ProductRequest extends FormRequest
             $this->offsetUnset('preorder_form');
             $this->merge(['preorder_enabled' => 0]);
         }
+        if ($this->boolean('has_variants') && $this->boolean('shared_stock')) {
+            $this->merge(['preorder_enabled' => 0]); // one shared stock takes no pre-orders (App\Support\StockUnits)
+        }
         if (! $shop->allowsComingSoon()) {
             $this->offsetUnset('coming_soon_form');
             $this->merge(['coming_soon' => 0]);
@@ -64,7 +67,10 @@ class ProductRequest extends FormRequest
             'flash_sale_ends_at' => 'nullable|date|after:now',
             'has_variants' => 'boolean',
             // With variants the product's stock is the sum of theirs, so the field is not submitted
-            'stock_quantity' => ['exclude_if:has_variants,true', 'required', 'integer', 'min:0', 'max:999999'],
+            // Options that share one stock (App\Support\StockUnits): the product keeps the stock, in stock_unit
+            'shared_stock' => ['nullable', 'boolean'],
+            'stock_unit' => ['nullable', 'required_if:shared_stock,1', \Illuminate\Validation\Rule::in(\App\Support\StockUnits::UNITS)],
+            'stock_quantity' => [\Illuminate\Validation\Rule::excludeIf(fn () => $this->boolean('has_variants') && ! $this->boolean('shared_stock')), 'required', 'integer', 'min:0', 'max:'.($this->sharesStock() ? 99999999 : 999999)],
             'reorder_point' => 'nullable|integer|min:0|max:999999',
             // The stock numbers as the form showed them when it opened (StockEdits)
             'stock_token' => ['nullable', 'uuid'],
@@ -109,7 +115,8 @@ class ProductRequest extends FormRequest
             'variants.*.attributes' => ['required', 'string', 'max:1000', 'json'],
             'variants.*.sku' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
             'variants.*.price' => 'nullable|numeric|min:0.01|max:999999.99',
-            'variants.*.stock_quantity' => 'required|integer|min:0|max:999999',
+            'variants.*.stock_quantity' => [\Illuminate\Validation\Rule::excludeIf(fn () => $this->sharesStock()), 'required', 'integer', 'min:0', 'max:999999'],
+            'variants.*.units' => [\Illuminate\Validation\Rule::excludeIf(fn () => ! $this->sharesStock()), 'required', 'integer', 'min:1', 'max:'.\App\Support\StockUnits::MAX_UNITS],
             'variants.*.low_stock_threshold' => 'nullable|integer|min:0|max:999999',
             'variants.*.is_active' => 'nullable|boolean',
             'variants.*.image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
@@ -126,6 +133,7 @@ class ProductRequest extends FormRequest
             'variants.*.sku' => __('variant SKU'),
             'variants.*.price' => __('variant price'),
             'variants.*.stock_quantity' => __('variant stock'),
+            'variants.*.units' => __('amount the option uses'),
             'variants.*.attributes' => __('variant options'),
         ];
     }
@@ -183,6 +191,12 @@ class ProductRequest extends FormRequest
         });
     }
 
+    /** The form asks for options that share one stock (only with variants on). */
+    public function sharesStock(): bool
+    {
+        return $this->boolean('has_variants') && $this->boolean('shared_stock');
+    }
+
     /**
      * The product's own columns from the validated input.
      */
@@ -199,6 +213,8 @@ class ProductRequest extends FormRequest
             'compare_price' => $data['compare_price'] ?? null,
             'flash_sale_ends_at' => ! empty($data['compare_price']) ? ($data['flash_sale_ends_at'] ?? null) : null,
             'has_variants' => (bool) ($data['has_variants'] ?? false),
+            'shared_stock' => $this->sharesStock(),
+            'stock_unit' => $this->sharesStock() ? ($data['stock_unit'] ?? null) : null,
             'reorder_point' => $data['reorder_point'] ?? 5,
             'brand' => $data['brand'] ?? null,
             'weight' => $data['weight'] ?? null,

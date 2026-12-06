@@ -258,6 +258,11 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   are left alone). The log keeps each message's `message_id` and `card` ("part:123").
 - **SMS backup**: an urgent team alert (`telegram.team_urgent`) Telegram could not deliver is texted to whoever
   it missed (admins for the team group), once, and never to someone already texted about that event.
+- **Old buttons are safe** (review, December 2026): Approve works only for a product never approved before
+  and a shop that is approved and not suspended; Approve/Decline a shop only while its application waits;
+  Mark paid only for the part of the payment the slip was for, and never for a transfer with no slip. Cards
+  are edited only in chats still connected. After a fallback the site waits 30 minutes, then 1 hour, 2 hours…
+  before trying instant delivery again.
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

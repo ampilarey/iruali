@@ -65,7 +65,11 @@ class TeamActions
     /** @return list<list<array{text: string, data?: string, url?: string}>> */
     public static function slipButtons(Order $order): array
     {
-        return [[['text' => 'Mark paid…', 'data' => 'bp:'.$order->id], ['text' => 'See the slip', 'url' => route('admin.orders.show', $order)]]];
+        // The part the slip is for (a pre-order's booking fee, its balance, or the whole order): an old
+        // message never confirms a later part
+        $part = \App\Services\BookingFeeService::nextPart($order) ?? 'full';
+
+        return [[['text' => 'Mark paid…', 'data' => 'bp:'.$order->id.':'.$part], ['text' => 'See the slip', 'url' => route('admin.orders.show', $order)]]];
     }
 
     /**
@@ -91,7 +95,7 @@ class TeamActions
             'pcr' => $this->rejectEdit($id, $step, $telegramUserId),
             'sa' => $this->approveShop($id, $telegramUserId),
             'sr' => $this->declineShop($id, $step, $telegramUserId),
-            'bp' => $this->markPaid($id, $step, $telegramUserId),
+            'bp' => $this->markPaid($id, (string) $step, ($parts[3] ?? null) === 'y', $telegramUserId),
             default => ['This button no longer works.', true, null],
         };
     }
@@ -108,6 +112,14 @@ class TeamActions
         }
         if ($product->is_active) {
             return [$this->name($product).' is already live.', true, null];
+        }
+        // The button is for a new product only. One that was live before and is off now (the shop or an admin
+        // switched it off, or the shop is suspended) is not switched back on from an old message
+        if ($product->approved_at !== null) {
+            return [$this->name($product).' was approved before and is switched off now. Open it on the website.', true, null];
+        }
+        if (! $product->seller || ! $product->seller->seller_approved || $product->seller->status === 'suspended') {
+            return ['This shop is not approved (or is suspended), so its products cannot go live.', false, null];
         }
         $error = $this->approvals->approveProduct($product, $actor, 'telegram');
 
@@ -176,6 +188,9 @@ class TeamActions
         if ($seller->is_seller && $seller->seller_approved) {
             return [$seller->shopName().' is already approved.', true, null];
         }
+        if (! $seller->is_seller) {
+            return ['This application was declined or withdrawn. If it should be a shop after all, approve it on the website.', true, null];
+        }
         $error = $this->approvals->approveShop($seller, $actor, 'telegram');
 
         return $error ? [$error, true, null] : [$seller->shopName().' is approved (by '.$actor->name.'). It can set up its shop now.', true, null];
@@ -191,6 +206,13 @@ class TeamActions
         if (! $actor = $this->actor($from, 'admin.sellers.reject')) {
             return [$this->notAllowed(), false, null];
         }
+        // Only an application still waiting: an old message never takes a working shop off the site
+        if ($seller->seller_approved) {
+            return [$seller->shopName().' is already approved. To stop a shop, suspend it on the website.', true, null];
+        }
+        if (! $seller->is_seller) {
+            return ['This application was already declined.', true, null];
+        }
         if ($step !== 'y') {
             return ['Decline '.$seller->shopName().'? Its seller access is removed.', false, [[['text' => 'Yes, decline', 'data' => 'sr:'.$seller->id.':y'], ['text' => 'Cancel', 'data' => 'tback:sa:'.$seller->id]]]];
         }
@@ -200,23 +222,27 @@ class TeamActions
     }
 
     /** @return array{0: string, 1: bool, 2: list<list<array{text: string, data?: string, url?: string}>>|null} */
-    protected function markPaid(int $id, ?string $step, string $from): array
+    protected function markPaid(int $id, string $part, bool $yes, string $from): array
     {
         $order = Order::find($id);
-        if (! $order) {
-            return ['This order is no longer there.', true, null];
+        if (! $order || ! in_array($part, ['full', 'deposit', 'balance'], true)) {
+            return ['This button no longer works. Open the order on the website.', true, null];
         }
         if (! $actor = $this->actor($from, 'admin.orders.confirm-payment')) {
             return [$this->notAllowed(), false, null];
         }
-        if (! ManualPaymentService::awaiting($order)) {
-            return ['Order '.$order->order_number.' is not waiting for a transfer any more.', true, null];
+        if (! ManualPaymentService::awaiting($order) || $part !== (\App\Services\BookingFeeService::nextPart($order) ?? 'full')) {
+            return ['Order '.$order->order_number.' is not waiting for this payment any more.', true, null];
         }
-        if ($step !== 'y') {
+        // A bank transfer needs its slip: never marked paid from Telegram without one
+        if ($order->payment_method === ManualPaymentService::TRANSFER && $order->payment_slip_uploaded_at === null) {
+            return ['There is no slip for '.$order->order_number.' yet. Open the order on the website.', true, null];
+        }
+        if (! $yes) {
             return ['Did you see '.\App\Support\Money::format($order->cardAmount()).' for '.$order->order_number.' in the bank?', false,
-                [[['text' => 'Yes, it is in the bank', 'data' => 'bp:'.$order->id.':y'], ['text' => 'Cancel', 'data' => 'tback:bp:'.$order->id]]]];
+                [[['text' => 'Yes, it is in the bank', 'data' => 'bp:'.$order->id.':'.$part.':y'], ['text' => 'Cancel', 'data' => 'tback:bp:'.$order->id]]]];
         }
-        if (! $this->payments->confirm($order, $actor, null)) {
+        if (! $this->payments->confirm($order, $actor, null, $part)) {
             return ['Order '.$order->order_number.' could not be marked paid. Open it on the website.', false, null];
         }
         $this->markTelegram('payment.confirmed_manually', $order, $actor);

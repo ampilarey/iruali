@@ -64,7 +64,9 @@ class TelegramCards
         }
         $part->loadMissing('order');
         $cards = TelegramMessage::where('card', self::partKey($part))->where('status', 'sent')->whereNotNull('message_id')
-            ->where('created_at', '>=', now()->subDays(self::DAYS))->get();
+            ->where('created_at', '>=', now()->subDays(self::DAYS))
+            // Only chats still connected: one that said /stop, or staff who left the shop, hear no more of the order
+            ->whereHas('link', fn ($q) => $q->where('active', true))->get();
         if ($cards->isEmpty()) {
             return 0;
         }

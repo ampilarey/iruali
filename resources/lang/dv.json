@@ -4083,5 +4083,7 @@
     "Read it": "ކިޔާ",
     "Reading your photos and the page…": "ތިބާގެ ފޮޓޯތަކާއި ޞަފްޙާ ކިޔަނީ…",
     "Filled in from your photos and the page you gave": "ތިބާގެ ފޮޓޯތަކާއި ތިބާ ދެއްވި ޞަފްޙާއިން ފުރާފައި",
-    "The link could not be opened (some sites refuse), so this was filled in from your photos alone.": "ލިންކް ހުޅުވޭކަށް ނެތް (ބައެއް ސައިޓް ހުއްދަ ނުދޭ)، ވީމާ މި ފުރީ ހަމައެކަނި ތިބާގެ ފޮޓޯއިން."
+    "The link could not be opened (some sites refuse), so this was filled in from your photos alone.": "ލިންކް ހުޅުވޭކަށް ނެތް (ބައެއް ސައިޓް ހުއްދަ ނުދޭ)، ވީމާ މި ފުރީ ހަމައެކަނި ތިބާގެ ފޮޓޯއިން.",
+    "The link is for a different product, so it was not used. Everything here comes from your photos.": "ލިންކަކީ އެހެން ޕްރޮޑަކްޓެއްގެ ލިންކެއް، ވީމާ ބޭނުމެއް ނުކުރޭ. މިތާ ހުރި ހުރިހާ އެއްޗެއް ތިބާގެ ފޮޓޯތަކުން.",
+    "If you meant the product on the link, start again with the link alone.": "ލިންކުގައިވާ ޕްރޮޑަކްޓް ބޭނުންނަމަ، ހަމައެކަނި ލިންކް ލައިގެން އަލުން ފަށާ."
 }

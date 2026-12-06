@@ -118,6 +118,19 @@ class ReadListingLink extends ReadListingPhotos
             return;
         }
 
+        // The link was for another product than the shop's photos: nothing of the page is used (not its words, not its
+        // photos). The listing goes on as one made from photos, and the form says the link did not match
+        if ($own && str_starts_with(ltrim((string) $read['problem']), ListingReader::MISMATCH)) {
+            $this->drop($photos);
+            $read['mismatched_link'] = ['url' => (string) $listing->source_url, 'why' => trim(mb_substr(ltrim((string) $read['problem']), strlen(ListingReader::MISMATCH)))];
+            $read['problem'] = '';
+            $listing->update(['source_url' => null, 'read' => $read, 'draft' => $reader->draft($read), 'failure' => null]);
+            app(ListingLookup::class)->canRun($read) && app(\App\Services\Ai\AiSettings::class)->webLookupFor($listing->shop)
+                ? LookUpListing::dispatch($listing) : WriteListing::dispatch($listing);
+
+            return;
+        }
+
         $draft = $reader->draft($read);
         if (empty($draft['fields']['weight']) && ($page['details']['weight'] ?? null)) {
             $draft['fields']['weight'] = min(999.99, round((float) $page['details']['weight'], 2));

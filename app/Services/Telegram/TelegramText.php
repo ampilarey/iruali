@@ -16,6 +16,8 @@ class TelegramText
         public ?string $url = null,
         /** @var list<list<array{text: string, data?: string, url?: string}>> rows of buttons under the message */
         public array $buttons = [],
+        /** A card the bot keeps up to date as it moves on ("part:123": TelegramCards) */
+        public ?string $card = null,
     ) {}
 
     /** A button that does something when pressed (TelegramActions); $data is at most 64 bytes. */

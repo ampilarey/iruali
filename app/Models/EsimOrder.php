@@ -26,7 +26,7 @@ class EsimOrder extends Model
 
     protected $casts = [
         'activation_code' => 'encrypted', 'can_top_up' => 'boolean', 'price' => 'decimal:2', 'cost' => 'decimal:2', 'usd_rate' => 'decimal:4',
-        'volume' => 'integer', 'duration' => 'integer', 'data_type' => 'integer', 'active_type' => 'integer', 'cost_units' => 'integer', 'attempts' => 'integer',
+        'volume' => 'integer', 'duration' => 'integer', 'data_type' => 'integer', 'active_type' => 'integer', 'cost_units' => 'integer', 'attempts' => 'integer', 'period_num' => 'integer',
         'ordered_at' => 'datetime', 'issued_at' => 'datetime', 'expires_at' => 'datetime', 'plan_expires_at' => 'datetime',
         'usage_checked_at' => 'datetime', 'low_data_notified_at' => 'datetime', 'expiry_notified_at' => 'datetime', 'cancelled_at' => 'datetime',
         'total_volume' => 'integer', 'data_used' => 'integer',
@@ -130,8 +130,10 @@ class EsimOrder extends Model
     public function dataLabel(): string
     {
         $gb = $this->volume / 1073741824;
+        $amount = $gb >= 1 ? rtrim(rtrim(number_format($gb, 1), '0'), '.').' GB' : (int) round($this->volume / 1048576).' MB';
 
-        return $gb >= 1 ? rtrim(rtrim(number_format($gb, 1), '0'), '.').' GB' : (int) round($this->volume / 1048576).' MB';
+        // A day pass: that much each day
+        return $this->period_num ? __(':amount a day', ['amount' => $amount]) : $amount;
     }
 
     /**

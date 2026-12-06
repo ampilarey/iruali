@@ -73,11 +73,14 @@ class EsimAccessClient
      * whose price changed is refused (EsimAccessException::PRICE_CHANGED). Returns its order number;
      * the eSIM itself is prepared in the background (profiles()).
      */
-    public function order(string $transactionId, string $packageCode, int $price): string
+    public function order(string $transactionId, string $packageCode, int $price, ?int $days = null): string
     {
+        // A day-pass plan: $price is one day's, periodNum the days, and the amount their product. eSIM Access
+        // checks the amount too, so a total it would not charge is refused, never charged differently
+        $line = ['packageCode' => $packageCode, 'count' => 1, 'price' => $price] + ($days !== null ? ['periodNum' => $days] : []);
         $obj = $this->post('/api/v1/open/esim/order', [
-            'transactionId' => $transactionId, 'amount' => $price,
-            'packageInfoList' => [['packageCode' => $packageCode, 'count' => 1, 'price' => $price]],
+            'transactionId' => $transactionId, 'amount' => $price * max(1, (int) $days),
+            'packageInfoList' => [$line],
         ]);
         $orderNo = (string) ($obj['orderNo'] ?? '');
         if ($orderNo === '') {

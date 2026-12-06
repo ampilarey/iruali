@@ -610,4 +610,34 @@ class ProductChangeReviewTest extends TestCase
         $this->assertSame(1, (int) $small->fresh()->stock_quantity);
         $this->assertSame(1, (int) $product->fresh()->stock_quantity);
     }
+
+    public function test_the_admin_finds_a_shops_edit_on_the_products_list_in_the_inbox_and_on_telegram(): void
+    {
+        AdminInbox::reset(); // counted once per request: start from nothing
+        config(['services.telegram.bot_token' => '123:abc']);
+        \Illuminate\Support\Facades\Http::fake(fn () => \Illuminate\Support\Facades\Http::response(['ok' => true, 'result' => []]));
+        $admin = $this->staff('admin');
+        $link = new \App\Models\TelegramLink;
+        $link->forceFill(['user_id' => $admin->id, 'scope' => \App\Models\TelegramLink::TEAM, 'chat_id' => '900', 'chat_type' => 'private', 'active' => true])->save();
+
+        // Older products first in the table: the edited one still comes first, with its button
+        Product::factory()->count(12)->create(['is_active' => true, 'approved_at' => now()]);
+        $product = $this->liveProduct(['created_at' => now()->subYear()]);
+        Product::factory()->count(3)->create(['is_active' => true, 'approved_at' => now()]);
+
+        $this->actingAs($this->shop)->put(route('seller.products.update', $product), $this->form($product, ['price' => 175]))->assertSessionHasNoErrors();
+        $change = ProductChangeRequest::sole();
+        $this->assertTrue(\Illuminate\Support\Facades\Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === '900'
+            && str_contains((string) $r['text'], 'product edit to review: Reef Tee (Reef Goods)') && str_contains((string) $r['text'], route('admin.product-changes.show', $change)))->isNotEmpty());
+
+        $this->actingAs($admin)->withSession(['2fa_passed' => true])->get(route('admin.products'))->assertOk()
+            ->assertSee('data-review-changes', false)->assertSee(route('admin.product-changes.show', $change))->assertSee('Edit waiting');
+        $this->get(route('admin.inbox'))->assertOk()->assertSee('Product edits waiting for review');
+
+        // From there, approve
+        $this->get(route('admin.product-changes.show', $change))->assertOk()->assertSee(route('admin.product-changes.approve', $change));
+        $this->post(route('admin.product-changes.approve', $change))->assertRedirect();
+        $this->assertSame(175.0, (float) $product->fresh()->price);
+        $this->get(route('admin.products'))->assertOk()->assertDontSee('data-review-changes', false);
+    }
 }

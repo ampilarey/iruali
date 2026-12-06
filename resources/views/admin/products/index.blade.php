@@ -76,6 +76,7 @@
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ ($product->is_active ?? false) ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                         {{ ($product->is_active ?? false) ? 'Active' : 'Inactive' }}
                                     </span>
+                                    @if($product->pendingChange)<span class="ms-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-900">Edit waiting</span>@endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     @if(!($product->is_active ?? false))
@@ -83,6 +84,10 @@
                                         @csrf
                                         <button type="submit" class="text-green-600 hover:text-green-900 mr-2">Approve</button>
                                     </form>
+                                    @endif
+                                    @if($product->pendingChange)
+                                        {{-- A live product the shop edited: the edit waits here, shoppers see the approved version --}}
+                                        <a href="{{ route('admin.product-changes.show', $product->pendingChange) }}" class="mr-2 inline-flex min-h-11 items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-amber-900 hover:bg-amber-100" data-review-changes>Review changes</a>
                                     @endif
                                     <a href="{{ route('products.show', $product) }}" target="_blank" rel="noopener" class="text-indigo-600 hover:text-indigo-900">View</a>
                                 </td>

@@ -244,4 +244,21 @@ class SmokeCommandTest extends TestCase
                 ->assertExitCode(1);
         }
     }
+
+    public function test_the_sitemap_is_built_afresh_when_a_product_goes_on_show_and_before_the_smoke_test(): void
+    {
+        // Built while nothing was on sale, then the first product is approved: the next sitemap lists it
+        $product = Product::factory()->create(['is_active' => false, 'slug' => 'borges-vinegar']);
+        $this->assertStringNotContainsString('/products/borges-vinegar', $this->get('/sitemap.xml')->getContent());
+        $product->update(['is_active' => true]);
+        $this->assertStringContainsString('/products/borges-vinegar', $this->get('/sitemap.xml')->getContent());
+        $product->update(['is_active' => false]);
+        $this->assertStringNotContainsString('/products/borges-vinegar', $this->get('/sitemap.xml')->getContent());
+
+        // A sitemap kept from before (whatever changed it) never fails a deploy: the smoke test drops it first
+        \Illuminate\Support\Facades\Cache::put('sitemap.xml', 'stale', 3600);
+        $this->fakeSite();
+        $this->artisan('iruali:smoke --base-url=http://smoke.test')->assertExitCode(0);
+        $this->assertFalse(\Illuminate\Support\Facades\Cache::has('sitemap.xml'));
+    }
 }

@@ -37,6 +37,10 @@ class SmokeTest extends Command
             return self::FAILURE;
         }
 
+        // The sitemap is kept an hour: a product approved since it was built would read as "products on sale
+        // but none in the sitemap" and roll the deploy back, so the check reads a fresh one
+        \Illuminate\Support\Facades\Cache::forget('sitemap.xml');
+
         $order = null;
         $orderSkipped = null;
         if ($this->option('place-order')) {

@@ -44,6 +44,10 @@ class VariantService
                     // With one shared stock the option's own number is worked out from it (Product::syncVariantsFromSharedStock)
                     'stock_quantity' => (int) ($row['stock_quantity'] ?? ($variant ? $variant->stock_quantity : 0)),
                     'units' => $product->sharesStock() ? max(1, (int) ($row['units'] ?? 1)) : null,
+                    // The shopper types the amount, in steps of the units: only for a stock counted by weight or volume
+                    'typed_amount' => $typed = $product->sharesStock() && $product->stock_unit !== 'piece' && ! empty($row['typed_amount']),
+                    // The fewest steps sold: given as such (an approved edit), or as the smallest amount the form typed
+                    'min_quantity' => ! $typed ? null : (isset($row['min_quantity']) ? max(1, (int) $row['min_quantity']) : max(1, (int) ceil((int) ($row['smallest'] ?? 0) / max(1, (int) ($row['units'] ?? 1))))),
                     'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
                     'is_active' => ! empty($row['is_active']),
                     'sort_order' => $index,

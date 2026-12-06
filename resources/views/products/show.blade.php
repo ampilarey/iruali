@@ -28,6 +28,8 @@
     $variantData = $variants->map(fn ($v) => [
         'id' => $v->id,
         'unit_note' => $unitNote($v),
+        // The shopper types the amount of this option: the step, the least and the most, in the stock's unit
+        'typed' => $v->isTypedAmount() ? ['step' => max(1, (int) $v->units), 'min' => $v->minimumQuantity() * max(1, (int) $v->units), 'max' => (int) $v->stock_quantity * max(1, (int) $v->units), 'unit' => $product->stock_unit] : null,
         'attributes' => $v->attributes_list,
         'price' => $v->effectivePrice(),
         'price_text' => \App\Support\Money::format($v->effectivePrice()),
@@ -198,7 +200,15 @@
                                 @if($product->sharesStock())<p class="hidden text-sm text-gray-600" data-variant-unit-note></p>@endif
                             </div>
                         @endif
-                        <label for="quantity" class="text-sm font-medium text-gray-700">{{ __('Quantity') }}</label>
+                        @if($variants->contains(fn ($v) => $v->isTypedAmount()))
+                            {{-- An amount the shopper types (App\Support\StockUnits): shown when that option is picked; it sets the quantity (the number of steps) --}}
+                            <div class="hidden mb-3" data-typed-amount-box>
+                                <label for="typed-amount" class="text-sm font-medium text-gray-700">{{ __('Amount') }} (<span data-typed-unit></span>)</label>
+                                <input id="typed-amount" type="number" inputmode="numeric" class="mt-1 block w-full h-11 rounded-lg border border-gray-300 px-3 text-base font-semibold focus:border-primary focus:ring-primary" dir="ltr" data-typed-amount-input>
+                                <p class="mt-1 text-sm text-gray-600" data-typed-summary data-text-range="{{ __('From :min to :max, in steps of :step.') }}"></p>
+                            </div>
+                        @endif
+                        <label for="quantity" class="text-sm font-medium text-gray-700" data-qty-label>{{ __('Quantity') }}</label>
                         <div class="mt-1 flex gap-2">
                             <div class="flex items-center rounded-lg border border-gray-300" data-qty>
                                 <button type="button" data-qty-step="-1" class="w-10 h-11 flex items-center justify-center text-gray-600 hover:text-primary" aria-label="{{ __('Decrease quantity') }}"><x-icon name="minus" class="w-4 h-4" /></button>

@@ -25,6 +25,8 @@ class ProductVariant extends Model
         'stock_quantity',
         'low_stock_threshold',
         'units',
+        'typed_amount',
+        'min_quantity',
         'image',
         'is_active',
         'sort_order',
@@ -38,6 +40,8 @@ class ProductVariant extends Model
         'stock_quantity' => 'integer',
         'low_stock_threshold' => 'integer',
         'units' => 'integer',
+        'typed_amount' => 'boolean',
+        'min_quantity' => 'integer',
         'sort_order' => 'integer',
         'is_active' => 'boolean',
     ];
@@ -120,6 +124,10 @@ class ProductVariant extends Model
      */
     public function displayName(): string
     {
+        // An amount the shopper typed: the line's quantity counts steps, so the name says the step ("per 50 g")
+        if ($this->isTypedAmount()) {
+            return __('per :amount', ['amount' => \App\Support\StockUnits::amount(max(1, (int) $this->units), $this->product?->stock_unit)]);
+        }
         $attributes = $this->attributes_list;
         if ($attributes !== []) {
             return implode(' / ', array_values($attributes));
@@ -128,13 +136,25 @@ class ProductVariant extends Model
         return (string) ($this->localized_name ?: $this->sku);
     }
 
+    /** The shopper types the amount of this option, in steps of its units (App\Support\StockUnits). */
+    public function isTypedAmount(): bool
+    {
+        return (bool) $this->typed_amount && (bool) $this->product?->sharesStock();
+    }
+
+    /** The fewest of this option one order line may hold. */
+    public function minimumQuantity(): int
+    {
+        return max(1, (int) $this->min_quantity);
+    }
+
     /**
      * "Size: M / Colour: Blue", with the option names translated when a translation exists.
      */
     public function displayNameWithKeys(): string
     {
         $attributes = $this->attributes_list;
-        if ($attributes === []) {
+        if ($attributes === [] || $this->isTypedAmount()) {
             return $this->displayName();
         }
 

@@ -15,6 +15,8 @@
             'price' => $v->price,
             'stock_quantity' => $v->stock_quantity,
             'units' => $v->units,
+            'typed_amount' => (bool) $v->typed_amount,
+            'smallest' => $v->typed_amount ? max(1, (int) $v->min_quantity) * max(1, (int) $v->units) : null,
             'low_stock_threshold' => $v->low_stock_threshold,
             'is_active' => $v->is_active,
             'image_url' => $v->image ? \Illuminate\Support\Facades\Storage::url($v->image) : null,
@@ -68,6 +70,7 @@
                         <option value="{{ $unit }}" @selected(old('stock_unit', $product->stock_unit ?: 'piece') === $unit)>{{ $unitName }}</option>
                     @endforeach
                 </select>
+                <p class="mt-1 text-xs text-gray-600">{{ __('For a weight shoppers type themselves, add one more option (for example "Other amount"), set "Uses" to the step (50 for every 50 g), give it the price of one step, and tick "Shoppers type the amount". "Smallest amount" is the least they can buy.') }}</p>
                 <p class="mt-1 text-xs text-gray-600">{{ __('Type the stock in this unit in the "Stock" box above (2 kg is 2000 grams). In each row below, "Uses" is how many of the unit one sale of that option takes.') }}</p>
                 @error('stock_unit')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
@@ -112,7 +115,17 @@
                             </td>
                             <td class="px-2 py-2 align-top {{ $uses }}" data-uses-cell>
                                 <input type="number" name="variants[{{ $i }}][units]" aria-label="{{ __('Uses') }}" value="{{ $row['units'] ?? '' }}" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input @disabled(! $sharedStock)>
+
+                                <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>
+                                    <input type="hidden" name="variants[{{ $i }}][typed_amount]" value="0" data-uses-input @disabled(! $sharedStock)>
+                                    <input type="checkbox" name="variants[{{ $i }}][typed_amount]" value="1" data-typed-amount data-uses-input class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @checked(! empty($row['typed_amount'])) @disabled(! $sharedStock)>
+                                    <span>{{ __('Shoppers type the amount, in steps of this') }}</span>
+                                </label>
+                                <label class="mt-1 block text-xs text-gray-600" data-typed-smallest-box>{{ __('Smallest amount') }}
+                                    <input type="number" name="variants[{{ $i }}][smallest]" aria-label="{{ __('Smallest amount') }}" value="{{ $row['smallest'] ?? '' }}" min="1" placeholder="{{ __('Smallest amount') }}" class="{{ $small }} mt-1 w-28" dir="ltr" data-uses-input data-typed-smallest @disabled(! $sharedStock)>
+                                </label>
                                 @error("variants.$i.units")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
+                                @error("variants.$i.smallest")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
                             <td class="px-2 py-2 align-top {{ $own }}" data-own-stock-cell>
                                 <input type="number" name="variants[{{ $i }}][stock_quantity]" aria-label="{{ __('Stock') }}" value="{{ $row['stock_quantity'] ?? 0 }}" min="0" required class="{{ $small }} w-20" dir="ltr">
@@ -153,7 +166,16 @@
             </td>
             <td class="px-2 py-2 align-top"><input type="text" name="variants[__I__][sku]" value="" required class="{{ $small }} min-w-[8rem]" dir="ltr"></td>
             <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][price]" value="" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr"></td>
-            <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled></td>
+            <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled>
+                                <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>
+                                    <input type="hidden" name="variants[__I__][typed_amount]" value="0" data-uses-input disabled>
+                                    <input type="checkbox" name="variants[__I__][typed_amount]" value="1" data-typed-amount data-uses-input class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled>
+                                    <span>{{ __('Shoppers type the amount, in steps of this') }}</span>
+                                </label>
+                                <label class="mt-1 block text-xs text-gray-600" data-typed-smallest-box>{{ __('Smallest amount') }}
+                                    <input type="number" name="variants[__I__][smallest]" aria-label="{{ __('Smallest amount') }}" value="" min="1" placeholder="{{ __('Smallest amount') }}" class="{{ $small }} mt-1 w-28" dir="ltr" data-uses-input data-typed-smallest disabled>
+                                </label>
+            </td>
             <td class="px-2 py-2 align-top" data-own-stock-cell><input type="number" name="variants[__I__][stock_quantity]" aria-label="{{ __('Stock') }}" value="0" min="0" required class="{{ $small }} w-20" dir="ltr"></td>
             <td class="px-2 py-2 align-top" data-own-stock-cell><input type="number" name="variants[__I__][low_stock_threshold]" aria-label="{{ __('Low-stock alert at') }}" value="" min="0" class="{{ $small }} w-20" dir="ltr"></td>
             <td class="px-2 py-2 align-top"><input type="file" name="variants[__I__][image]" accept="image/jpeg,image/png,image/gif" class="block w-36 text-xs text-gray-700"></td>

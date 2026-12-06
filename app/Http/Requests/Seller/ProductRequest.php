@@ -116,6 +116,8 @@ class ProductRequest extends FormRequest
             'variants.*.sku' => ['required', 'string', 'max:100', 'distinct:ignore_case'],
             'variants.*.price' => 'nullable|numeric|min:0.01|max:999999.99',
             'variants.*.stock_quantity' => [\Illuminate\Validation\Rule::excludeIf(fn () => $this->sharesStock()), 'required', 'integer', 'min:0', 'max:999999'],
+            'variants.*.typed_amount' => 'nullable|boolean',
+            'variants.*.smallest' => 'nullable|integer|min:1|max:'.\App\Support\StockUnits::MAX_UNITS,
             'variants.*.units' => [\Illuminate\Validation\Rule::excludeIf(fn () => ! $this->sharesStock()), 'required', 'integer', 'min:1', 'max:'.\App\Support\StockUnits::MAX_UNITS],
             'variants.*.low_stock_threshold' => 'nullable|integer|min:0|max:999999',
             'variants.*.is_active' => 'nullable|boolean',
@@ -149,6 +151,14 @@ class ProductRequest extends FormRequest
             /** @var Product|null $product */
             $product = $this->route('product');
             $rows = collect($this->input('variants', []))->filter(fn ($row) => empty($row['remove']));
+            // One option at most whose amount the shopper types, and only for a stock counted by weight or volume
+            $typed = $rows->filter(fn ($row) => ! empty($row['typed_amount']));
+            if ($this->sharesStock() && $typed->count() > 1) {
+                $validator->errors()->add('variants', __('Only one option can be the one whose amount shoppers type.'));
+            }
+            if ($this->sharesStock() && $typed->isNotEmpty() && $this->input('stock_unit') === 'piece') {
+                $validator->errors()->add('variants', __('Shoppers can type an amount only when the stock is counted in grams or millilitres.'));
+            }
             $seen = [];
 
             foreach ($rows as $index => $row) {

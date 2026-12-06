@@ -238,4 +238,63 @@ class SharedStockTest extends TestCase
         $this->assertSame(8, $this->box->fresh()->stock_quantity);
         $this->assertSame(100, $this->piece->fresh()->stock_quantity);
     }
+
+    public function test_an_amount_the_shopper_types_is_sold_in_steps_with_a_smallest_amount(): void
+    {
+        $category = Category::factory()->create();
+        $row = fn (string $label, string $sku, array $extra) => ['attributes' => json_encode(['Weight' => $label]), 'sku' => $sku, 'is_active' => 1] + $extra;
+        $form = [
+            'name_en' => 'Dried chilli', 'sku' => 'CHILLI', 'category_id' => $category->id, 'price' => 30,
+            'has_variants' => 1, 'shared_stock' => 1, 'stock_unit' => 'g', 'stock_quantity' => 2000,
+            'variants' => [
+                $row('250 g', 'CHILLI-250', ['units' => 250, 'price' => 70]),
+                $row('Other amount', 'CHILLI-X', ['units' => 50, 'price' => 15, 'typed_amount' => 1, 'smallest' => 100]),
+            ],
+        ];
+        $this->actingAs($this->shop)->post(route('seller.products.store'), $form)->assertSessionHasNoErrors();
+
+        $product = Product::where('sku', 'CHILLI')->sole();
+        $product->forceFill(['is_active' => true, 'approved_at' => now()])->save();
+        $typed = $product->variants()->where('sku', 'CHILLI-X')->sole();
+        $this->assertTrue($typed->isTypedAmount());
+        $this->assertSame(2, $typed->minimumQuantity(), '100 g is two steps of 50 g');
+        $this->assertSame(40, $typed->stock_quantity);
+        $this->assertSame('per 50 g', $typed->displayName());
+        $this->assertFalse($product->variants()->where('sku', 'CHILLI-250')->sole()->isTypedAmount());
+
+        // Two typed options, or a stock counted in pieces, are refused
+        $two = $form;
+        $two['sku'] = 'CHILLI-B';
+        $two['variants'][0] = $row('250 g', 'B-250', ['units' => 250, 'price' => 70, 'typed_amount' => 1, 'smallest' => 250]);
+        $two['variants'][1]['sku'] = 'B-X';
+        $this->post(route('seller.products.store'), $two)->assertSessionHasErrors('variants');
+        $pieces = ['sku' => 'CHILLI-C', 'stock_unit' => 'piece'] + $form;
+        $pieces['variants'][0]['sku'] = 'C-250';
+        $pieces['variants'][1]['sku'] = 'C-X';
+        $this->post(route('seller.products.store'), $pieces)->assertSessionHasErrors('variants');
+
+        // The shop page offers the amount box; the form on the seller side shows the smallest amount again
+        $this->get(route('seller.products.edit', $product))->assertOk()->assertSee('data-typed-amount', false)->assertSee('value="100"', false);
+        auth()->logout();
+        $this->get(route('products.show', $product))->assertOk()->assertSee('data-typed-amount-box', false)->assertSee('&quot;step&quot;:50', false)->assertSee('&quot;min&quot;:100', false);
+
+        // 350 g is a quantity of 7 steps; under the smallest amount is refused
+        $this->actingAs($this->customer)->post(route('cart.add'), ['product_id' => $product->id, 'product_variant_id' => $typed->id, 'quantity' => 1])->assertRedirect();
+        $this->assertSame(0, CartItem::where('product_id', $product->id)->count());
+        $this->post(route('cart.add'), ['product_id' => $product->id, 'product_variant_id' => $typed->id, 'quantity' => 7])->assertRedirect(route('cart'));
+        $line = CartItem::where('product_id', $product->id)->sole();
+        $this->assertSame(7, $line->quantity);
+        $this->assertSame(105.0, (float) $line->subtotal);
+
+        // The cart never goes under the smallest amount
+        $this->put(route('cart.update', $line), ['quantity' => 1])->assertRedirect();
+        $this->assertSame(2, $line->fresh()->quantity);
+        $this->put(route('cart.update', $line), ['quantity' => 7]);
+
+        $this->product = $product;
+        $result = app(OrderService::class)->createOrderFromCart($this->customer, $this->shipping());
+        $this->assertTrue($result['success'], $result['message'] ?? '');
+        $this->assertSame(2000 - 350, (int) $product->fresh()->stock_quantity);
+        $this->assertSame('per 50 g', $result['order']->items()->sole()->variant_name);
+    }
 }

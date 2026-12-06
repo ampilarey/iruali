@@ -105,6 +105,7 @@ function initPicker(form) {
             unitNote.classList.toggle('hidden', !variant.unit_note);
         }
         setStock(variant.stock, variant.preorder);
+        applyTyped(variant);
         if (qty) {
             const most = variant.stock > 0 ? variant.stock : variant.preorder;
             qty.max = Math.max(1, most);
@@ -116,6 +117,55 @@ function initPicker(form) {
             if (variant.srcset) mainImage.srcset = variant.srcset; else mainImage.removeAttribute('srcset');
         }
         if (alertSelect) alertSelect.value = String(variant.id);
+    }
+
+    // An option whose amount the shopper types: the amount box replaces the quantity stepper and sets the
+    // quantity to the number of steps (350 g in steps of 50 g is a quantity of 7)
+    const typedBox = form.querySelector('[data-typed-amount-box]');
+    const typedInput = form.querySelector('[data-typed-amount-input]');
+    const typedSummary = form.querySelector('[data-typed-summary]');
+    const qtyWrap = form.querySelector('[data-qty]');
+    const qtyLabel = form.querySelector('[data-qty-label]');
+    let typed = null;
+
+    function typedSync() {
+        if (!typed || !typedInput || !qty) return;
+        const most = Math.max(typed.min, typed.max);
+        let amount = parseInt(typedInput.value, 10);
+        if (isNaN(amount)) amount = typed.min;
+        amount = Math.min(most, Math.max(typed.min, Math.round(amount / typed.step) * typed.step));
+        const steps = Math.round(amount / typed.step);
+        qty.value = steps;
+        if (typedSummary) {
+            const range = typedSummary.dataset.textRange.replace(':min', typed.min + ' ' + typed.unit).replace(':max', most + ' ' + typed.unit).replace(':step', typed.step + ' ' + typed.unit);
+            typedSummary.textContent = amount + ' ' + typed.unit + ' · ' + typed.currency + ' ' + (steps * typed.price).toFixed(2) + ' · ' + range;
+        }
+        return amount;
+    }
+
+    function applyTyped(variant) {
+        const wasTyped = !!typed;
+        typed = variant.typed ? Object.assign({ price: Number(variant.price), currency: (variant.price_text || '').replace(/[\d.,\s]+$/, '').trim() }, variant.typed) : null;
+        if (!typedBox) return;
+        typedBox.classList.toggle('hidden', !typed);
+        if (qtyWrap) qtyWrap.classList.toggle('hidden', !!typed);
+        if (qtyLabel) qtyLabel.classList.toggle('hidden', !!typed);
+        if (!typed) {
+            if (wasTyped && qty) qty.value = 1; // back to counting whole options
+            return;
+        }
+        typedBox.querySelector('[data-typed-unit]').textContent = typed.unit;
+        typedInput.min = typed.min;
+        typedInput.max = Math.max(typed.min, typed.max);
+        typedInput.step = typed.step;
+        if (!typedInput.value) typedInput.value = typed.min;
+        typedSync();
+    }
+
+    if (typedInput) {
+        typedInput.addEventListener('input', typedSync);
+        // On leaving the box the amount is rounded to a step, so what is shown is what is bought
+        typedInput.addEventListener('change', () => { const amount = typedSync(); if (amount) typedInput.value = amount; });
     }
 
     groups.forEach((group) => {

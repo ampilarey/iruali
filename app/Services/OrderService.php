@@ -73,6 +73,12 @@ class OrderService
             if ($product->has_variants && (! $cartItem->variant || ! $cartItem->variant->is_active)) {
                 return ['success' => false, 'message' => __('":name" needs an option (size, colour...) chosen. Please add it to your cart again.', ['name' => $product->name['en'] ?? $product->name])];
             }
+            if ($cartItem->variant && ! $cartItem->quote_request_id && $cartItem->quantity < $cartItem->variant->setRelation('product', $product)->minimumQuantity()) {
+                return ['success' => false, 'message' => __('The smallest amount of ":name" is :amount. Please change it in your cart.', [
+                    'name' => $product->localized_name ?? ($product->name['en'] ?? $product->name),
+                    'amount' => \App\Support\StockUnits::amount($cartItem->variant->minimumQuantity() * max(1, (int) $cartItem->variant->units), $product->stock_unit),
+                ])];
+            }
             $available = $cartItem->availableStock();
             if ($available < $cartItem->quantity) {
                 return [

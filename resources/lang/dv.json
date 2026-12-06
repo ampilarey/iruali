@@ -4070,5 +4070,18 @@
     "Type the usual price in Price, then the % off: the sale price is worked out.": "ފުރަތަމަ ޕްރައިސްގައި އާންމު އަގު ޖައްސަވާ، ދެން % ޑިސްކައުންޓް: ސޭލް އަގު ހިސާބުކޮށްދޭނެ.",
     "Customers see": "ކަސްޓަމަރުންނަށް ފެންނާނެ",
     "was": "ކުރިން",
-    "off": "ކުޑަކޮށް"
+    "off": "ކުޑަކޮށް",
+    "Add from photos or a link": "ފޮޓޯ ނުވަތަ ލިންކުން އިތުރުކުރޭ",
+    "Give photos of one product, a link to its page, or both. The listing helper reads them and fills in the product form for you to check. You add the price and stock.": "އެއް ޕްރޮޑަކްޓެއްގެ ފޮޓޯ، އޭގެ ޞަފްޙާގެ ލިންކް، ނުވަތަ ދޭތި ވެސް ދެއްވާ. ލިސްޓިންގ ހެލްޕަރު އެ ކިޔައި ޕްރޮޑަކްޓް ފޯމު ފުރާނެ، ތިބާ ޗެކްކުރުމަށް. އަގާއި ސްޓޮކް ޖައްސާނީ ތިބާ.",
+    "Photos only:": "ހަމައެކަނި ފޮޓޯ:",
+    "read from the label, then looked up online.": "ލޭބަލުން ކިޔައި، ދެން އޮންލައިންކޮށް ހޯދާނެ.",
+    "Link only:": "ހަމައެކަނި ލިންކް:",
+    "read from the page, and the page's photos are offered to you.": "ޞަފްޙާއިން ކިޔައި، ޞަފްޙާގެ ފޮޓޯތައް ތިބާއަށް ހުށަހަޅާނެ.",
+    "Both:": "ދޭތި ވެސް:",
+    "read from your photos and the page together. Your photos are the product's photos; the page's are offered too.": "ތިބާގެ ފޮޓޯތަކާއި ޞަފްޙާ އެކުގައި ކިޔާނެ. ޕްރޮޑަކްޓްގެ ފޮޓޯއަކީ ތިބާގެ ފޮޓޯ؛ ޞަފްޙާގެ ފޮޓޯ ވެސް ހުށަހަޅާނެ.",
+    "Some sites refuse to be read. With photos too, the product is then read from your photos alone.": "ބައެއް ސައިޓް ކިޔަން ހުއްދަ ނުދޭ. ފޮޓޯ ވެސް ހުރިނަމަ، އޭރުން ޕްރޮޑަކްޓް ކިޔާނީ ހަމައެކަނި ތިބާގެ ފޮޓޯއިން.",
+    "Read it": "ކިޔާ",
+    "Reading your photos and the page…": "ތިބާގެ ފޮޓޯތަކާއި ޞަފްޙާ ކިޔަނީ…",
+    "Filled in from your photos and the page you gave": "ތިބާގެ ފޮޓޯތަކާއި ތިބާ ދެއްވި ޞަފްޙާއިން ފުރާފައި",
+    "The link could not be opened (some sites refuse), so this was filled in from your photos alone.": "ލިންކް ހުޅުވޭކަށް ނެތް (ބައެއް ސައިޓް ހުއްދަ ނުދޭ)، ވީމާ މި ފުރީ ހަމައެކަނި ތިބާގެ ފޮޓޯއިން."
 }

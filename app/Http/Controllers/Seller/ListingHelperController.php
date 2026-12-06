@@ -20,8 +20,8 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * Seller Centre → Products → "Add from photos" (docs/AI_LISTING_BUILD.md, Part 2): the shop uploads photos of
- * one product, the helper reads them in the queue, and the product form opens filled in for the shop to check,
+ * Seller Centre → Products → "Add from photos or a link" (docs/AI_LISTING_BUILD.md, Part 2): the shop uploads photos of
+ * one product, pastes the address of its page, or both; the helper reads them in the queue, and the product form opens filled in for the shop to check,
  * price and save. Every route is a 404 for a shop that may not use the helper (AiAccess), so with the helper
  * off nothing of it shows.
  */
@@ -43,20 +43,19 @@ class ListingHelperController extends Controller
         abort_unless((int) $listing->seller_id === (int) $this->shop()->id, 404);
     }
 
-    /** "Add from a web page": the same form with a link box instead of the photo chooser. */
-    public function createFromPage(AiSettings $settings): View
+    /** The old "Add from a web page" address: photos and links are one page now. */
+    public function createFromPage(): RedirectResponse
     {
-        return $this->create($settings, 'link');
+        return redirect()->route('seller.products.from-photos');
     }
 
-    public function create(AiSettings $settings, string $mode = 'photos'): View
+    public function create(AiSettings $settings): View
     {
         $this->mustBeAllowed();
 
         $shop = $this->shop();
 
         return view('seller.listing-helper.create', [
-            'mode' => $mode,
             'maxPhotos' => $settings->photosFor($shop),
             // A shop that pays is shown the cost once, and agrees, before its first upload
             'mustAgree' => ! \App\Support\OwnShop::is($shop) && $shop->ai_listings_agreed_at === null,
@@ -80,19 +79,20 @@ class ListingHelperController extends Controller
         if ($mustAgree && ! $request->boolean('agree')) {
             return back()->withInput()->withErrors(['agree' => __('Please read what the listing helper costs and tick that you agree.')]);
         }
-        // Photos of the product ("Add from photos"), or the address of its page ("Add from a web page": the page is
-        // read instead, ReadListingLink). Each has a page of its own; the form says which it is.
+        // Photos of the product, the address of its page, or both: with both the helper reads the photos and the page
+        // together (ReadListingLink); a link alone is read from the page, photos alone from the photos
         $link = trim((string) $request->input('link'));
-        $byLink = $request->input('mode') === 'link' || ($link !== '' && ! $request->hasFile('photos'));
+        $byLink = $link !== '';
+        $hasPhotos = $request->hasFile('photos');
         $request->validate([
-            'link' => [$byLink ? 'required' : 'nullable', 'string', 'max:500', 'url:http,https'],
+            'link' => [$hasPhotos ? 'nullable' : 'required', 'string', 'max:500', 'url:http,https'],
             'photos' => [$byLink ? 'nullable' : 'required', 'array', 'min:1', 'max:'.$max],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.ListingPhotos::MAX_KB],
             'note' => ['nullable', 'string', 'max:200'],
         ], [
             'photos.required' => __('Choose at least one photo of the product, or paste a link to its page.'),
             'link.url' => __('Paste the full address of the product\'s page, starting with https://'),
-            'link.required' => __('Paste the full address of the product\'s page, starting with https://'),
+            'link.required' => __('Choose at least one photo of the product, or paste a link to its page.'),
             'photos.max' => __('Up to :count photos for one product.', ['count' => $max]),
             'photos.*.image' => __('Each file must be a photo (JPEG, PNG or WebP).'),
             'photos.*.mimes' => __('Each file must be a photo (JPEG, PNG or WebP).'),
@@ -125,21 +125,15 @@ class ListingHelperController extends Controller
             'note' => trim((string) $request->input('note')) ?: null,
             'source_url' => $byLink ? $link : null,
         ]);
-        if ($byLink) {
-            $listing->update(['photos' => []]);
-            ReadListingLink::dispatch($listing);
-
-            return redirect()->route('seller.products.from-photos.show', $listing);
-        }
-        $paths = $photos->store($listing, array_values((array) $request->file('photos')));
-        if ($paths === []) {
+        $paths = $hasPhotos ? $photos->store($listing, array_values((array) $request->file('photos'))) : [];
+        if ($paths === [] && ! $byLink) {
             $photos->deleteAll($listing);
             $listing->delete();
 
             return back()->withErrors(['photos' => __('These photos could not be opened. Try taking them again.')]);
         }
         $listing->update(['photos' => $paths]);
-        ReadListingPhotos::dispatch($listing);
+        $byLink ? ReadListingLink::dispatch($listing) : ReadListingPhotos::dispatch($listing);
 
         return redirect()->route('seller.products.from-photos.show', $listing);
     }

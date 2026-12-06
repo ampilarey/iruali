@@ -11,8 +11,7 @@
                     <a href="{{ route('seller.products.from-link') }}" class="inline-flex items-center rounded-lg border border-primary-300 bg-white px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50" data-import-from-link>{{ __('Import from a link') }}</a>
                 @endif
                 @if(\App\Services\Ai\AiAccess::allowed(\App\Support\CurrentShop::get()))
-                    <a href="{{ route('seller.products.from-photos') }}" class="inline-flex items-center rounded-lg border border-primary-300 bg-white px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50" data-add-from-photos>{{ __('Add from photos') }}</a>
-                    <a href="{{ route('seller.products.from-page') }}" class="inline-flex items-center rounded-lg border border-primary-300 bg-white px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50" data-add-from-page>{{ __('Add from a web page') }}</a>
+                    <a href="{{ route('seller.products.from-photos') }}" class="inline-flex items-center rounded-lg border border-primary-300 bg-white px-3 py-2 text-sm font-medium text-primary-700 hover:bg-primary-50" data-add-from-photos>{{ __('Add from photos or a link') }}</a>
                 @endif
                 <a href="{{ route('seller.products.create') }}" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">+ Add product</a>
             </div>

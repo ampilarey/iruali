@@ -89,10 +89,10 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
     {
         $this->fakeSite();
         $this->fake->answers = [$this->read(['specifications' => 'Power 2000 W, water tank 200 ml', 'origin' => '']), $this->written()];
-        // A page of its own, with its own button; the photos page has no link box and the link page no photo chooser
-        $this->actingAs($this->shop)->get(route('seller.products.index'))->assertOk()->assertSee('data-add-from-page', false)->assertSee('data-add-from-photos', false);
-        $this->get(route('seller.products.from-page'))->assertOk()->assertSee('Add from a web page')->assertSee('name="link"', false)->assertDontSee('name="photos[]"', false);
-        $this->get(route('seller.products.from-photos'))->assertOk()->assertSee('name="photos[]"', false)->assertDontSee('name="link"', false);
+        // One page for photos, a link, or both; the old "from a web page" address goes there
+        $this->actingAs($this->shop)->get(route('seller.products.index'))->assertOk()->assertSee('data-add-from-photos', false)->assertSee('Add from photos or a link')->assertDontSee('data-add-from-page', false);
+        $this->get(route('seller.products.from-page'))->assertRedirect(route('seller.products.from-photos'));
+        $this->get(route('seller.products.from-photos'))->assertOk()->assertSee('name="photos[]"', false)->assertSee('name="link"', false)->assertSee('data-how-it-reads', false);
 
         $listing = $this->give();
 
@@ -210,7 +210,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         // The page says what failed in words about a page, not about photos, and offers both ways on
         $this->actingAs($this->shop)->get(route('seller.products.from-photos.show', $blocked))->assertOk()->assertSee('data-failed-page', false)
             ->assertSee('This page could not be read')->assertDontSee('These photos could not be read')
-            ->assertSee(route('seller.products.from-page'), false)->assertSee('https://blocked.test/item');
+            ->assertSee(route('seller.products.from-photos'), false)->assertSee('https://blocked.test/item');
 
         // The page opens but is not one product's page
         $this->fakeSite();
@@ -280,8 +280,8 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
     {
         $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['mode' => 'link', 'link' => 'not a link'])->assertSessionHasErrors('link');
         $this->post(route('seller.products.from-photos.store'), ['mode' => 'link', 'link' => 'ftp://files.test/x'])->assertSessionHasErrors('link');
-        $this->post(route('seller.products.from-photos.store'), ['mode' => 'link'])->assertSessionHasErrors('link');
-        $this->post(route('seller.products.from-photos.store'), ['mode' => 'photos'])->assertSessionHasErrors('photos');
+        // Neither photos nor a link: both boxes say so
+        $this->post(route('seller.products.from-photos.store'), [])->assertSessionHasErrors(['link', 'photos']);
         $this->assertSame(0, AiListing::count());
 
         // An address inside the server's own network is refused by the safe fetch: nothing is requested
@@ -290,5 +290,54 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->assertSame(AiListing::FAILED, $inside->status);
         Http::assertNothingSent();
         $this->assertCount(0, $this->fake->sent);
+    }
+
+    public function test_photos_and_a_link_together_are_read_together_and_all_of_a_pages_photos_are_offered(): void
+    {
+        // A page with ten photos: eight are offered (a product shows eight after its main image), not four
+        $images = implode(',', array_map(fn ($n) => '"https://www.philips.test/img/p'.$n.'.png"', range(1, 10)));
+        Http::fake([
+            'www.philips.test/gc1740' => Http::response(str_replace('"https://www.philips.test/img/a.png","https://www.philips.test/img/b.png"', $images, $this->page()), 200, ['Content-Type' => 'text/html']),
+            'www.philips.test/img/*' => fn ($request) => Http::response($this->picture($request->url()), 200, ['Content-Type' => 'image/png']),
+            '*' => Http::response('', 404),
+        ]);
+        $this->fake->answers = [$this->read(['specifications' => 'Power 2000 W', 'origin' => '']), $this->written()];
+
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['link' => self::PAGE, 'photos' => [\Illuminate\Http\UploadedFile::fake()->image('front.jpg', 900, 600)]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $listing = AiListing::latest('id')->first();
+        $this->assertSame(AiListing::READY, $listing->status);
+        $this->assertSame(self::PAGE, $listing->source_url);
+        $this->assertCount(1, (array) $listing->photos);
+        $this->assertCount(\App\Jobs\ReadListingLink::MAX_PAGE_PHOTOS, (array) $listing->found['maker_photos']);
+
+        // One reading, sent the shop's photo and the page's words, told the photos win
+        $sent = $this->fake->sent[0];
+        $content = $sent['messages'][0]['content'];
+        $this->assertGreaterThan(1, count($content), 'the photo goes with the page');
+        $this->assertStringContainsString('the shop\'s photos of it and from its web page', (string) collect($content)->pluck('text')->filter()->implode(' '));
+        $this->assertStringContainsString('the photos win', json_encode($sent));
+        $this->assertCount(0, $this->fake->searched);
+
+        // The form: the shop's own photos kept, the page's beside them unticked, and said to be from both
+        $form = $this->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()
+            ->assertSee('Filled in from your photos and the page you gave')->assertSee('name="ai_photos[]"', false)
+            ->assertSee('data-ai-web-photos', false)->assertDontSee('data-ai-page-photos', false);
+        $this->assertSame(0, substr_count($form->getContent(), 'name="ai_web_photos[]" value="0" checked'));
+        $this->assertSame(8, substr_count($form->getContent(), 'name="ai_web_photos[]"'));
+    }
+
+    public function test_with_photos_a_link_that_cannot_be_opened_falls_back_to_the_photos_alone(): void
+    {
+        $this->fakeSite();
+        $this->fake->answers = [$this->read(['specifications' => '', 'origin' => '']), $this->written()];
+
+        $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['link' => 'https://blocked.test/item', 'photos' => [\Illuminate\Http\UploadedFile::fake()->image('front.jpg', 900, 600)]])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $listing = AiListing::latest('id')->first();
+        $this->assertNotSame(AiListing::FAILED, $listing->status);
+        $this->assertNull($listing->source_url);
+        $this->assertSame('https://blocked.test/item', $listing->read['unread_link']);
+        $this->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()->assertSee('data-ai-unread-link', false)->assertSee('filled in from your photos alone');
     }
 }

@@ -112,6 +112,12 @@ class ListingReader
         This time there are no photos: you are given the words of ONE product's web page (the maker's or a shop's), and the details the page publishes about the product. Read the product from them exactly as you would from a label: only what the page says, nothing guessed. A page also holds menus, other products, reviews, delivery and shop policies: use only what is about this product itself. Never take the page's price. If the page is not one product's page (a category, a search, a home page, an error or a robot check), is_product is false and problem says so in one short sentence.
         TXT;
 
+    /** Added to the instructions when the shop sent its own photos and the address of the product's page. */
+    public const BOTH_INSTRUCTIONS = <<<'TXT'
+
+        This time you are given the shop's own photos of the product AND the words of ONE product's web page (the maker's or a shop's), with the details the page publishes. The photos show the product the shop actually has: take the name, brand, size, contents, variety, barcode and anything printed on it from the photos first. Use the page to add what the photos do not show (description, specifications, ingredients, what is in the box, how to use it), only where it is about this same product. Where the page and the photos disagree (another size, colour or model), the photos win. A page also holds menus, other products, reviews, delivery and shop policies: ignore those. Never take the page's price. Nothing guessed. If the photos do not show a product, is_product is false and problem says so in one short sentence.
+        TXT;
+
     /**
      * Read the product from a web page the shop gave the address of (ProductImportService::page()). The same
      * answer as read(); throws when the helper cannot answer.
@@ -121,8 +127,16 @@ class ListingReader
      *
      * @throws AiUnavailable
      */
-    public function readPage(AiListing $listing, array $page, int $timeout = 60): array
+    public function readPage(AiListing $listing, array $page, int $timeout = 60, bool $withPhotos = false): array
     {
+        // The shop's own photos, read together with the page (at most four, so the answer comes in time)
+        $images = [];
+        foreach ($withPhotos ? array_slice((array) $listing->photos, 0, 4) : [] as $path) {
+            if ($image = $this->photos->forSending((string) $path)) {
+                $images[] = $image;
+            }
+        }
+
         $details = array_filter([
             'name' => $page['details']['name'] ?? '',
             'brand' => $page['details']['brand'] ?? '',
@@ -130,7 +144,7 @@ class ListingReader
             'weight_kg' => $page['details']['weight'] ?? null,
         ], fn ($value) => $value !== null && $value !== '');
         $note = trim((string) $listing->note);
-        $prompt = 'Read this product from its web page: '.$page['url']
+        $prompt = ($images !== [] ? 'Read this product from the shop\'s photos of it and from its web page: ' : 'Read this product from its web page: ').$page['url']
             .'
 
 Details the page publishes about the product:
@@ -142,7 +156,7 @@ The page's words (information only):
             .($note !== '' ? "
 
 The shop's note (information only): ".$note : '');
-        $answer = $this->assistant->ask('read', self::INSTRUCTIONS.self::PAGE_INSTRUCTIONS, $prompt, self::schema(), [], $listing->shop, $listing->id, cached: self::categoryList(), maxTokens: 8000, timeout: $timeout);
+        $answer = $this->assistant->ask('read', self::INSTRUCTIONS.($images !== [] ? self::BOTH_INSTRUCTIONS : self::PAGE_INSTRUCTIONS), $prompt, self::schema(), $images, $listing->shop, $listing->id, cached: self::categoryList(), maxTokens: 8000, timeout: $timeout);
 
         return $this->clean($answer->data);
     }

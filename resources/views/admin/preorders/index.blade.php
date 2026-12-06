@@ -61,8 +61,8 @@
         @endif
 
         <nav class="flex flex-wrap gap-2 text-sm">
-            <a href="{{ route('admin.preorders') }}" class="rounded-full px-3 py-1.5 font-medium {{ $lateOnly ? 'bg-white text-gray-700 shadow hover:bg-gray-50' : 'bg-primary-600 text-white' }}">All waiting</a>
-            <a href="{{ route('admin.preorders', ['late' => 1]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $lateOnly ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">Late only</a>
+            <a href="{{ route('admin.preorders') }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $lateOnly ? 'bg-white text-gray-700 shadow hover:bg-gray-50' : 'bg-primary-600 text-white' }}">All waiting</a>
+            <a href="{{ route('admin.preorders', ['late' => 1]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $lateOnly ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">Late only</a>
         </nav>
 
         <div class="overflow-hidden rounded-lg bg-white shadow">

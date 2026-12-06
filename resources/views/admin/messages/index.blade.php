@@ -14,7 +14,7 @@
 
         <nav class="flex flex-wrap gap-2 text-sm">
             @foreach(['unread' => 'Unread', 'open' => 'Open', 'reported' => 'Reported', 'all' => 'All'] as $key => $label)
-                <a href="{{ route('admin.messages', array_filter(['show' => $key, 'kind' => $kind])) }}" class="rounded-full px-3 py-1.5 font-medium {{ $filter === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}{{ $key === 'unread' && $unread ? ' ('.$unread.')' : '' }}{{ $key === 'reported' && $reported ? ' ('.$reported.')' : '' }}</a>
+                <a href="{{ route('admin.messages', array_filter(['show' => $key, 'kind' => $kind])) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $filter === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}{{ $key === 'unread' && $unread ? ' ('.$unread.')' : '' }}{{ $key === 'reported' && $reported ? ' ('.$reported.')' : '' }}</a>
             @endforeach
         </nav>
         <nav class="flex flex-wrap gap-2 text-xs">

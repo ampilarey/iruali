@@ -22,6 +22,6 @@
 @endphp
 <nav class="flex flex-wrap gap-2 text-sm" aria-label="{{ __('Settings') }}">
     @foreach($settingsTabs as $route => $label)
-        <a href="{{ route($route) }}" class="rounded-full px-3 py-1.5 font-medium {{ request()->routeIs($route) ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}</a>
+        <a href="{{ route($route) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ request()->routeIs($route) ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}</a>
     @endforeach
 </nav>

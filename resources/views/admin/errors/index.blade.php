@@ -9,7 +9,7 @@
 
         <nav class="flex flex-wrap gap-2 text-sm">
             @foreach(['unresolved' => 'Unresolved', 'all' => 'All'] as $key => $label)
-                <a href="{{ route('admin.errors', ['status' => $key]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }} ({{ $counts[$key] }})</a>
+                <a href="{{ route('admin.errors', ['status' => $key]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }} ({{ $counts[$key] }})</a>
             @endforeach
         </nav>
 

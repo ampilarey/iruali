@@ -12,9 +12,9 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <nav class="flex flex-wrap gap-2 text-sm">
-                <a href="{{ route('seller.messages') }}" class="rounded-full px-3 py-1.5 font-medium {{ $kind === null ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow' }}">{{ __('All') }}</a>
+                <a href="{{ route('seller.messages') }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $kind === null ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow' }}">{{ __('All') }}</a>
                 @foreach($kinds as $key => $label)
-                    <a href="{{ route('seller.messages', ['kind' => $key]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $kind === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow' }}">{{ $label }}</a>
+                    <a href="{{ route('seller.messages', ['kind' => $key]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $kind === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow' }}">{{ $label }}</a>
                 @endforeach
             </nav>
             <a href="{{ route('seller.messages.support') }}" class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover" data-seller-message-iruali>{{ __('Message iruali') }}</a>

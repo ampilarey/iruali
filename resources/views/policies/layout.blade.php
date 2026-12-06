@@ -33,9 +33,9 @@
     <div class="max-w-6xl mx-auto px-4 lg:px-6 py-6 lg:py-10 grid grid-cols-1 lg:grid-cols-[15rem_1fr] gap-6 lg:gap-10">
         <nav aria-label="{{ __('Policies') }}" class="lg:sticky lg:top-36 self-start min-w-0">
             <p class="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">{{ __('Policies') }}</p>
-            <ul class="flex lg:flex-col gap-1 overflow-x-auto scrollbar-hide text-sm">
+            <ul class="flex flex-wrap lg:flex-col gap-1.5 lg:gap-1 text-sm">
                 @foreach($policyLinks as $route => $label)
-                    <li class="shrink-0"><a href="{{ route($route) }}" class="block px-3 py-2 rounded-lg whitespace-nowrap {{ request()->routeIs($route) ? 'bg-primary text-white font-semibold' : 'text-gray-700 hover:bg-white' }}">{{ $label }}</a></li>
+                    <li><a href="{{ route($route) }}" class="flex min-h-11 items-center px-3 py-2 rounded-lg border border-gray-200 lg:border-0 {{ request()->routeIs($route) ? 'bg-primary text-white font-semibold' : 'bg-white lg:bg-transparent text-gray-700 hover:bg-white' }}">{{ $label }}</a></li>
                 @endforeach
             </ul>
         </nav>

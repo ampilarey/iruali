@@ -8,7 +8,7 @@
                 <p class="text-xs font-medium uppercase tracking-wider text-primary-600">Islands</p>
                 <h1 class="text-xl font-bold text-gray-900 lg:text-2xl">Edit {{ $island->englishName() }}</h1>
             </div>
-            <a href="{{ route('admin.islands') }}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Back to islands</a>
+            <a href="{{ route('admin.islands') }}" class="inline-flex min-h-11 items-center bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Back to islands</a>
         </div>
     </div>
     <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

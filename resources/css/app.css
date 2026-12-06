@@ -747,3 +747,29 @@ body {
         display: none;
     }
 }
+
+/*
+ * Phones: every form field and form button is at least 44px tall, so it is easy to tap.
+ * (Checkboxes, radios and file pickers keep their own size.)
+ */
+@media (max-width: 767px) {
+    main select,
+    main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]),
+    main form button:not([type=button]),
+    main button:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-full):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"]),
+    main a:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-full):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"]):not([class*="hidden"]) {
+        min-height: 2.75rem;
+    }
+    /* Links styled as buttons: centre the text in the taller box (block links stay full width) */
+    main a:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-full):is([class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"]):not([class*="hidden"]):not(.flex):not(.grid):not(.block):not(.w-full) {
+        display: inline-flex;
+        align-items: center;
+    }
+    main a.block:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl):is([class*="px-3"], [class*="px-4"]):not([class*="hidden"]) {
+        display: flex;
+        align-items: center;
+    }
+    main a.block.text-center:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl) {
+        justify-content: center;
+    }
+}

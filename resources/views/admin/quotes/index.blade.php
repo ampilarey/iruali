@@ -24,7 +24,7 @@
 
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="{{ __('Show') }}">
             @foreach($filters as $key => $label)
-                <a href="{{ route('admin.quotes', ['status' => $key]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}" @if($status === $key) aria-current="true" @endif>{{ $label }} ({{ (int) ($counts[$key] ?? 0) }})</a>
+                <a href="{{ route('admin.quotes', ['status' => $key]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}" @if($status === $key) aria-current="true" @endif>{{ $label }} ({{ (int) ($counts[$key] ?? 0) }})</a>
             @endforeach
         </nav>
 

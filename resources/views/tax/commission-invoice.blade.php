@@ -52,7 +52,7 @@
         @if(! empty($details['tin']))<p class="muted">{{ T::label('GST TIN') }} <strong dir="ltr" style="color:#0F2A3A">{{ $details['tin'] }}</strong></p>@endif
 
         <h2>{{ T::label('Commission') }}</h2>
-        <table>
+        <table class="lines">
             <thead>
                 <tr>
                     <th>{{ T::label('Order') }}</th>
@@ -66,23 +66,23 @@
             <tbody>
                 @foreach($invoice['lines'] as $line)
                     <tr>
-                        <td dir="ltr">{{ $line->order?->order_number }}</td>
-                        <td>{{ $line->order?->created_at?->format('j M Y') }}</td>
-                        <td class="num">{{ Money::format($line->subtotal) }}</td>
-                        <td class="num">{{ T::rate($line->commission_rate) }}%</td>
-                        <td class="num">{{ Money::format($line->commission_amount) }}</td>
-                        @if($invoice['tax_invoice'])<td class="num">{{ Money::format($line->commission_gst) }}</td>@endif
+                        <td dir="ltr" data-label="{{ __('Order', [], 'en') }}">{{ $line->order?->order_number }}</td>
+                        <td data-label="{{ __('Order date', [], 'en') }}">{{ $line->order?->created_at?->format('j M Y') }}</td>
+                        <td class="num" data-label="{{ __('Sales', [], 'en') }}">{{ Money::format($line->subtotal) }}</td>
+                        <td class="num" data-label="{{ __('Rate', [], 'en') }}">{{ T::rate($line->commission_rate) }}%</td>
+                        <td class="num" data-label="{{ __('Commission', [], 'en') }}">{{ Money::format($line->commission_amount) }}</td>
+                        @if($invoice['tax_invoice'])<td class="num" data-label="{{ __('GST', [], 'en') }}">{{ Money::format($line->commission_gst) }}</td>@endif
                     </tr>
                 @endforeach
                 {{-- A pre-order's booking fee kept for the shop when the customer cancelled (BookingFeeService) --}}
                 @foreach($invoice['kept'] ?? [] as $line)
                     <tr data-kept-booking-fee>
-                        <td dir="ltr">{{ $line->order?->order_number }} <span class="muted">({{ T::label('booking fee kept') }})</span></td>
-                        <td>{{ $line->order?->created_at?->format('j M Y') }}</td>
-                        <td class="num">{{ Money::format($line->deposit_amount) }}</td>
-                        <td class="num">{{ T::rate($line->commission_rate) }}%</td>
-                        <td class="num">{{ Money::format($line->deposit_commission) }}</td>
-                        @if($invoice['tax_invoice'])<td class="num">{{ Money::format($line->deposit_commission_gst) }}</td>@endif
+                        <td dir="ltr" data-label="{{ __('Order', [], 'en') }}">{{ $line->order?->order_number }} <span class="muted">({{ T::label('booking fee kept') }})</span></td>
+                        <td data-label="{{ __('Order date', [], 'en') }}">{{ $line->order?->created_at?->format('j M Y') }}</td>
+                        <td class="num" data-label="{{ __('Sales', [], 'en') }}">{{ Money::format($line->deposit_amount) }}</td>
+                        <td class="num" data-label="{{ __('Rate', [], 'en') }}">{{ T::rate($line->commission_rate) }}%</td>
+                        <td class="num" data-label="{{ __('Commission', [], 'en') }}">{{ Money::format($line->deposit_commission) }}</td>
+                        @if($invoice['tax_invoice'])<td class="num" data-label="{{ __('GST', [], 'en') }}">{{ Money::format($line->deposit_commission_gst) }}</td>@endif
                     </tr>
                 @endforeach
                 @if($invoice['lines']->isEmpty() && collect($invoice['kept'] ?? [])->isEmpty())

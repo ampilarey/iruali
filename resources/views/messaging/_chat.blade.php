@@ -65,7 +65,7 @@
                     <input type="file" name="attachment" accept="image/jpeg,image/png,image/webp,image/gif" class="block w-full text-xs text-gray-600 file:me-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-primary-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary hover:file:bg-primary-100">
                     <span class="mt-1 block text-gray-500">{{ __('Photo (optional)') }}</span>
                 </label>
-                <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover sm:w-auto" data-chat-send><x-icon name="chat" class="h-4 w-4" />{{ __('Send') }}</button>
+                <button type="submit" class="inline-flex w-full items-center justify-center gap-2 min-h-11 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover sm:w-auto" data-chat-send><x-icon name="chat" class="h-4 w-4" />{{ __('Send') }}</button>
             </div>
             @error('attachment')<p class="text-xs text-danger">{{ $message }}</p>@enderror
             <div class="space-y-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">

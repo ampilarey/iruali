@@ -21,7 +21,17 @@ class ListingDraftReady extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        // On Telegram too, to whoever started it, in their own chat (they asked for it, so no switch)
+        return \App\Notifications\Channels\PersonalTelegramChannel::with(['mail'], $notifiable);
+    }
+
+    public function toPersonalTelegram(object $notifiable): \App\Services\Telegram\TelegramText
+    {
+        if ($this->listing->isReady()) {
+            return \App\Services\Telegram\TelegramText::customer('listing_draft', 'Your product draft is ready: '.$this->listing->title().'. Check every field, add the price and stock, and save.', route('seller.products.from-photos.show', $this->listing));
+        }
+
+        return \App\Services\Telegram\TelegramText::customer('listing_draft', ($this->listing->source_url ? 'The product page could not be read' : 'Your photos could not be read').': '.\Illuminate\Support\Str::limit((string) $this->listing->failure, 300), route($this->listing->source_url ? 'seller.products.from-page' : 'seller.products.from-photos'));
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -43,11 +43,11 @@ return [
     'team_events' => [
         'finance' => ['new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue'],
         'support' => ['complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order'],
-        'catalogue' => ['product_review', 'shop_application', 'item_request'],
+        'catalogue' => ['product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget'],
         'manager' => [
             'new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue',
             'complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order',
-            'product_review', 'shop_application', 'item_request',
+            'product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget',
             'shop_cancels', 'bestseller_out', 'daily_summary',
         ],
     ],

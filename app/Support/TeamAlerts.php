@@ -38,6 +38,8 @@ class TeamAlerts
         'backup_failed' => ['Backup failed', 'The nightly backup did not complete.'],
         'sms_limit' => ['SMS limit reached', 'The monthly SMS limit stops order updates.'],
         'staff_locked' => ['Staff account locked', 'A staff account is locked after repeated wrong passwords or codes.'],
+        'shop_onboarded' => ['Shop ready to sell', 'A new shop finishes its setup checklist (bank, delivery, first product).'],
+        'ai_budget' => ['Listing helper budget reached', 'The listing helper\'s monthly spending limit is reached: other shops can\'t use it until next month.'],
         // Overseeing the shops (iruali:oversight)
         'shop_cancels' => ['Shop with many cancellations', 'A shop has several paid orders cancelled within 7 days (daily check).'],
         'bestseller_out' => ['Popular product out of stock', 'A product that has been selling is out of stock (daily check).'],

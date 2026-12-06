@@ -85,6 +85,36 @@
                 <p class="mt-1 text-xs text-gray-500">JPEG, PNG or GIF, up to 2 MB.</p>
             </div>
 
+            {{-- More photos after the main one (ProductEditService::MAX_GALLERY); on a live product of a shop that is reviewed they wait for an admin --}}
+            @php
+                $galleryPaths = ! empty($pendingChange) && isset($pendingChange->payload['gallery'])
+                    ? (array) $pendingChange->payload['gallery']
+                    : ($product->exists ? app(\App\Services\ProductEditService::class)->galleryPaths($product) : []);
+                $galleryWaiting = ! empty($pendingChange) ? $pendingChange->stagedFiles() : [];
+                $galleryRemoved = (array) old('gallery_remove', []);
+            @endphp
+            <div data-more-photos>
+                <input type="hidden" name="gallery_form" value="1">
+                <label for="more_images" class="block text-sm font-medium text-gray-700">{{ __('More photos') }} <span class="font-normal text-gray-500">{{ __('(optional, up to :max)', ['max' => \App\Services\ProductEditService::MAX_GALLERY]) }}</span></label>
+                @if($galleryPaths !== [])
+                    <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        @foreach($galleryPaths as $path)
+                            <label class="block cursor-pointer rounded-lg border border-gray-200 bg-white p-1 text-center" data-gallery-photo>
+                                <img src="{{ \Illuminate\Support\Facades\Storage::url($path) }}" alt="" class="aspect-square w-full rounded object-cover">
+                                @if(in_array($path, $galleryWaiting, true))
+                                    <span class="mt-1 block text-[11px] text-amber-700">{{ __('Waiting for review') }}</span>
+                                @endif
+                                <span class="mt-1 flex min-h-[44px] items-center justify-center gap-1 text-xs text-red-700"><input type="checkbox" name="gallery_remove[]" value="{{ $path }}" @checked(in_array($path, $galleryRemoved, true)) class="h-5 w-5 rounded border-gray-300 text-red-600 focus:ring-red-500"> {{ __('Remove') }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                @endif
+                <input id="more_images" name="more_images[]" type="file" multiple accept="image/jpeg,image/png,image/gif" class="mt-2 block w-full text-sm text-gray-700" aria-describedby="more-images-hint">
+                <p id="more-images-hint" class="mt-1 text-xs text-gray-500">{{ __('Choose several at once. Shoppers see them after the main image. JPEG, PNG or GIF, up to 2 MB each.') }}</p>
+                @error('more_images')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                @error('more_images.*')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                     <label for="sku" class="block text-sm font-medium text-gray-700">SKU <span class="font-normal text-gray-500">(your product code)</span></label>

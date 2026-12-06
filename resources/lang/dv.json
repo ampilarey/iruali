@@ -4000,5 +4000,10 @@
     "The listing helper has reached its limit for this month. It works again on the 1st.": "ލިސްޓިންގ ހެލްޕަރުގެ މި މަހުގެ ލިމިޓް ހަމަވެއްޖެ. 1 ވަނަ ދުވަހު އަލުން ބޭނުންކުރެވޭނެ.",
     "The page showed :listed pictures; :failed could not be downloaded and :small were too small to use.": "ޞަފްޙާގައި :listed ފޮޓޯ ހުރި؛ :failed ފޮޓޯ ޑައުންލޯޑް ނުކުރެވުނު، އަދި :small ފޮޓޯ ބޭނުންކުރެވޭ ވަރަށްވުރެ ކުޑަ.",
     "The download ran out of time.": "ޑައުންލޯޑަށް ވަގުތު ހަމަވެއްޖެ.",
-    "The page's photos are further down, at \"Main image\".": "ޞަފްޙާގެ ފޮޓޯތައް ހުންނާނީ ތިރީގައި، \"Main image\" ކައިރީގައި."
+    "The page's photos are further down, at \"Main image\".": "ޞަފްޙާގެ ފޮޓޯތައް ހުންނާނީ ތިރީގައި، \"Main image\" ކައިރީގައި.",
+    "More photos": "އިތުރު ފޮޓޯ",
+    "(optional, up to :max)": "(އިޚްތިޔާރީ، :max އާ ހަމައަށް)",
+    "Choose several at once. Shoppers see them after the main image. JPEG, PNG or GIF, up to 2 MB each.": "އެއްފަހަރާ ގިނަ ފޮޓޯ ހޮއްވެވިދާނެ. ކަސްޓަމަރުންނަށް ފެންނާނީ މައި ފޮޓޯއަށްފަހު. JPEG، PNG ނުވަތަ GIF، ކޮންމެ ފޮޓޯއެއް 2 MB އާ ހަމައަށް.",
+    "Photo added": "ފޮޓޯއެއް އިތުރުކުރި",
+    "Photo removed": "ފޮޓޯއެއް ނެގި"
 }

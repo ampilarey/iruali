@@ -114,7 +114,8 @@ class ProductReviewService
         // the variant images it sent back (variants[n][staged_image], only paths of that edit count)
         $stagedBefore = $pending ? $pending->stagedFiles() : [];
         $uploads = $form['main_image'] instanceof UploadedFile
-            || collect($form['variants'])->contains(fn ($row) => empty($row['remove']) && ($row['image'] ?? null) instanceof UploadedFile);
+            || collect($form['variants'])->contains(fn ($row) => empty($row['remove']) && ($row['image'] ?? null) instanceof UploadedFile)
+            || ($form['gallery']['new'] ?? []) !== [];
 
         $payload = $this->payloadFromForm($product, $form, $pending, $live, $stagedBefore);
 
@@ -135,6 +136,12 @@ class ProductReviewService
         foreach (array_values(array_filter($form['variants'], fn ($row) => empty($row['remove']))) as $i => $row) {
             if (($row['image'] ?? null) instanceof UploadedFile && isset($payload['variants'][$i]) && ($path = $this->editor->stageUpload($row['image'], 'products/variants'))) {
                 $payload['variants'][$i]['image'] = $path;
+                $uploaded[] = $path;
+            }
+        }
+        foreach ($form['gallery']['new'] ?? [] as $file) {
+            if (count($payload['gallery']) < ProductEditService::MAX_GALLERY && ($path = $this->editor->stageUpload($file, 'products'))) {
+                $payload['gallery'][] = $path;
                 $uploaded[] = $path;
             }
         }
@@ -230,6 +237,8 @@ class ProductReviewService
             'multibuy' => $form['multibuy'] !== null ? $this->normaliseMultibuy($form['multibuy']) : ($base['multibuy'] ?? $live['multibuy']),
             'main_image' => $mainImage,
             'accessories' => ($form['accessories'] ?? null) !== null ? $form['accessories'] : ($base['accessories'] ?? $live['accessories']),
+            // The photos after the main one: what was asked for so far, less the ones the form removed (new uploads are added by submitForm)
+            'gallery' => array_values(array_diff((array) ($base['gallery'] ?? $live['gallery']), (array) ($form['gallery']['remove'] ?? []))),
             'staged' => [],
         ];
     }
@@ -313,6 +322,7 @@ class ProductReviewService
             ],
             'main_image' => $product->main_image ?: null,
             'accessories' => ProductAccessories::ids($product),
+            'gallery' => $this->editor->galleryPaths($product),
             'staged' => [],
         ];
     }
@@ -411,11 +421,14 @@ class ProductReviewService
                 ],
                 'main_image' => $state['main_image'] ?? null,
                 'accessories' => array_map('intval', array_values((array) ($state['accessories'] ?? []))),
+                'gallery' => array_values((array) ($state['gallery'] ?? [])),
             ];
         };
 
         // An edit saved before "Goes well with" existed has no accessories: it leaves them as they are
         $payload['accessories'] ??= $live['accessories'] ?? [];
+        $payload['gallery'] ??= $live['gallery'] ?? []; // the same for an edit saved before "More photos"
+        $live['gallery'] ??= $payload['gallery'];
 
         return $reviewed($live) != $reviewed($payload);
     }
@@ -428,7 +441,7 @@ class ProductReviewService
      */
     protected function referencedFiles(array $payload): array
     {
-        $files = array_merge([$payload['main_image'] ?? null], array_column((array) ($payload['variants'] ?? []), 'image'));
+        $files = array_merge([$payload['main_image'] ?? null], array_column((array) ($payload['variants'] ?? []), 'image'), (array) ($payload['gallery'] ?? []));
 
         return array_values(array_filter(array_map(fn ($f) => is_string($f) ? $f : null, $files)));
     }
@@ -613,6 +626,7 @@ class ProductReviewService
             'main_image' => in_array($payload['main_image'] ?? null, (array) ($payload['staged'] ?? []), true) ? $payload['main_image'] : null,
             // Cleaned again on apply: a product deleted or moved since is left out
             'accessories' => isset($payload['accessories']) ? array_map('intval', (array) $payload['accessories']) : null,
+            'gallery' => isset($payload['gallery']) ? ['set' => array_values(array_filter((array) $payload['gallery'], 'is_string'))] : null,
         ];
     }
 
@@ -623,7 +637,7 @@ class ProductReviewService
     {
         foreach ($paths as $path) {
             // Never a file the live product (or one of its variants) uses
-            if (Product::withTrashed()->where('main_image', $path)->exists() || ProductVariant::where('image', $path)->exists()) {
+            if (Product::withTrashed()->where('main_image', $path)->exists() || ProductVariant::where('image', $path)->exists() || \App\Models\ProductImage::where('url', \Illuminate\Support\Facades\Storage::url($path))->exists()) {
                 continue;
             }
             $this->editor->deleteStaged($path);
@@ -778,6 +792,14 @@ class ProductReviewService
         }
         if (($payload['main_image'] ?? null) && ($payload['main_image'] ?? null) !== $live['main_image']) {
             $fields[] = ['label' => __('Main image'), 'before' => $live['main_image'], 'after' => $payload['main_image'], 'type' => 'image'];
+        }
+        if (isset($payload['gallery'])) {
+            foreach (array_diff((array) $payload['gallery'], (array) ($live['gallery'] ?? [])) as $path) {
+                $fields[] = ['label' => __('Photo added'), 'before' => null, 'after' => $path, 'type' => 'image'];
+            }
+            foreach (array_diff((array) ($live['gallery'] ?? []), (array) $payload['gallery']) as $path) {
+                $fields[] = ['label' => __('Photo removed'), 'before' => $path, 'after' => null, 'type' => 'image'];
+            }
         }
 
         $liveRows = collect((array) $live['variants'])->keyBy('id');

@@ -152,7 +152,8 @@ class ListingHelperShopTest extends TestCase
         Storage::disk('public')->assertExists($product->main_image);
         $this->assertSame(AiListing::USED, $listing->fresh()->status);
         $this->assertSame($product->id, $listing->fresh()->product_id);
-        $this->get('/products/'.$product->slug)->assertNotFound();
+        $this->get('/products/'.$product->slug)->assertOk()->assertSee('data-product-preview', false); // the shop sees a preview
+        $this->actingAs(User::factory()->create())->get('/products/'.$product->slug)->assertNotFound(); // shoppers do not
 
         // The admin approves it as any other product
         $admin = User::factory()->create(['two_factor_enabled' => true]);

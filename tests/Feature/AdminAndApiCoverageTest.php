@@ -188,7 +188,7 @@ class AdminAndApiCoverageTest extends TestCase
         $this->assertTrue($theirs->fresh()->is_active, 'Other shops are untouched');
 
         // The suspended shop's products can no longer be bought
-        $this->get(route('products.show', $own->first()))->assertNotFound();
+        $this->actingAs($this->customer)->get(route('products.show', $own->first()))->assertNotFound(); // shoppers; staff get a preview
         $this->actingAs($this->admin)->get(route('admin.sellers'))->assertOk()->assertSee('Suspended');
     }
 

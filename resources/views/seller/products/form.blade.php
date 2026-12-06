@@ -65,6 +65,13 @@
 
             @include('seller.products._specs', ['product' => $product])
 
+            {{-- A listing made from a link: the page's photos, here where the shop looks for the product's photo --}}
+            @if(! empty($aiListing) && $aiListing->source_url)
+                <div class="rounded-lg border border-primary-200 bg-primary-50 p-4 text-sm" data-ai-page-photos>
+                    @include('seller.products._ai_web_photos')
+                </div>
+            @endif
+
             {{-- The photo first: it is what shoppers see --}}
             <div>
                 <label for="main_image" class="block text-sm font-medium text-gray-700">Main image</label>

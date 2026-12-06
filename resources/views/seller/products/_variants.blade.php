@@ -57,7 +57,7 @@
                     </div>
                 @endfor
             </div>
-            <button type="button" data-generate-variants class="mt-3 rounded-lg bg-gray-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-900">{{ __('Generate combinations') }}</button>
+            <button type="button" data-generate-variants class="mt-3 min-h-11 rounded-lg bg-gray-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-900">{{ __('Generate combinations') }}</button>
             <p class="mt-1 text-xs text-gray-500">{{ __('Existing rows are kept; new combinations are added below.') }}</p>
         </div>
 

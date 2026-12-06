@@ -77,9 +77,10 @@
         @endunless
 
         @if($subcategories->isNotEmpty())
-            <div class="flex gap-2 overflow-x-auto scrollbar-hide mb-4">
+            {{-- A department's sub-categories: wrapped, so none is hidden off the side of a phone --}}
+            <div class="flex flex-wrap gap-2 mb-4" data-subcategories>
                 @foreach($subcategories as $sub)
-                    <a href="{{ route('categories.show', $sub) }}" class="shrink-0 px-4 py-2 rounded-full bg-white border border-gray-200 text-sm font-medium hover:border-primary hover:text-primary">{{ $sub->localized_name }}</a>
+                    <a href="{{ route('categories.show', $sub) }}" class="inline-flex min-h-11 items-center px-4 py-2 rounded-full bg-white border border-gray-200 text-sm font-medium hover:border-primary hover:text-primary">{{ $sub->localized_name }}</a>
                 @endforeach
             </div>
         @endif
@@ -228,7 +229,7 @@
                             {{ __('No results') }}
                         @endif
                     </p>
-                    <button type="button" data-filters-open class="shrink-0 lg:hidden inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 text-sm font-semibold">
+                    <button type="button" data-filters-open class="shrink-0 lg:hidden inline-flex min-h-11 items-center gap-2 px-3 py-2 rounded-lg border border-gray-300 text-sm font-semibold">
                         <x-icon name="filter" class="w-4 h-4" />{{ __('Filters') }}@if($active->count())<span class="min-w-5 h-5 px-1 rounded-full bg-primary text-white text-xs flex items-center justify-center">{{ $active->count() }}</span>@endif
                     </button>
                     <label class="flex-1 min-w-0 sm:flex-none flex items-center gap-2 text-sm">

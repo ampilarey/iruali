@@ -61,7 +61,11 @@ class ProductRequest extends FormRequest
             'description_en' => 'nullable|string|max:5000',
             'description_dv' => 'nullable|string|max:5000',
             'sku' => ['required', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($product?->id)],
-            'category_id' => 'required|exists:categories,id',
+            'category_id' => ['required', 'integer', function (string $attribute, mixed $value, \Closure $fail) {
+                if (\App\Support\CategoryOptions::label((int) $value) === null) {
+                    $fail(__('Choose a category.'));
+                }
+            }],
             'price' => 'required|numeric|min:0|max:999999.99',
             'compare_price' => 'nullable|numeric|min:0|max:999999.99|gt:price',
             'flash_sale_ends_at' => 'nullable|date|after:now',

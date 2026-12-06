@@ -221,8 +221,13 @@ class ProductController extends Controller
         abort_if($product->item_request_id !== null, 404);
     }
 
+    /**
+     * The departments with their sub-categories, for the form's grouped category box (App\Support\CategoryOptions).
+     *
+     * @return \Illuminate\Support\Collection<int, Category>
+     */
     protected function categories()
     {
-        return Category::where('status', 'active')->orderBy('name')->get();
+        return \App\Support\CategoryOptions::grouped();
     }
 }

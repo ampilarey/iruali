@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BulkProductService
 {
-    public const ACTIONS = ['price_percent', 'stock_set', 'activate', 'deactivate'];
+    public const ACTIONS = ['price_percent', 'stock_set', 'activate', 'deactivate', 'category'];
 
     public function __construct(protected ProductReviewService $review) {}
 
@@ -43,6 +43,9 @@ class BulkProductService
                 'stock_set' => $product->has_variants
                     ? __('each active variant set to :n', ['n' => (int) $value])
                     : __(':from → :to', ['from' => $product->stock_quantity, 'to' => (int) $value]),
+                // 'category': the value is the category id (App\Support\CategoryOptions); a live product's move waits for review like a price
+                'category' => ($product->category ? $product->category->localized_name : '—').' → '.(\App\Support\CategoryOptions::label((int) $value) ?? '?')
+                    .($this->review->needsReview($product) ? ' '.__('(waits for review; shoppers see the current category until an admin approves it)') : ''),
                 'activate' => $product->isApproved() ? __('activated') : __('stays pending until an admin approves it'),
                 'deactivate' => __('deactivated'),
                 default => throw new \InvalidArgumentException('Unknown bulk action: '.$action),
@@ -63,6 +66,7 @@ class BulkProductService
                 match ($action) {
                     'price_percent' => $this->changePrice($product, (float) $value),
                     'stock_set' => $this->setStock($product, (int) $value),
+                    'category' => $this->moveToCategory($product, (int) $value),
                     'activate' => $product->update(['is_active' => $product->isApproved()]),
                     'deactivate' => $product->update(['is_active' => false]),
                     default => throw new \InvalidArgumentException('Unknown bulk action: '.$action),
@@ -100,6 +104,21 @@ class BulkProductService
                 $variant->update(['price' => $this->adjustedPrice((float) $variant->price, $percent)]);
             }
         }
+    }
+
+    /** Move a product to another category; on a live product of a shop that is reviewed it joins the waiting edit. */
+    protected function moveToCategory(Product $product, int $categoryId): void
+    {
+        if ($this->review->needsReview($product)) {
+            $this->review->stage($product, function (array $payload) use ($categoryId) {
+                $payload['product']['category_id'] = $categoryId;
+
+                return $payload;
+            }, auth()->user());
+
+            return;
+        }
+        $product->update(['category_id' => $categoryId]);
     }
 
     protected function setStock(Product $product, int $stock): void

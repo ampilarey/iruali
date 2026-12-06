@@ -52,6 +52,7 @@ class AdminNav
                 ['admin.products', 'Products', 'grid'],
                 ['admin.product-changes', 'Product changes', 'repeat'],
                 ['admin.brands', 'Brands', 'tag'],
+                ['admin.categories', 'Categories', 'squares'],
                 ['admin.reviews', 'Moderation', 'thumb'],
                 ['admin.questions', 'Questions', 'help'],
             ],

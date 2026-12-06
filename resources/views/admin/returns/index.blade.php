@@ -24,7 +24,7 @@
         <nav class="flex flex-wrap gap-2 text-sm">
             @foreach(['open' => 'Open', 'requested' => 'New', 'approved' => 'Approved, refund due', 'refunded' => 'Refunded', 'rejected' => 'Rejected', 'all' => 'All'] as $key => $label)
                 @php $n = $key === 'open' ? ($counts['requested'] ?? 0) + ($counts['approved'] ?? 0) : ($counts[$key] ?? null); @endphp
-                <a href="{{ route('admin.returns', ['status' => $key]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}@if($n) ({{ $n }})@endif</a>
+                <a href="{{ route('admin.returns', ['status' => $key]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $status === $key ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}">{{ $label }}@if($n) ({{ $n }})@endif</a>
             @endforeach
         </nav>
 

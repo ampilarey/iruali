@@ -31,6 +31,15 @@
     .actions { max-width: 800px; margin: 16px auto 0; display: flex; gap: 8px; justify-content: flex-end; padding: 0 4px; }
     .btn { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 8px; border: 1px solid #0B7A70; background: #0B7A70; color: #fff; cursor: pointer; text-decoration: none; }
     .btn.alt { background: #fff; color: #0B7A70; }
-    @media (max-width: 600px) { .sheet { padding: 20px; margin: 8px; } .end { text-align: start; } .meta { margin-inline-start: 0; } }
+    @media (max-width: 600px) {
+        .sheet { padding: 16px; margin: 8px; } .end { text-align: start; } .meta { margin-inline-start: 0; }
+        .actions { padding: 0 8px; } .btn { min-height: 44px; display: inline-flex; align-items: center; }
+        /* Many-column tables (commission lines): one card per row, each value with its label */
+        table.lines thead { display: none; }
+        table.lines, table.lines tbody, table.lines tr, table.lines td { display: block; width: auto; }
+        table.lines tr { border: 1px solid #EAF0EF; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+        table.lines td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; text-align: end; white-space: normal; }
+        table.lines td[data-label]::before { content: attr(data-label); color: #5F7680; font-size: 12px; font-weight: 600; text-align: start; }
+    }
     @media print { body { background: #fff; } .sheet { border: 0; margin: 0; padding: 0; } .actions { display: none; } }
 </style>

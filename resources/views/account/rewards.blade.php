@@ -32,11 +32,11 @@
                         <p class="mt-3 text-xs text-gray-500">{{ __('Points expire :months months after you earn them.', ['months' => $expiryMonths]) }}</p>
                     @endif
                     <nav class="mt-6 space-y-1" aria-label="{{ __('Account') }}">
-                        <a href="{{ route('account') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Profile') }}</a>
-                        <a href="{{ route('orders') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
-                        <a href="{{ route('account.rewards') }}" class="block px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Rewards') }}</a>
+                        <a href="{{ route('account') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Profile') }}</a>
+                        <a href="{{ route('orders') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
+                        <a href="{{ route('account.rewards') }}" class="flex min-h-11 items-center px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Rewards') }}</a>
                         @if(\Illuminate\Support\Facades\Route::has('account.wallet'))
-                            <a href="{{ route('account.wallet') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wallet') }}</a>
+                            <a href="{{ route('account.wallet') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wallet') }}</a>
                         @endif
                     </nav>
                 </div>

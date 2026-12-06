@@ -38,18 +38,39 @@
             <div class="flex flex-wrap items-center gap-3">
                 {{-- An admin account that is also iruali's own shop goes back to Admin from here (User::maySell()) --}}
                 @if(auth()->user()?->isStaff())
-                    <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50" data-switch-to-admin><x-icon name="shield" class="w-4 h-4" />{{ __('Switch to Admin') }}</a>
+                    <a href="{{ route('admin.dashboard') }}" class="inline-flex items-center gap-1.5 min-h-11 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50" data-switch-to-admin><x-icon name="shield" class="w-4 h-4" />{{ __('Switch to Admin') }}</a>
                 @endif
                 @isset($action)
                     <div>{{ $action }}</div>
                 @endisset
             </div>
         </div>
-        <nav class="flex gap-1 overflow-x-auto scrollbar-hide -mb-px">
-            @foreach(\App\Support\ShopStaffAccess::visibleTabs($tabs + ['seller.staff' => [__('Staff'), 'seller.staff*']]) as $route => [$label, $pattern])
+        @php
+            $visibleTabs = \App\Support\ShopStaffAccess::visibleTabs($tabs + ['seller.staff' => [__('Staff'), 'seller.staff*']]);
+            $currentTab = collect($visibleTabs)->first(fn ($tab) => request()->routeIs($tab[1]))[0] ?? __('Menu');
+            $unread = $messageBadges['seller'] ?? 0;
+        @endphp
+        {{-- Phones: one "menu" button that opens every section as a grid, so nothing scrolls sideways --}}
+        <details class="group lg:hidden pb-3" data-seller-menu>
+            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800">
+                <span class="truncate">{{ $currentTab }}@if($unread > 0) <span class="ms-1 rounded-full bg-primary px-1.5 text-xs font-bold text-white">{{ $unread }}</span>@endif</span>
+                <span class="flex shrink-0 items-center gap-1 text-xs font-medium text-gray-500">{{ __('All sections') }}<x-icon name="chevron-down" class="h-4 w-4 transition group-open:rotate-180" /></span>
+            </summary>
+            <nav class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                @foreach($visibleTabs as $route => [$label, $pattern])
+                    <a href="{{ route($route) }}" data-seller-tab="{{ $route }}"
+                       class="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium {{ request()->routeIs($pattern) ? 'bg-primary-50 text-primary-700 ring-1 ring-primary-200' : 'bg-gray-50 text-gray-700 hover:bg-gray-100' }}">
+                        {{ $label }}@if($route === 'seller.messages' && $unread > 0) <span class="ms-1 rounded-full bg-primary px-1.5 text-xs font-bold text-white" title="Unread messages">{{ $unread }}</span>@endif
+                    </a>
+                @endforeach
+            </nav>
+        </details>
+        {{-- Wider screens: the tabs, wrapping onto a second line rather than scrolling --}}
+        <nav class="hidden lg:flex lg:flex-wrap gap-x-1 -mb-px">
+            @foreach($visibleTabs as $route => [$label, $pattern])
                 <a href="{{ route($route) }}" data-seller-tab="{{ $route }}"
-                   class="whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium {{ request()->routeIs($pattern) ? 'border-primary-500 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
-                    {{ $label }}@if($route === 'seller.messages' && ($messageBadges['seller'] ?? 0) > 0) <span class="ms-1 rounded-full bg-primary px-1.5 text-xs font-bold text-white" title="Unread messages">{{ $messageBadges['seller'] }}</span>@endif
+                   class="whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium {{ request()->routeIs($pattern) ? 'border-primary-500 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                    {{ $label }}@if($route === 'seller.messages' && $unread > 0) <span class="ms-1 rounded-full bg-primary px-1.5 text-xs font-bold text-white" title="Unread messages">{{ $unread }}</span>@endif
                 </a>
             @endforeach
         </nav>

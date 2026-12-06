@@ -11,12 +11,12 @@
             <aside class="lg:col-span-1">
                 <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-6">
                     <nav class="space-y-1" aria-label="{{ __('Account') }}">
-                        <a href="{{ route('account') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Profile') }}</a>
-                        <a href="{{ route('orders') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
-                        <a href="{{ route('wishlist') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wishlist') }}</a>
-                        <a href="{{ route('account.brands') }}" class="block px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Brands you follow') }}</a>
-                        <a href="{{ route('account.notifications') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Notifications') }}</a>
-                        @if(\App\Services\Esim\EsimOrderService::selling() || \App\Models\EsimOrder::where('user_id', auth()->id())->exists())<a href="{{ route('account.esims') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My eSIMs') }}</a>@endif
+                        <a href="{{ route('account') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Profile') }}</a>
+                        <a href="{{ route('orders') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
+                        <a href="{{ route('wishlist') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wishlist') }}</a>
+                        <a href="{{ route('account.brands') }}" class="flex min-h-11 items-center px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Brands you follow') }}</a>
+                        <a href="{{ route('account.notifications') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Notifications') }}</a>
+                        @if(\App\Services\Esim\EsimOrderService::selling() || \App\Models\EsimOrder::where('user_id', auth()->id())->exists())<a href="{{ route('account.esims') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My eSIMs') }}</a>@endif
                     </nav>
                 </div>
             </aside>

@@ -9,7 +9,7 @@
                     <p class="text-xs font-medium uppercase tracking-wider text-gray-500">Order</p>
                     <h1 class="text-xl font-bold text-gray-900 lg:text-2xl">#{{ $order->order_number }}</h1>
                 </div>
-                <a href="{{ route('admin.orders') }}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Back to orders</a>
+                <a href="{{ route('admin.orders') }}" class="inline-flex min-h-11 items-center bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Back to orders</a>
             </div>
         </div>
     </div>

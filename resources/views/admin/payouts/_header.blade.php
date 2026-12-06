@@ -5,8 +5,8 @@
             <h1 class="text-xl font-bold text-gray-900 lg:text-2xl">{{ $title }}</h1>
         </div>
         <div class="flex gap-2">
-            @isset($back)<a href="{{ $back }}" class="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50">Back</a>@endisset
-            <a href="{{ route('admin.dashboard') }}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Dashboard</a>
+            @isset($back)<a href="{{ $back }}" class="inline-flex min-h-11 items-center border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50">Back</a>@endisset
+            <a href="{{ route('admin.dashboard') }}" class="inline-flex min-h-11 items-center bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Dashboard</a>
         </div>
     </div>
 </div>

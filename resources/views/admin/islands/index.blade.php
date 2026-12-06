@@ -11,7 +11,7 @@
                     <p class="text-xs font-medium uppercase tracking-wider text-primary-600">{{ __('Settings') }}</p>
                     <h1 class="text-xl font-bold text-gray-900 lg:text-2xl">{{ __('Islands') }}</h1>
                 </div>
-                <a href="{{ route('admin.delivery') }}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">{{ __('Delivery rates') }}</a>
+                <a href="{{ route('admin.delivery') }}" class="inline-flex min-h-11 items-center bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">{{ __('Delivery rates') }}</a>
             </div>
         </div>
     </div>

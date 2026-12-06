@@ -16,7 +16,7 @@
             @if($editing && $campaign->isJoinable())
                 <a href="{{ route('campaigns.show', $campaign) }}" target="_blank" class="bg-white border border-gray-300 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50">View page</a>
             @endif
-            <a href="{{ route('admin.campaigns.index') }}" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">All campaigns</a>
+            <a href="{{ route('admin.campaigns.index') }}" class="inline-flex min-h-11 items-center bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium">All campaigns</a>
         </div>
     </div>
 

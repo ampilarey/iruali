@@ -7,9 +7,9 @@
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 gap-6 lg:grid-cols-[14rem_1fr]">
         <nav aria-label="{{ __('Help centre') }}" class="self-start lg:sticky lg:top-24">
             <a href="{{ route('seller.help') }}" class="block px-3 py-2 text-xs font-bold uppercase tracking-wide text-gray-500">{{ __('Help centre') }}</a>
-            <ul class="flex lg:flex-col gap-1 overflow-x-auto scrollbar-hide text-sm">
+            <ul class="flex flex-wrap lg:flex-col gap-1.5 lg:gap-1 text-sm">
                 @foreach($guides as $otherSlug => $other)
-                    <li class="shrink-0"><a href="{{ route('seller.help.show', $otherSlug) }}" class="block whitespace-nowrap rounded-lg px-3 py-2 {{ $otherSlug === $slug ? 'bg-primary-600 text-white font-semibold' : 'text-gray-700 hover:bg-white' }}">{{ $other['title'] }}</a></li>
+                    <li><a href="{{ route('seller.help.show', $otherSlug) }}" class="flex min-h-11 items-center rounded-lg border border-gray-200 lg:border-0 px-3 py-2 {{ $otherSlug === $slug ? 'bg-primary-600 text-white font-semibold' : 'bg-white lg:bg-transparent text-gray-700 hover:bg-white' }}">{{ $other['title'] }}</a></li>
                 @endforeach
             </ul>
         </nav>

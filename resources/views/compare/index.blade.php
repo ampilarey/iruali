@@ -60,7 +60,7 @@
                             <th scope="col" class="w-40 p-4 text-start text-gray-500 font-medium sticky start-0 bg-white">{{ trans_choice(':count product|:count products', $products->count(), ['count' => $products->count()]) }}</th>
                             @foreach($products as $product)
                                 <td class="p-4 border-s border-gray-100">
-                                    <form action="{{ route('compare.toggle', $product) }}" method="POST" class="text-end">@csrf<button type="submit" class="text-gray-400 hover:text-danger" aria-label="{{ __('Remove') }}"><x-icon name="x" class="w-5 h-5" /></button></form>
+                                    <form action="{{ route('compare.toggle', $product) }}" method="POST" class="text-end">@csrf<button type="submit" class="-me-2 inline-flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-50 hover:text-danger" aria-label="{{ __('Remove') }}"><x-icon name="x" class="w-5 h-5" /></button></form>
                                     <a href="{{ route('products.show', $product) }}" class="block aspect-square rounded-lg overflow-hidden bg-primary-50 mb-3"><img src="{{ $product->mainImage?->url ?? '/images/product-placeholder.svg' }}" alt="{{ $product->name }}" class="w-full h-full object-cover"></a>
                                     <a href="{{ route('products.show', $product) }}" class="font-semibold text-dark hover:text-primary hover:underline line-clamp-3">{{ $product->name }}</a>
                                     @include('products._island_label', ['product' => $product, 'class' => 'mt-2'])

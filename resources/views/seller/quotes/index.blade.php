@@ -12,7 +12,7 @@
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="{{ __('Show') }}">
             @foreach(array_keys(\App\Http\Controllers\Seller\QuoteController::TABS) as $tab)
                 @php $n = $tab === 'all' ? $counts->sum() : (int) ($counts[$tab] ?? 0); @endphp
-                <a href="{{ route('seller.quotes', ['status' => $tab]) }}" class="rounded-full px-3 py-1.5 font-medium {{ $status === $tab ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}" @if($status === $tab) aria-current="true" @endif>{{ \App\Http\Controllers\Seller\QuoteController::tabLabel($tab) }} ({{ $n }})</a>
+                <a href="{{ route('seller.quotes', ['status' => $tab]) }}" class="inline-flex min-h-11 items-center rounded-full px-3 py-1.5 font-medium {{ $status === $tab ? 'bg-primary-600 text-white' : 'bg-white text-gray-700 shadow hover:bg-gray-50' }}" @if($status === $tab) aria-current="true" @endif>{{ \App\Http\Controllers\Seller\QuoteController::tabLabel($tab) }} ({{ $n }})</a>
             @endforeach
         </nav>
 

@@ -21,7 +21,8 @@ class SendTeamAlert implements ShouldQueue
 
     public int $tries = 2;
 
-    public function __construct(public string $event, public string $text, public ?string $url = null) {}
+    /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
+    public function __construct(public string $event, public string $text, public ?string $url = null, public array $buttons = []) {}
 
     public function handle(SmsManager $sms): void
     {
@@ -38,7 +39,7 @@ class SendTeamAlert implements ShouldQueue
         $group = TeamAlerts::telegramChatId();
         if ($group && in_array($this->event, TeamAlerts::telegramEvents(), true)) {
             try {
-                app(\App\Services\Telegram\TelegramSender::class)->deliverToTeamGroup($group, $this->event, $body);
+                app(\App\Services\Telegram\TelegramSender::class)->deliverToTeamGroup($group, $this->event, $body, $this->buttons);
             } catch (Throwable $e) {
                 report($e);
             }
@@ -46,7 +47,7 @@ class SendTeamAlert implements ShouldQueue
         // Each staff member's own chat (Admin → My alerts), by role
         foreach (TeamAlerts::telegramRecipients($this->event) as $link) {
             try {
-                app(\App\Services\Telegram\TelegramSender::class)->deliver($link, $this->event, $body);
+                app(\App\Services\Telegram\TelegramSender::class)->deliver($link, $this->event, $body, $this->buttons);
             } catch (Throwable $e) {
                 report($e);
             }

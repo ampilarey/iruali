@@ -117,14 +117,23 @@ class TelegramActionsTest extends TestCase
         $this->press('prep:'.$part->id, '601', '-800');
         $this->assertSame('processing', $part->fresh()->status);
         $this->assertSame('processing', $part->order->fresh()->status);
-        Http::assertSent(fn ($r) => str_contains($r->url(), '/editMessageReplyMarkup') && (string) $r['chat_id'] === '-800' && $r['message_id'] === 77);
-        $this->assertTrue($this->sentTo('-800', 'Order ORD-B1 is now being prepared.'));
+        // The next step takes the button's place: "Mark as sent"
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/editMessageReplyMarkup') && (string) $r['chat_id'] === '-800' && $r['message_id'] === 77
+            && ($r['reply_markup']['inline_keyboard'][0][0] ?? null) === ['text' => 'Mark as sent', 'callback_data' => 'ship:'.$part->id]);
+        $this->assertTrue($this->sentTo('-800', 'Order ORD-B1 is now being prepared (by '.$packer->name.').'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'order.part_status', 'user_id' => $packer->id, 'user_agent' => 'Telegram']);
         $this->assertStringContainsString('telegram', (string) \Illuminate\Support\Facades\DB::table('audit_logs')->where('action', 'order.part_status')->value('changes'));
 
         // Pressed again (the owner's copy of the message): nothing changes, they are told why
         $this->press('prep:'.$part->id, '501');
         $this->assertTrue($this->answered('already processing'));
+
+        // "Mark as sent": the part is shipped, the buttons go
+        $this->press('ship:'.$part->id, '601', '-800');
+        $this->assertSame('shipped', $part->fresh()->status);
+        $this->assertTrue($this->sentTo('-800', 'Order ORD-B1 is marked as sent (by '.$packer->name.').'));
+        $this->press('ship:'.$part->id, '501');
+        $this->assertTrue($this->answered('already shipped'));
 
         // A removed packer's button does nothing
         $second = $this->paidOrder($shop, 'ORD-B2');

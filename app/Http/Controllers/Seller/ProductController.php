@@ -105,7 +105,7 @@ class ProductController extends Controller
                 ->with('success', __('Product published. It is live in the shop now.'));
         }
 
-        \App\Support\TeamAlerts::send('product_review', 'iruali: new product to review: '.$product->getTranslation('name', 'en', false).' ('.CurrentShop::get()->shopName().').', route('admin.products'));
+        \App\Support\TeamAlerts::send('product_review', 'iruali: new product to review: '.$product->getTranslation('name', 'en', false).' ('.CurrentShop::get()->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('admin.products'), \App\Services\Telegram\TeamActions::newProductButtons($product));
 
         return redirect()->route('seller.products.index')
             ->with('success', 'Product submitted. It will be visible in the shop once an admin approves it.');

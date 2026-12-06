@@ -524,7 +524,12 @@ class Product extends Model
             if ($product->wasRecentlyCreated || $product->wasChanged(['wholesale', 'has_variants'])) {
                 $product->syncWholesale();
             }
+            // Went on show, came off, or got a new address: the sitemap (kept an hour) is built afresh
+            if (($product->wasRecentlyCreated && $product->is_active) || $product->wasChanged(['is_active', 'slug'])) {
+                \Illuminate\Support\Facades\Cache::forget('sitemap.xml');
+            }
         });
+        static::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('sitemap.xml'));
 
         static::updated(function ($product) {
             // Options sharing one stock follow the product's stock (and a change of the setting itself)

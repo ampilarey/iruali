@@ -145,6 +145,41 @@ class ListingHelperController extends Controller
     }
 
     /**
+     * "Translate to Dhivehi" on the product form: the English name, description, key points and box items as
+     * typed there, back in Dhivehi for the form's Dhivehi boxes. Nothing is saved and no fee is taken; what
+     * it costs iruali is recorded like every other request.
+     */
+    public function translate(Request $request, \App\Services\Ai\ListingTranslator $translator, AiBudget $budget): JsonResponse
+    {
+        $this->mustBeAllowed();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'highlights' => ['nullable', 'array', 'max:'.\App\Support\ProductLists::HIGHLIGHTS['items']],
+            'highlights.*' => ['nullable', 'string', 'max:'.\App\Support\ProductLists::HIGHLIGHTS['length']],
+            'in_the_box' => ['nullable', 'array', 'max:'.\App\Support\ProductLists::IN_THE_BOX['items']],
+            'in_the_box.*' => ['nullable', 'string', 'max:'.\App\Support\ProductLists::IN_THE_BOX['length']],
+        ], ['name.required' => __('Type the English name first: the translation is made from it.')]);
+        if (! $budget->allows($this->shop())) {
+            return response()->json(['message' => __('The listing helper has reached its limit for this month. It works again on the 1st.')], 503);
+        }
+        $clean = fn ($items) => array_values(array_filter(array_map(fn ($i) => trim((string) $i), (array) $items), fn ($i) => $i !== ''));
+
+        try {
+            $dhivehi = $translator->toDhivehi($this->shop(), [
+                'name' => trim($data['name']),
+                'description' => trim((string) ($data['description'] ?? '')),
+                'highlights' => $clean($data['highlights'] ?? []),
+                'in_the_box' => $clean($data['in_the_box'] ?? []),
+            ]);
+        } catch (\App\Services\Ai\AiUnavailable $e) {
+            return response()->json(['message' => $e->getMessage()], 503);
+        }
+
+        return response()->json($dhivehi);
+    }
+
+    /**
      * A shop that may not use the helper yet asks for it: the team sees it in the admin inbox. At most once a
      * week per shop.
      */

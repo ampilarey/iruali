@@ -61,6 +61,8 @@
 
             @include('seller.products._lists', ['product' => $product])
 
+            @include('seller.products._translate')
+
             @include('seller.products._specs', ['product' => $product])
 
             {{-- The photo first: it is what shoppers see --}}

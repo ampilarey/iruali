@@ -85,7 +85,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         foreach ($draft['spec_sources'] as $source) {
             $this->assertSame(['from' => 'web', 'url' => self::PAGE], $source);
         }
-        $this->assertSame('ފިލިޕްސް އަޔަން', $draft['fields']['name_dv']);
+        $this->assertArrayNotHasKey('name_dv', $draft['fields'], 'no Dhivehi is written by itself');
         $this->assertCount(2, $listing->found['maker_photos']);
         $this->assertSame(self::PAGE, $listing->found['maker_url']);
 

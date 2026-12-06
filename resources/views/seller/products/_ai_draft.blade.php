@@ -26,15 +26,6 @@
         @if($aiListing->source_url)<p class="mt-1 break-all text-xs" data-ai-source-page><a href="{{ $aiListing->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary-700 underline" dir="ltr">{{ $aiListing->source_url }}</a></p>@endif
         <p class="mt-1 text-xs text-gray-600">{{ $aiListing->source_url ? __('Check every field against the product in your hands: the page may be for another size or model. Boxes the helper filled carry a mark. Add the price and stock yourself.') : __('Check every field against the product: the helper can misread. Boxes it filled carry a mark. Add the price and stock yourself.') }}</p>
     </div>
-    @php
-        $aiFieldsFilled = (array) ($aiListing->draft['fields'] ?? []);
-        $aiNoDhivehi = ($aiFieldsFilled['name_dv'] ?? '') === '' && ($aiFieldsFilled['description_dv'] ?? '') === '';
-    @endphp
-    @if($aiNoDhivehi)
-        <p class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700" data-ai-no-dhivehi>{{ app(\App\Services\Ai\AiSettings::class)->writeDhivehi()
-            ? __('The Dhivehi name and description could not be written this time. Type them yourself, or leave them empty.')
-            : __('Dhivehi drafts are switched off for the listing helper, so the Dhivehi boxes are empty.') }}</p>
-    @endif
     @if($aiPhotoCount > 0)
         <fieldset>
             <legend class="font-medium text-gray-900">{{ __('Your photos') }}</legend>
@@ -74,7 +65,11 @@
     @if($aiListing->source_url && $aiWebPhotos === [])
         <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-no-photos>{{ ($aiFound['no_photos'] ?? '') === 'refused'
             ? __('The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.')
-            : __('No photos could be taken from the page. Upload your own photo as the main image below.') }}</p>
+            : __('No photos could be taken from the page. Upload your own photo as the main image below.') }}
+            @php $aiPhotoLog = (array) ($aiFound['photo_log'] ?? []); @endphp
+            @if($aiPhotoLog !== [] && ($aiFound['no_photos'] ?? '') !== 'refused')
+                <span class="mt-1 block text-amber-800" data-ai-photo-log>{{ __('The page showed :listed pictures; :failed could not be downloaded and :small were too small to use.', ['listed' => (int) ($aiPhotoLog['listed'] ?? 0), 'failed' => (int) ($aiPhotoLog['failed'] ?? 0), 'small' => (int) ($aiPhotoLog['small'] ?? 0)]) }}@if(! empty($aiPhotoLog['out_of_time'])) {{ __('The download ran out of time.') }}@endif</span>
+            @endif</p>
     @endif
     @if($aiWebPhotos !== [])
         <fieldset data-ai-web-photos>

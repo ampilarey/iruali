@@ -258,3 +258,12 @@ When the site refuses the page to iruali's server, the assistant's own web searc
 and its notes stand in for the page's words (no photos come that way); if the search did not open that site
 itself, nothing is guessed from other pages and the draft fails with the reason. The waiting, failure and email
 wording speak of the page, not of photos.
+
+## Dhivehi on request
+
+The helper no longer writes Dhivehi with a listing (machine Dhivehi was not good enough to arrive unasked).
+"Write a Dhivehi draft with every listing" under Admin → Listing helper → Limits is off by default. The product
+form has a **Translate to Dhivehi** button for shops that have the helper (`ListingTranslator`,
+`seller.products.translate-dhivehi`): it fills the Dhivehi name, description, key points and box items from
+the English ones on the form, saves nothing, and takes no fee; the shop reads, corrects and saves. It works on
+any product, also one typed by hand or listed earlier.

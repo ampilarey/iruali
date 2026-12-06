@@ -55,8 +55,12 @@ class FakeAssistant extends Assistant
         return ['text' => json_encode($next), 'stop' => 'end_turn', 'model' => (string) $args['model'], 'in' => $this->inTokens, 'out' => $this->outTokens];
     }
 
-    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout): array
+    /** @var list<string|null> the site each search was allowed to open itself */
+    public array $opened = [];
+
+    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout, ?string $openSite = null): array
     {
+        $this->opened[] = $openSite;
         $this->searched[] = $prompt;
         $next = array_shift($this->searches) ?? ['text' => '', 'sources' => []];
         if ($next instanceof AiUnavailable) {

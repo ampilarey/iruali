@@ -4061,5 +4061,7 @@
     "Move to category": "ކެޓަގަރީއަށް ބަދަލުކުރައްވާ",
     "(waits for review; shoppers see the current category until an admin approves it)": "(ރިވިއުއަށް މަޑުކުރޭ؛ އެޑްމިނަކު އެޕްރޫވް ކުރަންދެން ކަސްޓަމަރުންނަށް ފެންނާނީ މިހާރުގެ ކެޓަގަރީ)",
     "Choose a category.": "ކެޓަގަރީއެއް ހޮއްވަވާ.",
-    "category": "ކެޓަގަރީ"
+    "category": "ކެޓަގަރީ",
+    "or % off": "ނުވަތަ % ޑިސްކައުންޓް",
+    "Type the compare-at price first, then the % off: the price is worked out.": "ފުރަތަމަ ކޮމްޕެއަރ-އެޓް އަގު ޖައްސަވާ، ދެން % ޑިސްކައުންޓް: އަގު ހިސާބުކޮށްދޭނެ."
 }

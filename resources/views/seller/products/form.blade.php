@@ -145,8 +145,14 @@
                     <input id="price" name="price" type="number" step="0.01" min="0" required class="{{ $field }}" value="{{ old('price', $product->price) }}">
                 </div>
                 <div>
-                    <label for="compare_price" class="block text-sm font-medium text-gray-700">Compare-at price</label>
+                    <label for="compare_price" class="block text-sm font-medium text-gray-700">Compare-at price <span class="font-normal text-gray-500">(the usual price, shown crossed out)</span></label>
                     <input id="compare_price" name="compare_price" type="number" step="0.01" min="0" class="{{ $field }}" value="{{ old('compare_price', $product->compare_price) }}">
+                    {{-- A % off box: with a compare-at price, typing a percentage sets the Price; it is not saved itself --}}
+                    <div class="mt-2 flex items-center gap-2 text-sm text-gray-700" data-discount>
+                        <label for="discount_percent" class="shrink-0">{{ __('or % off') }}</label>
+                        <input id="discount_percent" type="number" inputmode="numeric" min="1" max="99" step="1" class="w-20 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500" dir="ltr" data-discount-percent>
+                        <span class="text-xs text-gray-500" data-discount-note>{{ __('Type the compare-at price first, then the % off: the price is worked out.') }}</span>
+                    </div>
                 </div>
                 <div>
                     <label for="flash_sale_ends_at" class="block text-sm font-medium text-gray-700">Sale ends <span class="font-normal text-gray-500">(optional, shows a countdown)</span></label>
@@ -265,4 +271,23 @@
         </form>
     </div>
 </div>
+<script @nonce>
+    (function () {
+        // "% off": with a compare-at price, a percentage sets the Price; a Price typed by hand shows its percentage
+        var price = document.getElementById('price'), compare = document.getElementById('compare_price'), percent = document.querySelector('[data-discount-percent]');
+        if (!price || !compare || !percent) return;
+        function show() {
+            var c = parseFloat(compare.value), p = parseFloat(price.value);
+            percent.value = c > 0 && p >= 0 && p < c ? String(Math.round((1 - p / c) * 100)) : '';
+        }
+        percent.addEventListener('input', function () {
+            var c = parseFloat(compare.value), off = parseFloat(percent.value);
+            if (!(c > 0) || !(off >= 1 && off <= 99)) return;
+            price.value = (Math.round(c * (1 - off / 100) * 100) / 100).toFixed(2);
+        });
+        price.addEventListener('input', show);
+        compare.addEventListener('input', show);
+        show();
+    })();
+</script>
 @endsection

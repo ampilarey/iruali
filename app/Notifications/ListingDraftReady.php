@@ -31,7 +31,7 @@ class ListingDraftReady extends Notification implements ShouldQueue
             return \App\Services\Telegram\TelegramText::customer('listing_draft', 'Your product draft is ready: '.$this->listing->title().'. Check every field, add the price and stock, and save.', route('seller.products.from-photos.show', $this->listing));
         }
 
-        return \App\Services\Telegram\TelegramText::customer('listing_draft', ($this->listing->source_url ? 'The product page could not be read' : 'Your photos could not be read').': '.\Illuminate\Support\Str::limit((string) $this->listing->failure, 300), route($this->listing->source_url ? 'seller.products.from-page' : 'seller.products.from-photos'));
+        return \App\Services\Telegram\TelegramText::customer('listing_draft', ($this->listing->source_url ? 'The product page could not be read' : 'Your photos could not be read').': '.\Illuminate\Support\Str::limit((string) $this->listing->failure, 300), route('seller.products.from-photos'));
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -50,6 +50,6 @@ class ListingDraftReady extends Notification implements ShouldQueue
 
         return $mail->subject($this->listing->source_url ? __('The product page could not be read') : __('Your photos could not be read'))
             ->line((string) $this->listing->failure)
-            ->action(__('Try again'), route($this->listing->source_url ? 'seller.products.from-page' : 'seller.products.from-photos'));
+            ->action(__('Try again'), route('seller.products.from-photos'));
     }
 }

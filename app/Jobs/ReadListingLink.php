@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * The listing helper from a link instead of photos: the shop pasted the address of the product's page (the
- * maker's or a shop's). The page is fetched safely and read (ProductImportService, as "Import from a link"
+ * The listing helper from a link, alone or with the shop's own photos: the shop pasted the address of the product's
+ * page (the maker's or a shop's). With photos too, the helper reads the photos and the page together, the shop's
+ * photos stay the product's own, and when the page cannot be opened the photos are read alone. The page is fetched safely and read (ProductImportService, as "Import from a link"
  * does), the helper reads the product out of it as it reads a label, and the page's photos are kept to offer
  * the shop, used only if it ticks that it may use them. When the site refuses the page to iruali's server, the
  * assistant's web search is asked to open it instead (no photos then). The page is the source, so nothing more is searched:
@@ -34,9 +35,17 @@ class ReadListingLink extends ReadListingPhotos
         // page's photos (20 at most, usually a second or two), and the reading in what is left
         $started = microtime(true);
         $viaSearch = false;
+        $own = array_values((array) $listing->photos) !== []; // the shop sent its own photos too: read together
         try {
             $page = $imports->page((string) $listing->source_url);
         } catch (RuntimeException $e) {
+            // With its own photos the product is read from those alone (and looked up as usual), and the form says the
+            // link could not be read; the slow way round through the web search is for a link on its own
+            if ($own) {
+                $this->fromPhotosAlone($listing, $reader);
+
+                return;
+            }
             $page = $this->throughSearch($listing);
             if ($page === null) {
                 $this->giveUp($listing, $e->getMessage());
@@ -54,11 +63,12 @@ class ReadListingLink extends ReadListingPhotos
         // What happened to the page's pictures, said on the form when none can be offered
         $log = ['listed' => count($page['details']['images']), 'failed' => 0, 'small' => 0, 'out_of_time' => false];
         // Only real pictures of some size: a page also shows thumbnails and marks
-        foreach (array_slice($page['details']['images'], 0, 16) as $src) {
-            if (count($photos) >= ListingLookup::MAX_PHOTOS) {
+        foreach (array_slice($page['details']['images'], 0, 24) as $src) {
+            if (count($photos) >= self::MAX_PAGE_PHOTOS) {
                 break;
             }
-            if (microtime(true) - $photosFrom > 20) {
+            // (less time when the shop's own photos are read too: reading those takes longer)
+            if (microtime(true) - $photosFrom > ($own ? 12 : 20)) {
                 $log['out_of_time'] = true;
                 break;
             }
@@ -88,7 +98,7 @@ class ReadListingLink extends ReadListingPhotos
         }
 
         try {
-            $read = $reader->readPage($listing, $page, max(20, min(60, (int) (78 - (microtime(true) - $started)))));
+            $read = $reader->readPage($listing, $page, max(20, min($own ? 70 : 60, (int) (80 - (microtime(true) - $started)))), $own);
         } catch (AiUnavailable $e) {
             if ($e->retry && $this->attempts() < $this->tries) {
                 $this->drop($photos); // taken again on the next try
@@ -183,6 +193,24 @@ class ReadListingLink extends ReadListingPhotos
 
         return ['url' => $url, 'details' => ['name' => '', 'description' => null, 'brand' => null, 'price' => null, 'currency' => null, 'weight' => null, 'images' => $images, 'variants' => []], 'text' => mb_substr($text, 0, 15000)];
     }
+
+    /**
+     * The page could not be opened but the shop sent photos: the listing goes on as one made from photos (read, looked
+     * up online, written), and the form says the link was not read.
+     */
+    protected function fromPhotosAlone(AiListing $listing, ListingReader $reader): void
+    {
+        $link = (string) $listing->source_url;
+        $listing->update(['source_url' => null]);
+        parent::handle($reader);
+        $listing = $listing->fresh();
+        if ($listing && is_array($listing->read)) {
+            $listing->update(['read' => $listing->read + ['unread_link' => $link]]);
+        }
+    }
+
+    /** As many of the page's photos as a product shows after its main image (ProductEditService::MAX_GALLERY). */
+    public const MAX_PAGE_PHOTOS = 8;
 
     /** A picture smaller than this on either side is a thumbnail or a mark, not a product photo. */
     public const MIN_PHOTO_SIDE = 300;

@@ -11,7 +11,7 @@
     };
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
-    @include('seller.partials.header', ['title' => $listing->source_url ? __('Add from a web page') : __('Add from photos')])
+    @include('seller.partials.header', ['title' => __('Add from photos or a link')])
 
     <div class="max-w-2xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8" data-listing-status="{{ $listing->status }}">
         @if($photoCount > 0)
@@ -25,7 +25,7 @@
         @if($listing->status === \App\Models\AiListing::READING)
             <div class="rounded-lg bg-white p-6 text-center shadow" data-reading>
                 <div class="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-primary-200 border-t-primary-600" aria-hidden="true"></div>
-                <p class="mt-3 font-semibold text-gray-900">{{ $listing->source_url ? __('Reading the page…') : __('Reading your photos…') }}</p>
+                <p class="mt-3 font-semibold text-gray-900">{{ $listing->source_url ? ((array) $listing->photos !== [] ? __('Reading your photos and the page…') : __('Reading the page…')) : __('Reading your photos…') }}</p>
                 @if($listing->source_url)<p class="mt-1 break-all text-xs text-gray-500" dir="ltr">{{ $listing->source_url }}</p>@endif
                 <p class="mt-1 text-sm text-gray-600">{{ __('This usually takes under a minute. You can leave this page: we email you when the draft is ready.') }}</p>
             </div>
@@ -83,8 +83,7 @@
                     <p class="text-sm text-gray-700">{{ $listing->failure ?: __('Try again with clearer photos.') }}</p>
                 @endif
                 <div class="flex flex-wrap items-center gap-3">
-                    <a href="{{ route($listing->source_url ? 'seller.products.from-page' : 'seller.products.from-photos') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ $listing->source_url ? __('Try another link') : __('Try again') }}</a>
-                    @if($listing->source_url)<a href="{{ route('seller.products.from-photos') }}" class="inline-flex min-h-11 items-center rounded-lg border border-primary-300 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50">{{ __('Add from photos') }}</a>@endif
+                    <a href="{{ route('seller.products.from-photos') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ $listing->source_url ? __('Try another link') : __('Try again') }}</a>
                     <a href="{{ route('seller.products.create') }}" class="text-sm text-gray-600 hover:underline">{{ __('Add the product yourself') }}</a>
                 </div>
             </div>

@@ -246,7 +246,9 @@ keys and the service, the main switch, "Other shops may use it" and the monthly 
 
 ## From a link instead of photos
 
-Seller Centre → Products → "Add from a web page" (a page of its own, beside "Add from photos"): a shop pastes the address of the product's page instead of taking photos
+**One page since December 2026: "Add from photos or a link".** The shop gives photos, a link, or both. Photos only: read from the label, then looked up online. Link only: read from the page. Both: the photos and the page are read together in one reading (the photos win where they disagree; `ListingReader::BOTH_INSTRUCTIONS`), the shop's photos are the product's own and the page's are offered beside them, unticked; if the page cannot be opened the photos are read alone and the form says so. Up to 8 of a page's photos are offered (`ReadListingLink::MAX_PAGE_PHOTOS`; it was 4). The old `/seller/products/from-page` address goes to the one page.
+
+Before that: Seller Centre → Products → "Add from a web page" (a page of its own, beside "Add from photos"): a shop pastes the address of the product's page instead of taking photos
 (`ReadListingLink`). The page is fetched safely and read as "Import from a link" reads one
 (`ProductImportService::page()`: public addresses only, size and time limits); the helper reads the product
 from the page's details and words as it reads a label (`ListingReader::readPage()`), never its price; up to

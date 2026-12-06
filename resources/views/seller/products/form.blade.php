@@ -66,7 +66,7 @@
             @include('seller.products._specs', ['product' => $product])
 
             {{-- A listing made from a link: the page's photos, here where the shop looks for the product's photo --}}
-            @if(! empty($aiListing) && $aiListing->source_url)
+            @if(! empty($aiListing) && $aiListing->source_url && (array) $aiListing->photos === [])
                 <div class="rounded-lg border border-primary-200 bg-primary-50 p-4 text-sm" data-ai-page-photos>
                     @include('seller.products._ai_web_photos')
                 </div>

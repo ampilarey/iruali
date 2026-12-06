@@ -8,7 +8,8 @@
     $aiWebPhotos = array_values((array) ($aiFound['maker_photos'] ?? []));
     // From a link the page's photos are the only ones, so they start ticked (the shop still has to tick that it may
     // use them: saving without that says so); maker photos beside the shop's own start unticked
-    $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiListing->source_url && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
+    $aiPageOnly = $aiListing->source_url && $aiPhotoCount === 0; // a link with the shop's own photos reads like "from photos"
+    $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiPageOnly && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
     $aiFieldNames = \App\Services\Ai\ListingLookup::FIELDS;
     $aiDifferences = \App\Services\Ai\ListingDrafts::differences($aiListing);
     $aiRestricted = match ($aiRead['restricted'] ?? '') {
@@ -22,8 +23,11 @@
         <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900" data-restricted>{{ __('This may be a product iruali does not sell or must check first (:what). Read the Prohibited & Restricted Items list before you save it.', ['what' => $aiRestricted]) }}</p>
     @endif
     <div>
-        <h2 class="font-semibold text-gray-900">{{ $aiListing->source_url ? __('Filled in from the page you gave') : __('Filled in from your photos') }}</h2>
+        <h2 class="font-semibold text-gray-900">{{ $aiPageOnly ? __('Filled in from the page you gave') : ($aiListing->source_url ? __('Filled in from your photos and the page you gave') : __('Filled in from your photos')) }}</h2>
         @if($aiListing->source_url)<p class="mt-1 break-all text-xs" data-ai-source-page><a href="{{ $aiListing->source_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary-700 underline" dir="ltr">{{ $aiListing->source_url }}</a></p>@endif
+        @if(! empty($aiListing->read['unread_link']))
+            <p class="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-unread-link>{{ __('The link could not be opened (some sites refuse), so this was filled in from your photos alone.') }} <span class="break-all" dir="ltr">{{ $aiListing->read['unread_link'] }}</span></p>
+        @endif
         <p class="mt-1 text-xs text-gray-600">{{ $aiListing->source_url ? __('Check every field against the product in your hands: the page may be for another size or model. Boxes the helper filled carry a mark. Add the price and stock yourself.') : __('Check every field against the product: the helper can misread. Boxes it filled carry a mark. Add the price and stock yourself.') }}</p>
     </div>
     @if($aiPhotoCount > 0)
@@ -64,7 +68,7 @@
     @endif
     {{-- The photos found online: here beside the shop's own; for a listing made from a link they are the product's
          only photos, so they sit with "Main image" further down (form.blade.php) --}}
-    @unless($aiListing->source_url)
+    @unless($aiPageOnly)
         @include('seller.products._ai_web_photos')
     @else
         <p class="text-xs text-gray-700" data-ai-photos-pointer>{{ __('The page\'s photos are further down, at "Main image".') }}</p>

@@ -5,9 +5,11 @@
     $aiWebPhotos = array_values((array) ($aiFound['maker_photos'] ?? []));
     // From a link the page's photos are the only ones, so they start ticked (the shop still has to tick that it may
     // use them: saving without that says so); maker photos beside the shop's own start unticked
-    $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiListing->source_url && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
+    // (a link with the shop's own photos: the page's photos sit beside those, unticked, like the maker's)
+    $aiPageOnly = $aiListing->source_url && (array) $aiListing->photos === [];
+    $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiPageOnly && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
 @endphp
-@if($aiListing->source_url && $aiWebPhotos === [])
+@if($aiPageOnly && $aiWebPhotos === [])
     <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-no-photos>{{ ($aiFound['no_photos'] ?? '') === 'refused'
         ? __('The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.')
         : __('No photos could be taken from the page. Upload your own photo as the main image below.') }}
@@ -19,7 +21,7 @@
 @if($aiWebPhotos !== [])
     <fieldset data-ai-web-photos>
         <legend class="font-medium text-gray-900">{{ $aiListing->source_url ? __('Photos from the page you gave') : __('Photos from the maker\'s page') }}</legend>
-        <p class="text-xs text-gray-600">{{ $aiListing->source_url
+        <p class="text-xs text-gray-600">{{ $aiPageOnly
             ? __('From :site. Tick the ones to use and confirm below; the first one ticked becomes the main image, unless you upload your own.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)])
             : __('From :site. They are added after your own photos, only if you tick them and confirm below.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
         <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">

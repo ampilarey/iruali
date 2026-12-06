@@ -11,7 +11,14 @@
 
         @if($errors->any())<div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</div>@endif
 
-        <x-admin.fold title="The iruali bot" body="space-y-3 text-sm" :open="! $configured" id="telegram-bot">
+        @if($configured && $takenBy !== '')
+            <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" data-telegram-taken-by>
+                <p class="font-semibold">This bot is being used by {{ $takenBy }}.</p>
+                <p>Telegram sends the bot's messages and button presses to one site only, so connecting and buttons do not work here. Give each site its own bot: make a new one with @BotFather and save its token below.</p>
+            </div>
+        @endif
+
+        <x-admin.fold title="The iruali bot" body="space-y-3 text-sm" :open="! $configured || $takenBy !== ''" id="telegram-bot">
             <x-slot:badge><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $configured ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">{{ $configured ? ($botUsername ? '@'.$botUsername : 'Token set') : 'Not set up' }}</span></x-slot:badge>
             @if($configured)
                 <p class="text-gray-700">Token set{{ $savedInAdmin ? '' : ' in the server\'s .env file' }}@if($botUsername): messages are sent by <strong>{{ '@'.$botUsername }}</strong>@endif. The token is kept encrypted and is never shown again.</p>
@@ -28,7 +35,11 @@
                     <input id="bot_token" name="bot_token" type="password" autocomplete="off" dir="ltr" placeholder="123456789:AA…" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
                 </div>
                 <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 font-semibold text-white hover:bg-primary-700">Save</button>
+                @if(session('telegram_take_over') || $takenBy !== '')
+                    <label class="flex w-full items-center gap-2 text-gray-700" data-take-over><input type="checkbox" name="take_over" value="1" class="h-5 w-5 rounded border-gray-300"> Move it here (the other site stops getting its messages)</label>
+                @endif
             </form>
+            <p class="text-xs text-gray-500">Use one bot per site: test.iruali.mv and iruali.mv each need their own. Changing to another bot disconnects the chats connected to the old one (they connect again).</p>
             @if($savedInAdmin)
                 <form method="POST" action="{{ route('admin.telegram.bot.remove') }}">@csrf @method('DELETE')
                     <button class="text-xs font-semibold text-red-700 underline">Remove the token</button></form>
@@ -36,7 +47,7 @@
             @if($configured)
                 <div class="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 space-y-2" data-telegram-delivery="{{ $mode }}">
                     <p class="text-gray-700"><strong>{{ $mode === 'webhook' ? 'Instant delivery is on.' : 'The site checks Telegram every minute.' }}</strong>
-                        {{ $mode === 'webhook' ? 'Telegram calls the site the moment someone presses a button or sends a command. If its calls stop arriving, the site goes back to checking every minute by itself.' : 'Buttons and commands are answered within about a minute. Instant delivery answers at once, when the host lets Telegram call the site.' }}</p>
+                        {{ $mode === 'webhook' ? 'Telegram calls the site the moment someone presses a button or sends a command. If its calls stop arriving for a while, the site checks every minute instead, and goes back to instant by itself.' : 'Buttons and commands are answered within about a minute. Instant delivery answers at once, when the host lets Telegram call the site.' }}</p>
                     <form method="POST" action="{{ route('admin.telegram.delivery') }}">@csrf @method('PUT')
                         <input type="hidden" name="mode" value="{{ $mode === 'webhook' ? 'poll' : 'webhook' }}">
                         <button class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">{{ $mode === 'webhook' ? 'Switch to checking every minute' : 'Switch on instant delivery' }}</button></form>
@@ -87,7 +98,7 @@
                                 <td class="px-4 py-2 text-gray-700">{{ $message->link?->shop?->shopName() ?? ($message->link ? 'Customer' : '—') }}@if($message->link) <span class="text-xs text-gray-500">({{ $message->link->scopeLabel() }})</span>@endif</td>
                                 <td class="px-4 py-2 text-gray-700">{{ $message->event }}</td>
                                 <td class="px-4 py-2 text-gray-700 break-words">{{ \Illuminate\Support\Str::limit($message->text, 140) }}</td>
-                                <td class="px-4 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $message->status === 'sent' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">{{ $message->status }}</span>@if($message->error)<span class="block text-xs text-red-700">{{ $message->error }}</span>@endif</td>
+                                <td class="px-4 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $message->status === 'sent' ? 'bg-green-100 text-green-800' : ($message->status === 'retrying' ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800') }}">{{ $message->status === 'retrying' ? 'will try again' : $message->status }}</span> @if ((int) $message->attempt >= 2)<span class="ms-1 text-xs text-gray-500">try {{ $message->attempt }}</span>@endif @if($message->error)<span class="block text-xs text-red-700">{{ $message->error }}</span>@endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="px-4 py-6 text-center text-gray-500">Nothing sent yet.</td></tr>

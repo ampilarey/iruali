@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\PaymentTransaction;
 use App\Models\Product;
 use App\Models\ReturnRequest;
+use App\Models\Setting;
 use App\Models\User;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -184,6 +185,12 @@ class AdminInbox
                 'label' => 'Best sellers almost out of stock',
                 'count' => static::lowStockBestSellers(),
                 'route' => 'admin.products', 'severity' => 'warn',
+            ],
+            // The bot used by another site, or the team's group gone (Admin → Telegram, Team alerts)
+            'telegram_problem' => fn () => [
+                'label' => 'Telegram needs a look',
+                'count' => (int) ((string) Setting::get('telegram_taken_by') !== '') + (int) ((string) Setting::get('telegram_group_problem') !== ''),
+                'route' => (string) Setting::get('telegram_taken_by') !== '' ? 'admin.telegram' : 'admin.alerts', 'severity' => 'warn',
             ],
             'errors_unresolved' => fn () => [
                 'label' => 'Unresolved errors',

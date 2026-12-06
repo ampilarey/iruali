@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 /**
  * Telegram calls this for every message and button press when "instant" delivery is on
  * (Telegram::useWebhook()). Only a call carrying the secret the site gave Telegram is read; anything
- * else gets 404. Always answers quickly with 200 so Telegram does not send the update again.
+ * else gets 404. Answers quickly with 200 so Telegram does not send the update again,
+ * or 500 when it could not be handled, so Telegram sends it again later.
  */
 class TelegramWebhookController extends Controller
 {
@@ -20,8 +21,9 @@ class TelegramWebhookController extends Controller
         abort_unless(Telegram::mode() === 'webhook' && $secret !== null && $given !== '' && hash_equals($secret, $given), 404);
 
         $update = $request->json()->all();
-        if (is_array($update) && $update !== []) {
-            $inbox->receive($update);
+        // Not handled (an error): Telegram is told, and sends it again a little later
+        if (is_array($update) && $update !== [] && ! $inbox->receive($update)) {
+            return response()->json(['ok' => false], 500);
         }
 
         return response()->json(['ok' => true]);

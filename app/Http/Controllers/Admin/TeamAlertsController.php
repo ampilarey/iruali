@@ -68,6 +68,9 @@ class TeamAlertsController extends Controller
                 return back()->with('error', 'Save the bot token on Admin → Telegram and the group\'s chat id here first.');
             }
             $result = $telegram->send($chat, $text);
+            if ($result['ok']) {
+                \App\Models\Setting::set(['telegram_group_problem' => '']);
+            }
 
             return back()->with($result['ok'] ? 'success' : 'error', $result['ok'] ? 'Sent to the Telegram group.' : 'Telegram did not accept it: '.$result['error'].' (Is the bot a member of the group?)');
         }

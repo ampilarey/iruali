@@ -80,6 +80,7 @@ class AdminInboxTest extends TestCase
             'returns_open' => 1,
             'bml_failed' => 1,
             'low_stock_best_sellers' => 1,
+            'telegram_problem' => 0,
             'errors_unresolved' => 1,
         ], $counts);
         $this->assertSame(8, AdminInbox::total($this->staff('admin')));

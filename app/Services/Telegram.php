@@ -66,33 +66,87 @@ class Telegram
      * callback TelegramInbox handles) or ['text' => …, 'url' => …].
      *
      * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
-     * @return array{ok: bool, error: ?string, gone: bool} gone: the chat blocked the bot or no longer exists
+     *                                                                                 Returns: ok; error; gone (the chat blocked the bot or no longer exists); retry_after (seconds to wait
+     *                                                                                 before trying again: Telegram was busy or not reached); migrated_to (the group's new id); message_id.
+     * @return array{ok: bool, error: ?string, gone: bool, retry_after: ?int, migrated_to: ?string, message_id: mixed}
      */
     public function send(string $chatId, string $text, bool $silent = false, array $buttons = []): array
     {
         if (! self::configured() || trim($chatId) === '') {
-            return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false];
+            return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false, 'retry_after' => null, 'migrated_to' => null, 'message_id' => null];
         }
 
         try {
             $response = Http::timeout(10)->acceptJson()->post($this->url('sendMessage'), [
                 'chat_id' => trim($chatId),
-                'text' => mb_substr($text, 0, 4000),
+                'text' => self::fit($text),
                 'disable_web_page_preview' => true,
                 'disable_notification' => $silent,
-            ] + ($buttons === [] ? [] : ['reply_markup' => ['inline_keyboard' => array_map(
-                fn (array $row) => array_map(fn (array $b) => isset($b['url']) ? ['text' => $b['text'], 'url' => $b['url']] : ['text' => $b['text'], 'callback_data' => (string) ($b['data'] ?? '')], $row),
-                $buttons
-            )]]));
+            ] + ($buttons === [] ? [] : ['reply_markup' => self::keyboard($buttons)]));
             $ok = $response->successful() && ($response->json('ok') === true);
-            $error = $ok ? null : (string) ($response->json('description') ?? 'HTTP '.$response->status());
+            $error = $ok ? null : self::redact((string) ($response->json('description') ?? 'HTTP '.$response->status()));
             // 403: blocked by the user, or the bot was removed from the group. 400 "chat not found": deleted
             $gone = ! $ok && ($response->status() === 403 || ($response->status() === 400 && str_contains(strtolower((string) $error), 'chat not found')));
+            // 429 "too many requests" (wait retry_after seconds) and Telegram's own trouble (5xx): worth another try
+            $retryAfter = $ok ? null : ($response->status() === 429 ? max(1, (int) $response->json('parameters.retry_after', 5)) : ($response->serverError() ? 30 : null));
+            $migrated = $response->json('parameters.migrate_to_chat_id');
 
-            return ['ok' => $ok, 'error' => $error, 'gone' => $gone];
+            return ['ok' => $ok, 'error' => $error, 'gone' => $gone, 'retry_after' => $retryAfter,
+                'migrated_to' => $ok || $migrated === null ? null : (string) $migrated, 'message_id' => $ok ? $response->json('result.message_id') : null];
         } catch (Throwable $e) {
-            return ['ok' => false, 'error' => mb_substr($e->getMessage(), 0, 300), 'gone' => false];
+            // Could not reach Telegram (timeout, network): try again later
+            return ['ok' => false, 'error' => mb_substr(self::redact($e->getMessage()), 0, 300), 'gone' => false, 'retry_after' => 30, 'migrated_to' => null, 'message_id' => null];
         }
+    }
+
+    /**
+     * Edit a message the bot sent earlier (an order card following its order). "Message is not modified"
+     * counts as done.
+     *
+     * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
+     */
+    public function edit(string $chatId, int $messageId, string $text, array $buttons = []): bool
+    {
+        $result = $this->call('editMessageText', [
+            'chat_id' => $chatId, 'message_id' => $messageId, 'text' => self::fit($text), 'disable_web_page_preview' => true,
+            'reply_markup' => self::keyboard($buttons),
+        ]);
+
+        return $result['ok'] || str_contains(strtolower((string) $result['error']), 'not modified');
+    }
+
+    /**
+     * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
+     * @return array{inline_keyboard: list<list<array<string, string>>>}
+     */
+    public static function keyboard(array $buttons): array
+    {
+        return ['inline_keyboard' => array_map(
+            fn (array $row) => array_map(fn (array $b) => isset($b['url']) ? ['text' => $b['text'], 'url' => $b['url']] : ['text' => $b['text'], 'callback_data' => (string) ($b['data'] ?? '')], $row),
+            $buttons
+        )];
+    }
+
+    /** Telegram takes 4,096 characters: a longer text is cut in the middle, keeping a link on its last line. */
+    public static function fit(string $text, int $max = 4000): string
+    {
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $lines = explode("\n", rtrim($text));
+        $last = end($lines);
+        $tail = preg_match('#^https?://\S+$#', trim((string) $last)) ? "\n".trim((string) $last) : '';
+
+        return rtrim(mb_substr($tail === '' ? $text : implode("\n", array_slice($lines, 0, -1)), 0, $max - mb_strlen($tail) - 2)).'…'.$tail;
+    }
+
+    /** The bot token never goes into a log or onto a page: Telegram's addresses carry it. */
+    public static function redact(string $text): string
+    {
+        $token = self::token();
+        $text = $token ? str_replace($token, '***', $text) : $text;
+
+        return (string) preg_replace('#bot\d{6,12}:[A-Za-z0-9_-]{30,60}#', 'bot***', $text);
     }
 
     /**
@@ -133,9 +187,9 @@ class Telegram
             $response = Http::timeout(10)->acceptJson()->post($this->url($method), $params);
             $ok = $response->successful() && $response->json('ok') === true;
 
-            return ['ok' => $ok, 'result' => $response->json('result'), 'error' => $ok ? null : (string) ($response->json('description') ?? 'HTTP '.$response->status())];
+            return ['ok' => $ok, 'result' => $response->json('result'), 'error' => $ok ? null : self::redact((string) ($response->json('description') ?? 'HTTP '.$response->status()))];
         } catch (Throwable $e) {
-            return ['ok' => false, 'result' => null, 'error' => mb_substr($e->getMessage(), 0, 300)];
+            return ['ok' => false, 'result' => null, 'error' => mb_substr(self::redact($e->getMessage()), 0, 300)];
         }
     }
 
@@ -166,10 +220,25 @@ class Telegram
         return true;
     }
 
+    /**
+     * The address Telegram calls for this bot when it is another site's (the same token saved on
+     * test.iruali.mv and iruali.mv): null when it is this site's, or nobody's.
+     */
+    public function webhookElsewhere(): ?string
+    {
+        $info = $this->call('getWebhookInfo');
+        $url = $info['ok'] && is_array($info['result']) ? (string) ($info['result']['url'] ?? '') : '';
+
+        return $url !== '' && rtrim($url, '/') !== rtrim(route('telegram.webhook'), '/') ? $url : null;
+    }
+
     /** Back to the site asking Telegram every minute (works on any host). */
     public function usePolling(): void
     {
-        $this->call('deleteWebhook');
+        // Never take the bot from another site that uses the same token (it would stop working there)
+        if ($this->webhookElsewhere() === null) {
+            $this->call('deleteWebhook');
+        }
         \App\Models\Setting::set(['telegram_mode' => 'poll', 'telegram_webhook_secret' => '']);
     }
 

@@ -18,20 +18,31 @@ class TelegramInbox
     public function __construct(protected Telegram $telegram, protected TelegramConnect $connect, protected TelegramSender $sender, protected TelegramActions $actions) {}
 
     /**
-     * One update, from the webhook or from poll(): handled once, whatever Telegram sends twice.
+     * One update, from the webhook or from poll(): handled once, whatever Telegram sends twice. False: it
+     * failed and should be read again.
      *
      * @param  array<string, mixed>  $update
      */
-    public function receive(array $update): void
+    public function receive(array $update): bool
     {
         $id = $update['update_id'] ?? null;
         if ($id !== null && ! Cache::add('telegram.update.'.$id, true, now()->addDay())) {
-            return;
+            return true;
         }
         try {
             $this->handle($update);
+
+            return true;
         } catch (Throwable $e) {
             report($e);
+            // Not handled: it may be tried again (three times at most, then it is let go)
+            if ($id !== null && Cache::increment('telegram.update_failures.'.$id) < 3) {
+                Cache::forget('telegram.update.'.$id);
+
+                return false;
+            }
+
+            return true;
         }
     }
 
@@ -41,14 +52,42 @@ class TelegramInbox
         if (! Telegram::configured()) {
             return 0;
         }
-        // Telegram calls the site itself (Telegram::mode()): nothing to ask for, only a look now and
-        // then that its calls still arrive. If they stopped, the site goes back to asking every minute.
+        // Telegram calls the site itself (Telegram::mode()): nothing to ask for, only a look now and then
+        // that its calls still arrive. Only a problem seen twice in a row (20 minutes apart) counts, so a
+        // deploy's minute offline never moves the bot; and it goes back to instant on its own later.
         if (Telegram::mode() === 'webhook') {
-            if (! Cache::add('telegram.webhook_checked', true, now()->addMinutes(10)) || ! $this->webhookBroken()) {
+            if (! Cache::add('telegram.webhook_checked', true, now()->addMinutes(10))) {
                 return 0;
             }
+            $state = $this->webhookState();
+            if ($state !== 'broken') {
+                Cache::forget('telegram.webhook_suspect');
+
+                return 0;
+            }
+            if (! Cache::get('telegram.webhook_suspect')) {
+                Cache::put('telegram.webhook_suspect', true, now()->addMinutes(25));
+
+                return 0;
+            }
+            Cache::forget('telegram.webhook_suspect');
             $this->telegram->usePolling();
+            Setting::set(['telegram_webhook_fallback_at' => now()->toIso8601String()]);
             \App\Support\Audit::record('settings.telegram_bot', null, ['action' => 'webhook_failed_now_polling']);
+        } elseif (Cache::add('telegram.elsewhere_checked', true, now()->addMinutes(10))) {
+            // Asking every minute: Telegram refuses while another site has the bot (the same token on two sites)
+            $elsewhere = $this->telegram->webhookElsewhere();
+            Setting::set(['telegram_taken_by' => $elsewhere !== null ? (string) parse_url($elsewhere, PHP_URL_HOST) : '']);
+            if ($elsewhere !== null) {
+                return 0;
+            }
+            // Moved to "every minute" by itself earlier: try instant delivery again (at most twice an hour)
+            if ((string) Setting::get('telegram_webhook_fallback_at') !== '' && Cache::add('telegram.webhook_retry', true, now()->addMinutes(30)) && $this->telegram->useWebhook()) {
+                Setting::set(['telegram_webhook_fallback_at' => '']);
+                \App\Support\Audit::record('settings.telegram_bot', null, ['action' => 'back_to_webhook']);
+
+                return 0;
+            }
         }
         // One reader at a time: Telegram refuses two getUpdates at once, and an update must be handled once
         $lock = Cache::lock('telegram.poll', 30);
@@ -60,7 +99,9 @@ class TelegramInbox
             $offset = (int) Setting::get('telegram_update_offset');
             $updates = $this->telegram->updates($offset > 0 ? $offset : null);
             foreach ($updates as $update) {
-                $this->receive($update);
+                if (! $this->receive($update)) {
+                    break; // read again next minute, from this one
+                }
                 $offset = max($offset, (int) ($update['update_id'] ?? 0) + 1);
             }
             if ($updates !== []) {
@@ -73,17 +114,27 @@ class TelegramInbox
         }
     }
 
-    /** Telegram has updates it could not deliver to the site lately (the host refused its calls). */
-    protected function webhookBroken(): bool
+    /**
+     * "ok"; "broken": Telegram has updates it could not deliver to the site lately (the host refused its
+     * calls) or no address at all; "elsewhere": another site took the bot (left alone, and shown on Admin →
+     * Telegram: moving it back would break that site).
+     */
+    protected function webhookState(): string
     {
         $info = $this->telegram->call('getWebhookInfo');
         if (! $info['ok'] || ! is_array($info['result'])) {
-            return false;
+            return 'ok';
         }
+        $url = (string) ($info['result']['url'] ?? '');
+        if ($url !== '' && rtrim($url, '/') !== rtrim(route('telegram.webhook'), '/')) {
+            Setting::set(['telegram_taken_by' => (string) parse_url($url, PHP_URL_HOST)]);
+
+            return 'elsewhere';
+        }
+        Setting::set(['telegram_taken_by' => '']);
         $lastError = (int) ($info['result']['last_error_date'] ?? 0);
 
-        return (string) ($info['result']['url'] ?? '') === ''
-            || ((int) ($info['result']['pending_update_count'] ?? 0) > 0 && $lastError > now()->subMinutes(15)->getTimestamp());
+        return $url === '' || ((int) ($info['result']['pending_update_count'] ?? 0) > 0 && $lastError > now()->subMinutes(15)->getTimestamp()) ? 'broken' : 'ok';
     }
 
     /** @param  array<string, mixed>  $update */
@@ -117,20 +168,26 @@ class TelegramInbox
 
         // A group that became a "supergroup" has a new id: the connections follow it
         if (isset($message['migrate_to_chat_id'])) {
-            $new = (string) $message['migrate_to_chat_id'];
-            TelegramLink::where('chat_id', $chatId)->update(['chat_id' => $new, 'chat_type' => 'supergroup']);
-            if ((string) Setting::get('telegram_chat_id') === $chatId) {
-                Setting::set(['telegram_chat_id' => $new]);
-            }
+            $this->sender->moved($chatId, (string) $message['migrate_to_chat_id']);
 
             return;
         }
 
         $text = trim((string) ($message['text'] ?? ''));
+        // Twenty answers a minute per chat at most: a chat sending a flood gets silence, not a flood back
+        if ($text !== '' && ! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
+            return;
+        }
         if (preg_match('/^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{20,64})$/', $text, $m)) {
             $this->telegram->send($chatId, $this->connect->claim($m[1], $chat));
         } elseif (preg_match('/^\/stop(?:@\w+)?$/', $text)) {
             $links = TelegramLink::active()->where('chat_id', $chatId)->get();
+            // In a group, only its admins or the shop's owner and managers may stop it for everyone
+            if (($chat['type'] ?? '') !== 'private' && $links->isNotEmpty() && ! $this->mayStopGroup($chatId, (string) ($message['from']['id'] ?? ''), $links)) {
+                $this->telegram->send($chatId, 'Only the group\'s admins, or the shop\'s owner or a manager, can stop iruali messages here.');
+
+                return;
+            }
             $links->each->stop('stopped');
             $this->telegram->send($chatId, $links->isEmpty()
                 ? 'This chat is not connected to iruali.'
@@ -166,6 +223,30 @@ class TelegramInbox
             $this->telegram->call('editMessageReplyMarkup', ['chat_id' => (string) $chatId, 'message_id' => $messageId, 'reply_markup' => ['inline_keyboard' => []]]);
             $this->telegram->send((string) $chatId, $answer);
         }
+    }
+
+    /**
+     * Whether this Telegram account may stop a group's iruali messages: an admin of the group (Telegram
+     * says so), or someone connected as the shop's owner or as its staff with the Telegram settings.
+     *
+     * @param  \Illuminate\Support\Collection<int, TelegramLink>  $links  the group's connections
+     */
+    protected function mayStopGroup(string $chatId, string $from, \Illuminate\Support\Collection $links): bool
+    {
+        if ($from === '') {
+            return false;
+        }
+        $member = $this->telegram->call('getChatMember', ['chat_id' => $chatId, 'user_id' => $from]);
+        if ($member['ok'] && in_array($member['result']['status'] ?? '', ['creator', 'administrator'], true)) {
+            return true;
+        }
+        foreach ($links->pluck('shop_id')->filter()->unique() as $shopId) {
+            if ($this->actions->shopActor($from, (int) $shopId, 'seller.settings.telegram') !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

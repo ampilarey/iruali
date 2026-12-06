@@ -223,7 +223,29 @@ website, so it gets its own plan and security review.
    Admin → Telegram: kept encrypted, never shown again). No cPanel needed.
 3. Seller Centre → Settings → Telegram → **Connect my Telegram**, then tell shops about the button.
 
-Only iruali.mv gets a bot. test.iruali.mv stays without one (a bot can serve one site only).
+Only iruali.mv gets a bot. test.iruali.mv stays without one, or gets its own second bot (a bot can serve
+one site only). Saving a token another site already uses is refused unless "Move it here" is ticked, and a
+bot taken by another site is shown in red on Admin → Telegram and in the admin inbox.
+
+## Keeping it working (compared with Bake & Grill, December 2026)
+
+- **Tried again.** A message Telegram refuses for now (429 "too many requests", its own 5xx, a timeout) is
+  logged as "will try again" and sent again by `RetryTelegramMessage`, waiting Telegram's `retry_after` or
+  15 s, 30 s, 60 s… up to 5 tries. Only the Telegram message is retried, never the email or SMS with it.
+- **No token in logs.** `Telegram::redact()` takes the bot token out of every error kept or shown.
+- **Groups.** A group that becomes a supergroup is followed from the incoming message or from a send that
+  says so (`migrate_to_chat_id`). Only the group's Telegram admins, or the shop's owner or a manager connected
+  in their own chat, can `/stop` a shop's group.
+- **Team group.** Sent through `TelegramSender::deliverToTeamGroup()` like every chat: logged, silent at night
+  unless urgent (`telegram.team_urgent`), tried again, and a gone group is shown on Team alerts and in the inbox.
+- **Instant delivery.** The site moves to checking every minute only when Telegram's calls fail on two looks
+  20 minutes apart (a deploy's minute offline never counts), and tries instant again every 30 minutes.
+- **New bot.** Saving a different bot switches off the chats connected to the old one quietly (no emails) and
+  says how many must connect again; the team group must add the new bot.
+- **Long messages** are cut in the middle so the link on the last line stays. Updates that fail are read again
+  (three tries), and a chat gets 20 answers a minute at most.
+- `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
+  team group, connected chats and the last day's sending.
 
 ## Customers (built in step 1a)
 

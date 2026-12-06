@@ -27,7 +27,7 @@ class TelegramActionsTest extends TestCase
     use RefreshDatabase;
 
     /** @var array<string, mixed> what getWebhookInfo answers */
-    protected array $webhookInfo = ['url' => 'https://iruali.test/api/telegram/webhook', 'pending_update_count' => 0];
+    protected array $webhookInfo = ['url' => '', 'pending_update_count' => 0];
 
     protected int $update = 1;
 
@@ -227,6 +227,7 @@ class TelegramActionsTest extends TestCase
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '/answerCallbackQuery'));
 
         // While instant delivery works the site does not ask for updates
+        $this->webhookInfo = ['url' => route('telegram.webhook'), 'pending_update_count' => 0];
         app(TelegramInbox::class)->poll();
         Http::assertNotSent(fn ($r) => str_contains($r->url(), '/getUpdates'));
         $this->assertSame('webhook', Telegram::mode());
@@ -235,7 +236,10 @@ class TelegramActionsTest extends TestCase
         \Illuminate\Support\Facades\Cache::forget('telegram.webhook_checked');
         $this->webhookInfo = ['url' => route('telegram.webhook'), 'pending_update_count' => 3, 'last_error_date' => now()->subMinute()->getTimestamp(), 'last_error_message' => 'Wrong response from the webhook: 403 Forbidden'];
         app(TelegramInbox::class)->poll();
-        $this->assertSame('poll', Telegram::mode());
+        $this->assertSame('webhook', Telegram::mode(), 'one bad look (a deploy\'s minute offline) moves nothing');
+        \Illuminate\Support\Facades\Cache::forget('telegram.webhook_checked');
+        app(TelegramInbox::class)->poll();
+        $this->assertSame('poll', Telegram::mode(), 'still failing ten minutes later: asking every minute');
         Http::assertSent(fn ($r) => str_contains($r->url(), '/deleteWebhook'));
         Http::assertSent(fn ($r) => str_contains($r->url(), '/getUpdates'));
         $this->postJson(route('telegram.webhook'), $update, ['X-Telegram-Bot-Api-Secret-Token' => $secret])->assertNotFound();

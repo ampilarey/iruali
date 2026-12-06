@@ -156,7 +156,7 @@ class TelegramActions
      * they connected their own chat (a group's button works for its members who did), and are the
      * owner or still staff with a role the page is open to.
      */
-    protected function shopActor(string $telegramUserId, int $shopId, string $routeName): ?User
+    public function shopActor(string $telegramUserId, int $shopId, string $routeName): ?User
     {
         $links = TelegramLink::active()->where('chat_id', $telegramUserId)->where('shop_id', $shopId)
             ->whereIn('scope', [TelegramLink::SHOP_OWNER, TelegramLink::SHOP_STAFF])->with('user')->get();

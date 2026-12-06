@@ -84,9 +84,19 @@
     }
 @endphp
 
+@if($preview ?? false)
+    @push('styles')<meta name="robots" content="noindex, nofollow">@endpush
+@endif
+
 @section('content')
 <div class="bg-white">
     <div class="max-w-7xl mx-auto px-4 lg:px-6 py-3 lg:py-5">
+        @if($preview ?? false)
+            <div class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-product-preview>
+                <p class="font-semibold">{{ __('Preview: this product is not live yet') }}</p>
+                <p>{{ __('Only iruali staff and this shop can see this page. Customers cannot find or order it until it is approved and switched on.') }}</p>
+            </div>
+        @endif
         <!-- Breadcrumb -->
         <nav class="text-xs sm:text-sm text-gray-500 mb-3 lg:mb-4 overflow-x-auto whitespace-nowrap scrollbar-hide" aria-label="{{ __('Breadcrumb') }}">
             <ol class="flex items-center gap-1.5">

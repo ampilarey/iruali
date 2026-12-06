@@ -21,7 +21,10 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product)
     {
-        if (! $product->is_active) {
+        // Not live yet (waiting for approval, or switched off): iruali staff and the product's own shop see a
+        // preview, marked as such and never indexed; nobody can order it (the cart refuses inactive products)
+        $preview = ! $product->is_active && ! $product->item_request_id && $this->maySeePreview($request->user(), $product);
+        if (! $product->is_active && ! $preview) {
             // A customer's item request product is never listed: its customer sees their request instead
             $itemRequest = $product->item_request_id ? $product->itemRequest : null;
             abort_unless($itemRequest && app(\App\Services\ItemRequestService::class)->canView($itemRequest, $request->user()), 404);
@@ -114,12 +117,26 @@ class ProductController extends Controller
 
         $whatsapp = preg_replace('/[^0-9]/', '', (string) Setting::get('whatsapp_number'));
 
-        \App\Services\FunnelService::record('view_product', $product->id);
+        if (! $preview) {
+            \App\Services\FunnelService::record('view_product', $product->id);
+        }
 
         return view('products.show', compact(
             'product', 'relatedProducts', 'moreFromSeller', 'recentlyViewed', 'delivery', 'boughtTogether', 'accessories',
             'ratingBreakdown', 'myReview', 'votedReviewIds', 'questions', 'isOwner', 'whatsapp',
-            'reviewList', 'reviewSort', 'reviewPhotosOnly'
+            'reviewList', 'reviewSort', 'reviewPhotosOnly', 'preview'
         ));
+    }
+
+    /** Staff, or the shop the product belongs to (its owner or its team). */
+    protected function maySeePreview(?\App\Models\User $user, Product $product): bool
+    {
+        if (! $user) {
+            return false;
+        }
+
+        return $user->isStaff()
+            || ($product->seller_id && $user->id === (int) $product->seller_id)
+            || \App\Support\CurrentShop::worksFor($user, (int) $product->seller_id, 'seller.products.index');
     }
 }

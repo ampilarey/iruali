@@ -50,17 +50,26 @@ class ReadListingLink extends ReadListingPhotos
         // read: reading can use up the job's time, and the photos take a second or two
         $photos = [];
         $photosFrom = microtime(true);
+        // What happened to the page's pictures, said on the form when none can be offered
+        $log = ['listed' => count($page['details']['images']), 'failed' => 0, 'small' => 0, 'out_of_time' => false];
         // Only real pictures of some size: a page also shows thumbnails and marks
         foreach (array_slice($page['details']['images'], 0, 16) as $src) {
-            if (count($photos) >= ListingLookup::MAX_PHOTOS || microtime(true) - $photosFrom > 20) {
+            if (count($photos) >= ListingLookup::MAX_PHOTOS) {
+                break;
+            }
+            if (microtime(true) - $photosFrom > 20) {
+                $log['out_of_time'] = true;
                 break;
             }
             if (! ($path = $imports->downloadImage($src))) {
+                $log['failed']++;
+
                 continue;
             }
             $size = @getimagesize(Storage::disk('public')->path($path));
             if ($size === false || min($size[0], $size[1]) < self::MIN_PHOTO_SIDE) {
                 $this->drop([$path]);
+                $log['small']++;
 
                 continue;
             }
@@ -97,7 +106,7 @@ class ReadListingLink extends ReadListingPhotos
             'read' => $read,
             'draft' => ListingDrafts::fromPage($draft, $page['url']),
             // no_photos: why the form offers none (the site refused the page itself, or it showed none we could take)
-            'found' => ['facts' => [], 'maker_url' => $page['url'], 'maker_photos' => $photos, 'no_photos' => $photos === [] ? ($viaSearch ? 'refused' : 'none') : null, 'differences' => [], 'weight_kg' => null, 'sources' => [['url' => $page['url'], 'title' => $page['details']['name']]], 'skipped' => null],
+            'found' => ['facts' => [], 'maker_url' => $page['url'], 'maker_photos' => $photos, 'no_photos' => $photos === [] ? ($viaSearch ? 'refused' : 'none') : null, 'photo_log' => $log, 'differences' => [], 'weight_kg' => null, 'sources' => [['url' => $page['url'], 'title' => $page['details']['name']]], 'skipped' => null],
             'failure' => null,
         ]);
         WriteListing::dispatch($listing);

@@ -3989,5 +3989,15 @@
     "The product page could not be read": "ޕްރޮޑަކްޓްގެ ޞަފްޙާ ކިޔޭކަށް ނެތް",
     "The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.": "ސައިޓުން އޭގެ ޞަފްޙާ ސީދާ ހުޅުވިޔަ ނުދިންތީ، ޕްރޮޑަކްޓް ކިޔުނީ އެހެން ގޮތަކަށް، އަދި ފޮޓޯއެއް ނެގޭކަށް ނެތް. ތިރީގައި މައި ފޮޓޯގެ ގޮތުގައި އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ކުރައްވާ.",
     "No photos could be taken from the page. Upload your own photo as the main image below.": "ޞަފްޙާއިން ފޮޓޯއެއް ނެގޭކަށް ނެތް. ތިރީގައި މައި ފޮޓޯގެ ގޮތުގައި އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ކުރައްވާ.",
-    "You ticked photos from the web page. Tick \"I am allowed to use these photos\" to use them, or untick the photos.": "ވެބް ޞަފްޙާގެ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވާފައިވޭ. އެ ފޮޓޯތައް ބޭނުންކުރެއްވުމަށް \"މި ފޮޓޯތައް ބޭނުންކުރުމުގެ ހުއްދަ އަހަންނަށް އެބައޮތް\" ގައި ފާހަގަ ޖައްސަވާ، ނުވަތަ ފޮޓޯތަކުން ފާހަގަ ނައްތަވާ."
+    "You ticked photos from the web page. Tick \"I am allowed to use these photos\" to use them, or untick the photos.": "ވެބް ޞަފްޙާގެ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވާފައިވޭ. އެ ފޮޓޯތައް ބޭނުންކުރެއްވުމަށް \"މި ފޮޓޯތައް ބޭނުންކުރުމުގެ ހުއްދަ އަހަންނަށް އެބައޮތް\" ގައި ފާހަގަ ޖައްސަވާ، ނުވަތަ ފޮޓޯތަކުން ފާހަގަ ނައްތަވާ.",
+    "Fill the Dhivehi name, description, key points and box items from the English ones. Read and correct them before you save.": "އިނގިރޭސި ބަހުން ހުރި ނަމާއި ތަފްޞީލާއި މުހިންމު ނުކުތާތަކާއި ފޮށީގައި ހުންނަ ތަކެތި ދިވެހި ބަހަށް ފުރުއްވާ. ސޭވް ކުރެއްވުމުގެ ކުރިން ކިޔައި ރަނގަޅު ކުރައްވާ.",
+    "Translating…": "ތަރުޖަމާ ކުރަނީ…",
+    "Translate to Dhivehi": "ދިވެހި ބަހަށް ތަރުޖަމާ ކުރައްވާ",
+    "The Dhivehi boxes are filled. Read them, correct them, then save.": "ދިވެހި ގޮޅިތައް ފުރިއްޖެ. ކިޔައި، ރަނގަޅުކޮށް، ދެން ސޭވް ކުރައްވާ.",
+    "This replaces what is in the Dhivehi boxes now. Go on?": "މިހާރު ދިވެހި ގޮޅިތަކުގައި ހުރި ލިޔުން ބަދަލުވާނެ. ކުރިއަށް ދާންތޯ؟",
+    "The translation could not be made just now. Try again in a minute, or type the Dhivehi yourself.": "މިވަގުތު ތަރުޖަމާ ކުރެވޭކަށް ނެތް. މިނެޓެއްފަހުން އަލުން ބައްލަވާ، ނުވަތަ ދިވެހި ބަހުން އަމިއްލައަށް ލިޔުއްވާ.",
+    "Type the English name first: the translation is made from it.": "ފުރަތަމަ އިނގިރޭސި ނަން ޖައްސަވާ: ތަރުޖަމާ ކުރެވެނީ އޭގެ މައްޗަށް.",
+    "The listing helper has reached its limit for this month. It works again on the 1st.": "ލިސްޓިންގ ހެލްޕަރުގެ މި މަހުގެ ލިމިޓް ހަމަވެއްޖެ. 1 ވަނަ ދުވަހު އަލުން ބޭނުންކުރެވޭނެ.",
+    "The page showed :listed pictures; :failed could not be downloaded and :small were too small to use.": "ޞަފްޙާގައި :listed ފޮޓޯ ހުރި؛ :failed ފޮޓޯ ޑައުންލޯޑް ނުކުރެވުނު، އަދި :small ފޮޓޯ ބޭނުންކުރެވޭ ވަރަށްވުރެ ކުޑަ.",
+    "The download ran out of time.": "ޑައުންލޯޑަށް ވަގުތު ހަމަވެއްޖެ."
 }

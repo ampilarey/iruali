@@ -284,4 +284,32 @@ class ListingHelperShopTest extends TestCase
         $this->assertSame(AiListing::DISCARDED, $listing->fresh()->status);
         Storage::disk('local')->assertMissing($photos[0]);
     }
+
+    public function test_translate_to_dhivehi_fills_nothing_by_itself_and_answers_only_for_a_shop_with_the_helper(): void
+    {
+        $english = ['name' => 'Reef Veridian Perfume 150 ml', 'description' => "A perfume from Reef.\n- Made in Saudi Arabia", 'highlights' => ['Unisex', ''], 'in_the_box' => ['1 bottle']];
+        $this->fake->answers = [['name' => 'Reef Veridian ޕަރފިއުމް 150 ml', 'description' => "Reef ގެ ޕަރފިއުމެއް.\n- ސައުދީ އަރަބިއްޔާގައި އުފެއްދި", 'highlights' => ['އަންހެނުންނާއި ފިރިހެނުންނަށް', 'އިތުރު ލައިނެއް'], 'in_the_box' => ['1 ފުޅި']]];
+
+        // The button is on the product form (also for a product typed by hand), and saves nothing
+        $this->actingAs($this->shop)->get(route('seller.products.create'))->assertOk()->assertSee('data-translate-dhivehi', false)->assertSee('Translate to Dhivehi');
+        $answer = $this->postJson(route('seller.products.translate-dhivehi'), $english)->assertOk()->json();
+        $this->assertSame(['name' => 'Reef Veridian ޕަރފިއުމް 150 ml', 'description' => "Reef ގެ ޕަރފިއުމެއް.\n- ސައުދީ އަރަބިއްޔާގައި އުފެއްދި", 'highlights' => ['އަންހެނުންނާއި ފިރިހެނުންނަށް'], 'in_the_box' => ['1 ފުޅި']], $answer, 'no more lines than were sent');
+        $this->assertSame(0, Product::count());
+        // What was sent: the English as typed, with the empty line left out; recorded as its own step
+        $sent = $this->fake->sent[0]['messages'][0]['content'][0]['text'];
+        $this->assertStringContainsString('Reef Veridian Perfume 150 ml', $sent);
+        $this->assertStringContainsString('"Unisex"', $sent);
+        $this->assertSame('translate', AiUsage::latest('id')->first()->step);
+
+        // No name, or the helper failing: a message, not an error page
+        $this->postJson(route('seller.products.translate-dhivehi'), ['name' => ''])->assertStatus(422)->assertJsonValidationErrors('name');
+        $this->fake->answers = [new \App\Services\Ai\AiUnavailable('The helper is busy just now. Try again in a minute.', retry: true)];
+        $this->postJson(route('seller.products.translate-dhivehi'), $english)->assertStatus(503)->assertJson(['message' => 'The helper is busy just now. Try again in a minute.']);
+
+        // A shop without the helper has neither the button nor the answer
+        $other = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Reef Goods', 'onboarding_completed_at' => now()]);
+        $other->roles()->attach(Role::firstOrCreate(['name' => 'seller'], ['display_name' => 'Seller'])->id);
+        $this->actingAs($other)->get(route('seller.products.create'))->assertOk()->assertDontSee('data-translate-dhivehi', false);
+        $this->postJson(route('seller.products.translate-dhivehi'), $english)->assertNotFound();
+    }
 }

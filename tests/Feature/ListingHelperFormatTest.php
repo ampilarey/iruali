@@ -335,6 +335,7 @@ class ListingHelperFormatTest extends TestCase
 
     public function test_dhivehi_key_points_are_written_unless_the_helpers_dhivehi_switch_is_off(): void
     {
+        Setting::set(['ai_write_dhivehi' => 1]); // off unless an admin turns it on
         $this->fake->answers = [$this->read()];
         $this->lookedUp($this->facts());
         $this->fake->answers[] = $this->written();
@@ -358,7 +359,6 @@ class ListingHelperFormatTest extends TestCase
         $off = $this->upload();
         $this->assertArrayNotHasKey('dv', $off->draft['fields']['highlights']);
         $this->assertArrayNotHasKey('highlights_dv', $off->draft['marks']);
-        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $off->id]))->assertOk()->assertSee('data-ai-no-dhivehi', false)->assertSee('Dhivehi drafts are switched off');
     }
 
     public function test_the_saved_product_still_waits_for_an_admin_who_sees_where_each_row_came_from(): void

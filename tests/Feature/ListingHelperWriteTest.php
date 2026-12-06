@@ -87,6 +87,7 @@ class ListingHelperWriteTest extends TestCase
 
     public function test_the_description_tags_and_a_marked_dhivehi_draft_are_written(): void
     {
+        Setting::set(['ai_write_dhivehi' => 1]); // an admin turned "Write a Dhivehi draft with every listing" on
         $this->fake->answers = [$this->read(), $this->written()];
         $listing = $this->upload();
 
@@ -111,7 +112,13 @@ class ListingHelperWriteTest extends TestCase
 
     public function test_dhivehi_is_written_with_the_sites_dhivehi_off_and_not_with_the_helpers_own_switch_off(): void
     {
-        Setting::set(['dhivehi_enabled' => 0]);
+        // By itself the helper writes no Dhivehi: the shop asks for it with "Translate to Dhivehi" on the form
+        $this->fake->answers = [$this->read(), $this->written()];
+        $this->assertArrayNotHasKey('name_dv', $this->upload()->draft['fields']);
+        $this->fake->sent = [];
+
+        // An admin turned it on: written whatever the site's own Dhivehi switch says
+        Setting::set(['dhivehi_enabled' => 0, 'ai_write_dhivehi' => 1]);
         $this->fake->answers = [$this->read(), $this->written()];
         $this->assertSame('ކާށިތެޔޮ 500 ml', $this->upload()->draft['fields']['name_dv']);
         $this->fake->sent = [];

@@ -189,12 +189,13 @@ class AiSettings
     }
 
     /**
-     * A Dhivehi name, description and key points are drafted with every listing, whether or not the site's
-     * own Dhivehi switch is on (the product form always has the Dhivehi boxes).
+     * A Dhivehi name, description and key points drafted with every listing. Off unless an admin turns it on:
+     * a shop asks for Dhivehi with the product form's "Translate to Dhivehi" button instead (ListingTranslator),
+     * and reads it before saving. It does not depend on the site's own Dhivehi switch.
      */
     public function writeDhivehi(): bool
     {
-        return (bool) Setting::get('ai_write_dhivehi', 1);
+        return (bool) Setting::get('ai_write_dhivehi', 0);
     }
 
     /** Products are looked up online after the label is read (it is the costliest step). */

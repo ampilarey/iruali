@@ -1,13 +1,14 @@
 {{-- Seller product form: specifications (App\Support\ProductSpecs, docs/PRODUCT_PAGE_BUILD.md Part 1). Rows of a label
-     and a value, three empty ones to start; the script only adds and removes rows, so the form works without it. --}}
+     and a value, one empty row to start; the script only adds and removes rows, so the form works without it. --}}
 @php
     $specRows = old('specs', \App\Support\ProductSpecs::clean($product->specs));
     $specRows = array_values(is_array($specRows) ? $specRows : []);
     // A draft from the listing helper: where each row came from (the label, the web with its page, or not sure),
     // shown beside the row until the shop saves. Rows the shop adds have none.
     $specFrom = isset($aiListing) && $aiListing && old('specs') === null ? \App\Services\Ai\ListingDrafts::specRows($aiListing) : [];
-    $blank = max(3 - count($specRows), 1);
-    for ($i = 0; $i < $blank; $i++) { $specRows[] = ['label' => '', 'value' => '']; }
+    if (count($specRows) < \App\Support\ProductSpecs::MAX_ROWS) {
+        $specRows[] = ['label' => '', 'value' => '']; // one empty row to start; "+ Add a row" for more
+    }
 @endphp
 <fieldset class="min-w-0 space-y-2" data-specs data-max="{{ \App\Support\ProductSpecs::MAX_ROWS }}">
     <legend class="text-sm font-medium text-gray-700">{{ __('Specifications') }} @if($specFrom === [])@include('seller.products._ai_mark', ['field' => 'specs'])@endif</legend>

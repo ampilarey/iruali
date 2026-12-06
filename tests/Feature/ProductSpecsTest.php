@@ -196,7 +196,8 @@ class ProductSpecsTest extends TestCase
         $product = $this->liveProduct(['specs' => [['label' => 'Capacity', 'value' => '1 L']]]);
         $html = $this->actingAs($this->shop)->get(route('seller.products.edit', $product))->assertOk()->assertSee('data-specs', false)->getContent();
         $this->assertStringContainsString('name="specs[0][label]" value="Capacity"', $html);
-        $this->assertStringContainsString('name="specs[2][label]"', $html, 'empty rows to fill');
+        $this->assertStringContainsString('name="specs[1][label]" value=""', $html, 'one empty row to fill, and "Add a row" for more');
+        $this->assertStringNotContainsString('name="specs[2][label]"', $html);
         $this->assertStringContainsString('<datalist id="spec-labels">', $html);
     }
 }

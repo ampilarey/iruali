@@ -177,7 +177,12 @@ class AdminController extends Controller
     {
         $this->checkAdminRole();
 
-        $products = Product::notSystem()->with(['category', 'seller'])->paginate(10);
+        // What needs an admin first: new products waiting for approval and live ones with an edit waiting,
+        // then the newest
+        $products = Product::notSystem()->with(['category', 'seller', 'pendingChange'])
+            ->orderByRaw('CASE WHEN is_active = 0 OR EXISTS (SELECT 1 FROM product_change_requests c WHERE c.product_id = products.id AND c.status = ?) THEN 0 ELSE 1 END', [\App\Models\ProductChangeRequest::PENDING])
+            ->latest('id')
+            ->paginate(10);
 
         return view('admin.products.index', compact('products'));
     }

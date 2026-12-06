@@ -128,6 +128,12 @@ class AdminInbox
                 'count' => Product::where('is_active', false)->whereNull('item_request_id')->count(),
                 'route' => 'admin.products', 'severity' => 'info',
             ],
+            // A shop's edits to live products (ProductReviewService): shoppers see the approved version until then
+            'product_changes' => fn () => [
+                'label' => 'Product edits waiting for review',
+                'count' => \App\Models\ProductChangeRequest::pending()->whereHas('product')->count(),
+                'route' => 'admin.product-changes', 'severity' => 'info',
+            ],
             // Customers asking us to bring an item, not priced yet (ItemRequestService)
             'item_requests' => fn () => [
                 'label' => 'Item requests waiting for a price',

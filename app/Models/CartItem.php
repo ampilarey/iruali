@@ -60,11 +60,14 @@ class CartItem extends Model
             return round((float) $this->price, 2);
         }
 
+        // The price at this line's quantity, when the shop set quantity prices (App\Support\QuantityPrices)
         if ($this->variant) {
-            return $this->variant->setRelation('product', $this->product)->effectivePrice();
+            $price = $this->variant->setRelation('product', $this->product)->effectivePrice();
+
+            return $this->variant->isTypedAmount() ? $price : \App\Support\QuantityPrices::priceFor($this->variant->price_tiers, (int) $this->quantity, $price);
         }
 
-        return (float) ($this->product->final_price ?? 0);
+        return \App\Support\QuantityPrices::priceFor($this->product->wholesale_pricing ?? null, (int) $this->quantity, (float) ($this->product->final_price ?? 0));
     }
 
     public function getFinalPriceAttribute()

@@ -73,11 +73,13 @@ class OrderService
             if ($product->has_variants && (! $cartItem->variant || ! $cartItem->variant->is_active)) {
                 return ['success' => false, 'message' => __('":name" needs an option (size, colour...) chosen. Please add it to your cart again.', ['name' => $product->name['en'] ?? $product->name])];
             }
-            if ($cartItem->variant && ! $cartItem->quote_request_id && $cartItem->quantity < $cartItem->variant->setRelation('product', $product)->minimumQuantity()) {
-                return ['success' => false, 'message' => __('The smallest amount of ":name" is :amount. Please change it in your cart.', [
-                    'name' => $product->localized_name ?? ($product->name['en'] ?? $product->name),
-                    'amount' => \App\Support\StockUnits::amount($cartItem->variant->minimumQuantity() * max(1, (int) $cartItem->variant->units), $product->stock_unit),
-                ])];
+            $least = $cartItem->variant ? $cartItem->variant->setRelation('product', $product)->minimumQuantity() : $product->minimumQuantity();
+            if (! $cartItem->quote_request_id && $cartItem->quantity < $least) {
+                $name = $product->localized_name ?? ($product->name['en'] ?? $product->name);
+
+                return ['success' => false, 'message' => $cartItem->variant?->isTypedAmount()
+                    ? __('The smallest amount of ":name" is :amount. Please change it in your cart.', ['name' => $name, 'amount' => \App\Support\StockUnits::amount($least * max(1, (int) $cartItem->variant->units), $product->stock_unit)])
+                    : __('":name" is sold from :count. Please change the quantity in your cart.', ['name' => $name, 'count' => $least])];
             }
             $available = $cartItem->availableStock();
             if ($available < $cartItem->quantity) {
@@ -347,7 +349,10 @@ class OrderService
             $order->items()->create([
                 'product_id' => $cartItem->product_id,
                 'product_variant_id' => $variant?->id,
-                'variant_name' => $variant?->displayName(),
+                // A typed amount: the whole amount, with how it is counted ("350 g (7 × 50 g)")
+                'variant_name' => $variant?->isTypedAmount()
+                    ? \App\Support\StockUnits::amount($cartItem->quantity * max(1, (int) $variant->units), $variant->product?->stock_unit).' ('.$cartItem->quantity.' × '.\App\Support\StockUnits::amount(max(1, (int) $variant->units), $variant->product?->stock_unit).')'
+                    : $variant?->displayName(),
                 'variant_sku' => $variant?->sku,
                 'quantity' => $cartItem->quantity,
                 'price' => $cartItem->unit_price,

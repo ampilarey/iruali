@@ -119,6 +119,16 @@ class ProductRequest extends FormRequest
             'variants.*.typed_amount' => 'nullable|boolean',
             // Wholesale options (a box, a carton) and the fewest of an option one order may hold
             'variants.*.wholesale' => 'nullable|boolean',
+            // Quantity prices (App\Support\QuantityPrices): on a variant, or on a product without variants (quantity_form says the fieldset was sent)
+            'variants.*.price_tiers' => 'nullable|array|max:'.\App\Support\QuantityPrices::MAX_STEPS,
+            'variants.*.price_tiers.*.min_qty' => 'nullable|integer|min:2|max:999',
+            'variants.*.price_tiers.*.price' => 'nullable|numeric|min:0.01|max:999999.99',
+            'quantity_form' => 'nullable|boolean',
+            'wholesale' => 'nullable|boolean',
+            'min_quantity' => 'nullable|integer|min:1|max:999',
+            'quantity_prices' => 'nullable|array|max:'.\App\Support\QuantityPrices::MAX_STEPS,
+            'quantity_prices.*.min_qty' => 'nullable|integer|min:2|max:999',
+            'quantity_prices.*.price' => 'nullable|numeric|min:0.01|max:999999.99',
             'variants.*.min_quantity' => 'nullable|integer|min:1|max:999',
             'variants.*.smallest' => 'nullable|integer|min:1|max:'.\App\Support\StockUnits::MAX_UNITS,
             'variants.*.units' => [\Illuminate\Validation\Rule::excludeIf(fn () => ! $this->sharesStock()), 'required', 'integer', 'min:1', 'max:'.\App\Support\StockUnits::MAX_UNITS],
@@ -238,6 +248,14 @@ class ProductRequest extends FormRequest
 
         if (array_key_exists('stock_quantity', $data)) {
             $attributes['stock_quantity'] = $data['stock_quantity'];
+        }
+        // Wholesale, the minimum quantity and quantity prices of a product without variants (a variant has its own);
+        // only when the form sent the fieldset, so another form leaves them as they were
+        if ($this->boolean('quantity_form')) {
+            $plain = ! $attributes['has_variants'];
+            $attributes['wholesale'] = $plain && ! empty($data['wholesale']);
+            $attributes['min_quantity'] = $plain && (int) ($data['min_quantity'] ?? 0) > 1 ? (int) $data['min_quantity'] : null;
+            $attributes['wholesale_pricing'] = $plain && ($steps = \App\Support\QuantityPrices::clean($data['quantity_prices'] ?? [])) !== [] ? $steps : null;
         }
         // Only when the form sent it, so a form without the field leaves the charge as it was
         if (array_key_exists('delivery_surcharge', $data)) {

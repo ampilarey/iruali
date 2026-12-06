@@ -53,6 +53,9 @@ function initEditor(editor) {
         const on = toggle.checked;
         const ownStock = on && !(shared && shared.checked);
         section.classList.toggle('hidden', !on);
+        // Wholesale and quantity prices of a product without variants: with variants each option has its own
+        const plain = document.querySelector('[data-quantity-fieldset]');
+        if (plain) plain.classList.toggle('hidden', on);
         if (productStock) {
             productStock.classList.toggle('hidden', ownStock);
             if (stockInput) stockInput.disabled = ownStock;

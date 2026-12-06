@@ -40,6 +40,8 @@ class Product extends Model
         'has_variants',
         'shared_stock',
         'stock_unit',
+        'wholesale',
+        'min_quantity',
         'reorder_point',
         'is_active',
         'approved_at',
@@ -81,6 +83,8 @@ class Product extends Model
         'has_variants' => 'boolean',
         'shared_stock' => 'boolean',
         'has_wholesale' => 'boolean',
+        'wholesale' => 'boolean',
+        'min_quantity' => 'integer',
         'is_featured' => 'boolean',
         'is_sponsored' => 'boolean',
         'sponsored_until' => 'datetime',
@@ -516,6 +520,12 @@ class Product extends Model
             }
         });
 
+        static::saved(function ($product) {
+            if ($product->wasRecentlyCreated || $product->wasChanged(['wholesale', 'has_variants'])) {
+                $product->syncWholesale();
+            }
+        });
+
         static::updated(function ($product) {
             // Options sharing one stock follow the product's stock (and a change of the setting itself)
             if ($product->sharesStock() && $product->wasChanged(['stock_quantity', 'shared_stock', 'has_variants'])) {
@@ -612,10 +622,18 @@ class Product extends Model
         return (int) ($this->sharesStock() ? $variants->max('stock_quantity') : $variants->sum('stock_quantity'));
     }
 
+    /** The fewest one order line may hold of a product without variants (a variant has its own). */
+    public function minimumQuantity(): int
+    {
+        return $this->has_variants ? 1 : max(1, (int) $this->min_quantity);
+    }
+
     /** Keep has_wholesale equal to "an active variant is marked wholesale" (the label on cards, the shop's filter). */
     public function syncWholesale(): void
     {
-        $has = (bool) $this->has_variants && $this->variants()->where('is_active', true)->where('wholesale', true)->exists();
+        $has = $this->has_variants
+            ? $this->variants()->where('is_active', true)->where('wholesale', true)->exists()
+            : (bool) $this->wholesale;
         if ((bool) $this->has_wholesale !== $has) {
             static::whereKey($this->id)->update(['has_wholesale' => $has]);
             $this->setAttribute('has_wholesale', $has)->syncOriginalAttribute('has_wholesale');

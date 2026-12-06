@@ -17,6 +17,7 @@
             'units' => $v->units,
             'typed_amount' => (bool) $v->typed_amount,
             'wholesale' => (bool) $v->wholesale,
+            'price_tiers' => \App\Support\QuantityPrices::clean($v->price_tiers),
             'min_quantity' => ! $v->typed_amount && (int) $v->min_quantity > 1 ? (int) $v->min_quantity : null,
             'smallest' => $v->typed_amount ? max(1, (int) $v->min_quantity) * max(1, (int) $v->units) : null,
             'low_stock_threshold' => $v->low_stock_threshold,
@@ -33,6 +34,7 @@
         <div>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Variants') }}</h2>
             <p class="text-xs text-gray-500">{{ __('Sizes, colours or other options, each with its own SKU, price and stock.') }}</p>
+            <p class="text-xs text-gray-500">{{ __('"Quantity prices" under an option\'s price: a lower price each from a quantity up, for example from 12, MVR 42.') }}</p>
             <p class="text-xs text-gray-500">{{ __('Tick "Wholesale" on an option you sell wholesale (a box, a carton): the product gets a Wholesale label and shows under "Wholesale only" in the shop. "Sold from" is the fewest of that option one order may hold.') }}</p>
         </div>
         <label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700">
@@ -123,6 +125,30 @@
                                 <label class="mt-1 block text-xs text-gray-600" data-min-quantity-box>{{ __('Sold from (quantity)') }}
                                     <input type="number" name="variants[{{ $i }}][min_quantity]" value="{{ $row['min_quantity'] ?? '' }}" min="1" max="999" placeholder="1" class="{{ $small }} mt-0.5 w-20" dir="ltr" data-min-quantity>
                                 </label>
+
+                                <details class="mt-2 text-xs text-gray-700" data-price-tiers @if(! empty($row['price_tiers'])) open @endif>
+                                    <summary class="cursor-pointer text-primary-700">{{ __('Quantity prices') }}</summary>
+                                    <div class="mt-1 space-y-1">
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][0][min_qty]" value="{{ $row['price_tiers'][0]['min_qty'] ?? '' }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][0][price]" value="{{ $row['price_tiers'][0]['price'] ?? '' }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][1][min_qty]" value="{{ $row['price_tiers'][1]['min_qty'] ?? '' }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][1][price]" value="{{ $row['price_tiers'][1]['price'] ?? '' }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][2][min_qty]" value="{{ $row['price_tiers'][2]['min_qty'] ?? '' }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[{{ $i }}][price_tiers][2][price]" value="{{ $row['price_tiers'][2]['price'] ?? '' }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                    </div>
+                                </details>
                                 @error("variants.$i.min_quantity")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
                             <td class="px-2 py-2 align-top {{ $uses }}" data-uses-cell>
@@ -186,6 +212,29 @@
                                 <label class="mt-1 block text-xs text-gray-600" data-min-quantity-box>{{ __('Sold from (quantity)') }}
                                     <input type="number" name="variants[__I__][min_quantity]" value="" min="1" max="999" placeholder="1" class="{{ $small }} mt-0.5 w-20" dir="ltr" data-min-quantity>
                                 </label>
+                                <details class="mt-2 text-xs text-gray-700" data-price-tiers>
+                                    <summary class="cursor-pointer text-primary-700">{{ __('Quantity prices') }}</summary>
+                                    <div class="mt-1 space-y-1">
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][0][min_qty]" value="" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][0][price]" value="" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][1][min_qty]" value="" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][1][price]" value="" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][2][min_qty]" value="" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="variants[__I__][price_tiers][2][price]" value="" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                    </div>
+                                </details>
             </td>
             <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled>
                                 <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>

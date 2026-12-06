@@ -4034,5 +4034,17 @@
     "Wholesale only": "ހޯލްސޭލް އެކަނި",
     "Sold from (quantity)": "ވިއްކަނީ (އަދަދުން ފެށިގެން)",
     "Sold from :count": ":count އިން ފެށިގެން ވިއްކޭ",
-    "Tick \"Wholesale\" on an option you sell wholesale (a box, a carton): the product gets a Wholesale label and shows under \"Wholesale only\" in the shop. \"Sold from\" is the fewest of that option one order may hold.": "ހޯލްސޭލްކޮށް ވިއްކާ އޮޕްޝަނެއްގައި (ފޮއްޓެއް، ކާޓަނެއް) \"Wholesale\" ގައި ފާހަގަ ޖައްސަވާ: ޕްރޮޑަކްޓްގައި ހޯލްސޭލް ލޭބަލެއް ޖެހި، ފިހާރައިގެ \"Wholesale only\" ގައި ފެންނާނެ. \"Sold from\" އަކީ އެއް އޯޑަރެއްގައި އެ އޮޕްޝަނުން ހުންނަން ޖެހޭ އެންމެ މަދު އަދަދު."
+    "Tick \"Wholesale\" on an option you sell wholesale (a box, a carton): the product gets a Wholesale label and shows under \"Wholesale only\" in the shop. \"Sold from\" is the fewest of that option one order may hold.": "ހޯލްސޭލްކޮށް ވިއްކާ އޮޕްޝަނެއްގައި (ފޮއްޓެއް، ކާޓަނެއް) \"Wholesale\" ގައި ފާހަގަ ޖައްސަވާ: ޕްރޮޑަކްޓްގައި ހޯލްސޭލް ލޭބަލެއް ޖެހި، ފިހާރައިގެ \"Wholesale only\" ގައި ފެންނާނެ. \"Sold from\" އަކީ އެއް އޯޑަރެއްގައި އެ އޮޕްޝަނުން ހުންނަން ޖެހޭ އެންމެ މަދު އަދަދު.",
+    ":count+ :price each": ":count+ ކޮންމެއަކަށް :price",
+    "This is sold from :count.": "މި ވިއްކަނީ :count އިން ފެށިގެން.",
+    "\":name\" is sold from :count. Please change the quantity in your cart.": "\":name\" ވިއްކަނީ :count އިން ފެށިގެން. ކާޓުން އަދަދު ބަދަލުކުރައްވާ.",
+    "Quantity prices": "އަދަދަށް ބަލައި އަގު",
+    "From quantity": "އަދަދުން ފެށިގެން",
+    "Price each": "ކޮންމެއެއްގެ އަގު",
+    "MVR": "MVR",
+    "\"Quantity prices\" under an option's price: a lower price each from a quantity up, for example from 12, MVR 42.": "އޮޕްޝަނެއްގެ އަގުގެ ދަށުގައިވާ \"Quantity prices\": އަދަދެއްގެ މައްޗަށް ކޮންމެއެއްގެ ދަށް އަގެއް، މިސާލަކަށް 12 އިން ފެށިގެން MVR 42.",
+    "Wholesale and quantity prices": "ހޯލްސޭލް އާއި އަދަދަށް ބަލައި އަގު",
+    "For a product without variants. With variants, set these on each option below.": "ވޭރިއަންޓް ނެތް ޕްރޮޑަކްޓަކަށް. ވޭރިއަންޓް ހުރިނަމަ، ތިރީގައިވާ ކޮންމެ އޮޕްޝަނެއްގައި މި ތަކެތި ކަނޑައަޅުއްވާ.",
+    "This is a wholesale product": "މިއީ ހޯލްސޭލް ޕްރޮޑަކްޓެއް",
+    "A lower price each from a quantity up, for example from 12, MVR 42. Up to three.": "އަދަދެއްގެ މައްޗަށް ކޮންމެއެއްގެ ދަށް އަގެއް، މިސާލަކަށް 12 އިން ފެށިގެން MVR 42. ތިނަކާ ހަމައަށް."
 }

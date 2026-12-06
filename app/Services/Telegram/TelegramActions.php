@@ -70,7 +70,7 @@ class TelegramActions
             'today' => $team && $team->wants('daily_summary')
                 ? app(Oversight::class)->summary()
                 : ($shopLinks->isEmpty() ? null : $shopLinks->unique('shop_id')->map(fn (TelegramLink $l) => $this->shopToday($l))->implode("\n\n")),
-            'help' => $this->help($shopLinks->isNotEmpty(), $team !== null),
+            'help' => $this->help($shopLinks->isNotEmpty(), $team !== null, $links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER)),
             default => null,
         };
     }
@@ -112,9 +112,32 @@ class TelegramActions
             .'. Waiting to start: '.$waiting.'.';
     }
 
-    protected function help(bool $shop, bool $team): string
+    /**
+     * The answer in a connected chat to a command it can't use, or to any other text: what it is
+     * connected to and the commands it has.
+     *
+     * @param  Collection<int, TelegramLink>  $links  the chat's active connections
+     */
+    public function notForThisChat(string $text, Collection $links): string
+    {
+        $shop = $links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true) && $this->stillOfShop($l));
+        $team = $links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::TEAM && $l->allowedEvents() !== []);
+        $first = match (true) {
+            (bool) preg_match('/^\/orders\b/', $text) => '/orders is for shops: it lists their orders to pack or send.',
+            (bool) preg_match('/^\/today\b/', $text) => $team ? '/today needs "daily summary" ticked in Admin → My alerts.' : '/today is for shops and for iruali\'s team.',
+            str_starts_with($text, '/') => 'The bot does not know '.mb_substr(strtok($text, ' ') ?: $text, 0, 30).'.',
+            default => 'This bot only sends iruali notifications: replies here are not read.',
+        };
+
+        return $first."\n\n".$this->help($shop, $team, $links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER));
+    }
+
+    protected function help(bool $shop, bool $team, bool $customer = false): string
     {
         $lines = ['iruali on Telegram:'];
+        if ($customer) {
+            $lines[] = 'Your order and delivery updates come here.';
+        }
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';
             $lines[] = '/today - today\'s orders and sales';

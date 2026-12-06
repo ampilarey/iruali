@@ -181,6 +181,23 @@ class TelegramActionsTest extends TestCase
         $this->link($support, TelegramLink::TEAM, '11');
         $this->says('/today', '11');
         $this->assertFalse($this->sentTo('11', 'iruali today'));
+
+        // A connected chat is never told to connect: a command that is not for it says so, with what it can do
+        $this->says('/orders', '13');
+        $this->assertTrue($this->sentTo('13', '/orders is for shops'));
+        $this->assertTrue($this->sentTo('13', '/today - the day so far across all shops'));
+        $this->assertFalse($this->sentTo('13', 'Connect it from your account'));
+        $customer = User::factory()->create();
+        $this->link($customer, TelegramLink::CUSTOMER, '21');
+        $this->says('/today', '21');
+        $this->assertTrue($this->sentTo('21', '/today is for shops and for iruali'));
+        $this->assertTrue($this->sentTo('21', 'Your order and delivery updates come here.'));
+        $this->says('hello', '21');
+        $this->assertTrue($this->sentTo('21', 'replies here are not read'));
+        $this->assertFalse($this->sentTo('21', 'Connect it from your account'));
+        // A chat that is not connected is still told how to connect
+        $this->says('hello', '999');
+        $this->assertTrue($this->sentTo('999', 'Connect it from your account'));
     }
 
     public function test_instant_delivery_reads_only_calls_with_the_secret_and_falls_back_when_they_stop_arriving(): void

@@ -138,6 +138,11 @@ class TelegramInbox
         } elseif (preg_match('/^\/(orders|today|help)(?:@\w+)?$/', $text, $m)
             && ($reply = $this->actions->command($m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
             $this->telegram->send($chatId, $reply);
+        } elseif ($text !== '' && ($links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())->isNotEmpty()) {
+            // A connected chat: never told to connect. A command that is not for it says so, with what it can do
+            if (($chat['type'] ?? '') === 'private' || str_starts_with($text, '/')) {
+                $this->telegram->send($chatId, $this->actions->notForThisChat($text, $links));
+            }
         } elseif (($chat['type'] ?? '') === 'private' && $text !== '') {
             $this->telegram->send($chatId, 'This is the iruali notifications bot. Connect it from your account on iruali ("Connect Telegram"). Send /stop to stop messages.');
         }

@@ -17,17 +17,25 @@
     $variantOptions = app(\App\Services\VariantService::class)->optionsOf($variants);
     // Options sharing one stock (App\Support\StockUnits): what each holds and what its price works out to
     $unitNote = function ($v) use ($product) {
-        if (! $product->sharesStock()) {
-            return null;
+        $parts = [];
+        if ($v->wholesale) {
+            $parts[] = __('Wholesale');
         }
-        $units = max(1, (int) $v->units);
-        $per = \App\Support\StockUnits::unitPrice((float) $v->effectivePrice(), $units, $product->stock_unit);
+        if (! $v->isTypedAmount() && $v->minimumQuantity() > 1) {
+            $parts[] = __('Sold from :count', ['count' => $v->minimumQuantity()]);
+        }
+        if ($product->sharesStock()) {
+            $units = max(1, (int) $v->units);
+            $per = \App\Support\StockUnits::unitPrice((float) $v->effectivePrice(), $units, $product->stock_unit);
+            $parts[] = \App\Support\StockUnits::amount($units, $product->stock_unit).($per ? ' · '.\App\Support\Money::format($per['price']).' '.$per['per'] : '');
+        }
 
-        return \App\Support\StockUnits::amount($units, $product->stock_unit).($per ? ' · '.\App\Support\Money::format($per['price']).' '.$per['per'] : '');
+        return $parts === [] ? null : implode(' · ', $parts);
     };
     $variantData = $variants->map(fn ($v) => [
         'id' => $v->id,
         'unit_note' => $unitNote($v),
+        'min' => $v->isTypedAmount() ? 1 : $v->minimumQuantity(), // the fewest of this option in one order
         // The shopper types the amount of this option: the step, the least and the most, in the stock's unit
         'typed' => $v->isTypedAmount() ? ['step' => max(1, (int) $v->units), 'min' => $v->minimumQuantity() * max(1, (int) $v->units), 'max' => (int) $v->stock_quantity * max(1, (int) $v->units), 'unit' => $product->stock_unit] : null,
         'attributes' => $v->attributes_list,
@@ -197,7 +205,7 @@
                                 </select>
                                 <p class="hidden text-sm font-medium text-danger" data-variant-hint role="alert">{{ __('Please choose an option first.') }}</p>
                                 <p class="text-xs text-danger hidden" data-variant-unavailable>{{ __('This combination is not available.') }}</p>
-                                @if($product->sharesStock())<p class="hidden text-sm text-gray-600" data-variant-unit-note></p>@endif
+                                @if($variantData->contains(fn ($v) => $v['unit_note'] !== null))<p class="hidden text-sm text-gray-600" data-variant-unit-note></p>@endif
                             </div>
                         @endif
                         @if($variants->contains(fn ($v) => $v->isTypedAmount()))
@@ -673,7 +681,7 @@
             box.querySelectorAll('[data-qty-step]').forEach(function (b) {
                 b.addEventListener('click', function () {
                     var v = (parseInt(input.value, 10) || 1) + parseInt(b.dataset.qtyStep, 10);
-                    input.value = Math.max(1, Math.min(parseInt(input.max, 10) || 999, v));
+                    input.value = Math.max(parseInt(input.min, 10) || 1, Math.min(parseInt(input.max, 10) || 999, v));
                 });
             });
         });

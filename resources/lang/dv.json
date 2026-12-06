@@ -4029,5 +4029,10 @@
     "Shoppers can type an amount only when the stock is counted in grams or millilitres.": "ކަސްޓަމަރުންނަށް މިންވަރު ޖައްސަވާލެވޭނީ ސްޓޮކް ގްރާމް ނުވަތަ މިލިލީޓަރުން ގުނާނަމަ އެކަނި.",
     "The smallest amount of this option is :amount.": "މި އޮޕްޝަނުގެ އެންމެ ކުޑަ މިންވަރަކީ :amount.",
     "The smallest amount of \":name\" is :amount. Please change it in your cart.": "\":name\" ގެ އެންމެ ކުޑަ މިންވަރަކީ :amount. ކާޓުން ބަދަލުކުރައްވާ.",
-    "From :min to :max, in steps of :step.": ":min އިން :max އަށް، :step ގެ ފިޔަވަޅުތަކަށް."
+    "From :min to :max, in steps of :step.": ":min އިން :max އަށް، :step ގެ ފިޔަވަޅުތަކަށް.",
+    "Wholesale": "ހޯލްސޭލް",
+    "Wholesale only": "ހޯލްސޭލް އެކަނި",
+    "Sold from (quantity)": "ވިއްކަނީ (އަދަދުން ފެށިގެން)",
+    "Sold from :count": ":count އިން ފެށިގެން ވިއްކޭ",
+    "Tick \"Wholesale\" on an option you sell wholesale (a box, a carton): the product gets a Wholesale label and shows under \"Wholesale only\" in the shop. \"Sold from\" is the fewest of that option one order may hold.": "ހޯލްސޭލްކޮށް ވިއްކާ އޮޕްޝަނެއްގައި (ފޮއްޓެއް، ކާޓަނެއް) \"Wholesale\" ގައި ފާހަގަ ޖައްސަވާ: ޕްރޮޑަކްޓްގައި ހޯލްސޭލް ލޭބަލެއް ޖެހި، ފިހާރައިގެ \"Wholesale only\" ގައި ފެންނާނެ. \"Sold from\" އަކީ އެއް އޯޑަރެއްގައި އެ އޮޕްޝަނުން ހުންނަން ޖެހޭ އެންމެ މަދު އަދަދު."
 }

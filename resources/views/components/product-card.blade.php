@@ -9,6 +9,8 @@
     $stock = (int) $product->stock_quantity;
     $wasPrice = $product->was_price;
     $brandLabel = $product->brandLabel(); // the Dhivehi name on Dhivehi pages
+    // The brand's page, by name (it redirects to the brand's own address): no query per card
+    $brandUrl = filled($product->brand) ? route('brands.show', ['brand' => $product->brand]) : null;
 @endphp
 
 @if($layout === 'list')
@@ -22,7 +24,8 @@
     </a>
     <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[1fr_13rem] gap-3 sm:gap-6">
         <div class="min-w-0">
-            @if($brandLabel)<p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ $brandLabel }}</p>@endif
+            @if($brandLabel)<p class="text-xs font-semibold uppercase tracking-wide text-gray-500">@if($brandUrl)<a href="{{ $brandUrl }}" class="hover:text-primary hover:underline" data-card-brand>{{ $brandLabel }}</a>@else{{ $brandLabel }}@endif</p>@endif
+            @if($product->has_wholesale)<span class="inline-block rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary" data-wholesale-label>{{ __('Wholesale') }}</span>@endif
             <h3 class="font-semibold text-dark leading-snug line-clamp-2"><a href="{{ $url }}" class="hover:text-primary hover:underline">{{ $product->name }}</a></h3>
             <p class="mt-1 text-xs text-gray-500">{{ __('SKU') }} <span dir="ltr">{{ $product->sku }}</span>@if($product->model) &middot; {{ __('Model') }} <span dir="ltr">{{ $product->model }}</span>@endif</p>
             @if($ratingCount > 0)
@@ -66,7 +69,8 @@
         <x-wishlist-button :product="$product" floating />
     @endunless
     <div class="p-3 flex flex-col flex-1">
-        @if($brandLabel)<p class="text-xs font-semibold uppercase tracking-wide text-gray-500 truncate">{{ $brandLabel }}</p>@endif
+        @if($brandLabel)<p class="text-xs font-semibold uppercase tracking-wide text-gray-500 truncate">@if($brandUrl)<a href="{{ $brandUrl }}" class="hover:text-primary hover:underline" data-card-brand>{{ $brandLabel }}</a>@else{{ $brandLabel }}@endif</p>@endif
+        @if($product->has_wholesale)<span class="self-start rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-semibold text-primary" data-wholesale-label>{{ __('Wholesale') }}</span>@endif
         <h3 class="text-sm font-semibold text-dark leading-snug line-clamp-2 min-h-[2.5rem]"><a href="{{ $url }}" class="hover:text-primary hover:underline">{{ $product->name }}</a></h3>
         @if($ratingCount > 0)
             <x-rating :value="$rating" :count="$ratingCount" class="mt-1" />

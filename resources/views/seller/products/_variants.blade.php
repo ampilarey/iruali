@@ -16,6 +16,8 @@
             'stock_quantity' => $v->stock_quantity,
             'units' => $v->units,
             'typed_amount' => (bool) $v->typed_amount,
+            'wholesale' => (bool) $v->wholesale,
+            'min_quantity' => ! $v->typed_amount && (int) $v->min_quantity > 1 ? (int) $v->min_quantity : null,
             'smallest' => $v->typed_amount ? max(1, (int) $v->min_quantity) * max(1, (int) $v->units) : null,
             'low_stock_threshold' => $v->low_stock_threshold,
             'is_active' => $v->is_active,
@@ -31,6 +33,7 @@
         <div>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Variants') }}</h2>
             <p class="text-xs text-gray-500">{{ __('Sizes, colours or other options, each with its own SKU, price and stock.') }}</p>
+            <p class="text-xs text-gray-500">{{ __('Tick "Wholesale" on an option you sell wholesale (a box, a carton): the product gets a Wholesale label and shows under "Wholesale only" in the shop. "Sold from" is the fewest of that option one order may hold.') }}</p>
         </div>
         <label class="inline-flex items-center gap-2 text-sm font-medium text-gray-700">
             <input type="hidden" name="has_variants" value="0">
@@ -112,6 +115,15 @@
                             <td class="px-2 py-2 align-top">
                                 <input type="number" name="variants[{{ $i }}][price]" value="{{ $row['price'] ?? '' }}" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr">
                                 @error("variants.$i.price")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
+                                <label class="mt-2 flex items-center gap-1.5 text-xs text-gray-700">
+                                    <input type="hidden" name="variants[{{ $i }}][wholesale]" value="0">
+                                    <input type="checkbox" name="variants[{{ $i }}][wholesale]" value="1" data-wholesale class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @checked(! empty($row['wholesale']))>
+                                    {{ __('Wholesale') }}
+                                </label>
+                                <label class="mt-1 block text-xs text-gray-600" data-min-quantity-box>{{ __('Sold from (quantity)') }}
+                                    <input type="number" name="variants[{{ $i }}][min_quantity]" value="{{ $row['min_quantity'] ?? '' }}" min="1" max="999" placeholder="1" class="{{ $small }} mt-0.5 w-20" dir="ltr" data-min-quantity>
+                                </label>
+                                @error("variants.$i.min_quantity")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
                             <td class="px-2 py-2 align-top {{ $uses }}" data-uses-cell>
                                 <input type="number" name="variants[{{ $i }}][units]" aria-label="{{ __('Uses') }}" value="{{ $row['units'] ?? '' }}" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input @disabled(! $sharedStock)>
@@ -165,7 +177,16 @@
                 <span class="font-medium text-gray-900" data-variant-label></span>
             </td>
             <td class="px-2 py-2 align-top"><input type="text" name="variants[__I__][sku]" value="" required class="{{ $small }} min-w-[8rem]" dir="ltr"></td>
-            <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][price]" value="" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr"></td>
+            <td class="px-2 py-2 align-top"><input type="number" name="variants[__I__][price]" value="" step="0.01" min="0.01" placeholder="{{ __('Product price') }}" class="{{ $small }} min-w-[7rem]" dir="ltr">
+                                <label class="mt-2 flex items-center gap-1.5 text-xs text-gray-700">
+                                    <input type="hidden" name="variants[__I__][wholesale]" value="0">
+                                    <input type="checkbox" name="variants[__I__][wholesale]" value="1" data-wholesale class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                                    {{ __('Wholesale') }}
+                                </label>
+                                <label class="mt-1 block text-xs text-gray-600" data-min-quantity-box>{{ __('Sold from (quantity)') }}
+                                    <input type="number" name="variants[__I__][min_quantity]" value="" min="1" max="999" placeholder="1" class="{{ $small }} mt-0.5 w-20" dir="ltr" data-min-quantity>
+                                </label>
+            </td>
             <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled>
                                 <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>
                                     <input type="hidden" name="variants[__I__][typed_amount]" value="0" data-uses-input disabled>

@@ -39,6 +39,13 @@ function initEditor(editor) {
             const box = input.closest('td').querySelector('[data-typed-amount]');
             (input.closest('[data-typed-smallest-box]') || input).classList.toggle('hidden', !(box && box.checked));
         });
+        // A typed option's least is its smallest amount, so its "Sold from" box is not used
+        rowsBody.querySelectorAll('[data-min-quantity]').forEach((input) => {
+            const box = input.closest('tr').querySelector('[data-typed-amount]');
+            const typedRow = on && box && box.checked;
+            input.disabled = !!typedRow;
+            input.closest('[data-min-quantity-box]').classList.toggle('hidden', !!typedRow);
+        });
         rowsBody.querySelectorAll('input[name$="[stock_quantity]"]').forEach((input) => { input.disabled = on; });
     }
 

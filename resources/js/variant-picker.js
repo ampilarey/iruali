@@ -110,6 +110,13 @@ function initPicker(form) {
             const most = variant.stock > 0 ? variant.stock : variant.preorder;
             qty.max = Math.max(1, most);
             if (parseInt(qty.value, 10) > most) qty.value = Math.max(1, most);
+            // An option sold from a minimum quantity (a wholesale box "from 2"); a typed amount sets its own
+            if (!variant.typed) {
+                qty.min = Math.max(1, variant.min || 1);
+                if (parseInt(qty.value, 10) < qty.min) qty.value = qty.min;
+            } else {
+                qty.min = 1;
+            }
         }
         if (skuBox && variant.sku) skuBox.textContent = variant.sku;
         if (mainImage && variant.image) {

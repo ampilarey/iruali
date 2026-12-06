@@ -81,6 +81,8 @@ class NewSellerOrder extends Notification implements ShouldQueue
         if ($part && $part->status === 'pending' && in_array('processing', app(\App\Services\FulfilmentService::class)->nextStatuses($part), true)) {
             $message->button('Start preparing', 'prep:'.$part->id);
         }
+        // The message follows the order: "Being prepared", "Sent", "Cancelled" (TelegramCards)
+        $message->card = $part ? \App\Services\Telegram\TelegramCards::partKey($part) : null;
 
         return $message;
     }

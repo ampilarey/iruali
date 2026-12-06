@@ -252,6 +252,12 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   Cancel puts the buttons back. Audited as that person, from Telegram. The website and the buttons share the
   same code (`ShopApprovalService`, `ProductReviewService`, `ManualPaymentService::confirm`).
 - **Shops**: after "Start preparing", the button becomes **Mark as sent**.
+- **Order cards** (`TelegramCards`): a shop's "New order" message is a card for its part of the order. When the
+  part moves on (from Telegram or the website), every copy (owner, group, staff) is edited: "Now: being
+  prepared." with **Mark as sent**, "Now: sent.", "Now: CANCELLED. Do not send it." (cards older than 14 days
+  are left alone). The log keeps each message's `message_id` and `card` ("part:123").
+- **SMS backup**: an urgent team alert (`telegram.team_urgent`) Telegram could not deliver is texted to whoever
+  it missed (admins for the team group), once, and never to someone already texted about that event.
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

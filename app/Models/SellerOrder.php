@@ -16,6 +16,17 @@ class SellerOrder extends Model
     /** Delivery details a shop (or admin) can record on a part. */
     public const TRACKING_FIELDS = ['courier', 'tracking_number', 'tracking_url', 'vessel_or_flight', 'expected_delivery_date'];
 
+    protected static function booted(): void
+    {
+        // Moved on: the shop's Telegram "New order" messages say so (TelegramCards), after the commit
+        static::updated(function (SellerOrder $part) {
+            if ($part->wasChanged('status') && \App\Services\Telegram::configured()
+                && \App\Models\TelegramMessage::where('card', \App\Services\Telegram\TelegramCards::partKey($part))->exists()) {
+                \App\Jobs\RefreshTelegramCard::dispatch($part->id)->afterCommit();
+            }
+        });
+    }
+
     protected $fillable = [
         'order_id', 'seller_id', 'status', 'tracking_note', 'shipped_at', 'out_for_delivery_at', 'delivered_at',
         'courier', 'tracking_number', 'tracking_url', 'vessel_or_flight', 'expected_delivery_date',

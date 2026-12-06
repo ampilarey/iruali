@@ -39,18 +39,18 @@ class TelegramSender
     {
         $sent = 0;
         foreach ($this->recipients($notifiable, $message) as $link) {
-            $sent += $this->deliver($link, $message->event, $message->body(), $message->buttons) ? 1 : 0;
+            $sent += $this->deliver($link, $message->event, $message->body(), $message->buttons, 1, $message->card) ? 1 : 0;
         }
 
         return $sent;
     }
 
     /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
-    public function deliver(TelegramLink $link, string $event, string $text, array $buttons = [], int $attempt = 1): bool
+    public function deliver(TelegramLink $link, string $event, string $text, array $buttons = [], int $attempt = 1, ?string $card = null): bool
     {
         $urgent = (bool) config('telegram.shop_events.'.$event.'.urgent', false) || ($link->scope === TelegramLink::TEAM && in_array($event, (array) config('telegram.team_urgent'), true));
 
-        return $this->send($link->chat_id, $link, $event, $text, $buttons, $urgent, $attempt);
+        return $this->send($link->chat_id, $link, $event, $text, $buttons, $urgent, $attempt, $card);
     }
 
     /**
@@ -67,7 +67,7 @@ class TelegramSender
     public const TRIES = 5;
 
     /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
-    protected function send(string $chatId, ?TelegramLink $link, string $event, string $text, array $buttons, bool $urgent, int $attempt): bool
+    protected function send(string $chatId, ?TelegramLink $link, string $event, string $text, array $buttons, bool $urgent, int $attempt, ?string $card = null): bool
     {
         $silent = ! $urgent && SmsManager::quietUntil() !== null;
         $result = $this->telegram->send($chatId, $text, $silent, $buttons);
@@ -84,7 +84,7 @@ class TelegramSender
         $log = new TelegramMessage;
         $log->forceFill([
             'telegram_link_id' => $link?->id, 'chat_id' => $chatId, 'message_id' => is_numeric($result['message_id']) ? (int) $result['message_id'] : null,
-            'event' => $event, 'text' => mb_substr($text, 0, 2000), 'attempt' => $attempt,
+            'event' => $event, 'card' => $card, 'text' => mb_substr($text, 0, 2000), 'attempt' => $attempt,
             'status' => $result['ok'] ? 'sent' : ($retry ? 'retrying' : 'failed'), 'error' => $result['error'] ? mb_substr($result['error'], 0, 250) : null,
         ])->save();
         $this->lastMessage = $log;
@@ -102,7 +102,7 @@ class TelegramSender
             }
         } elseif ($retry) {
             // Busy (too many messages) or not reached: tried again later, waiting longer each time
-            RetryTelegramMessage::dispatch($chatId, $link?->id, $event, $text, $buttons, $urgent, $attempt + 1)
+            RetryTelegramMessage::dispatch($chatId, $link?->id, $event, $text, $buttons, $urgent, $attempt + 1, $card)
                 ->delay(now()->addSeconds(max((int) $result['retry_after'], 15 * 2 ** ($attempt - 1))));
         }
 
@@ -113,14 +113,14 @@ class TelegramSender
     public ?TelegramMessage $lastMessage = null;
 
     /** Another try of a message Telegram could not take before (RetryTelegramMessage). */
-    public function retry(string $chatId, ?int $linkId, string $event, string $text, array $buttons, bool $urgent, int $attempt): bool
+    public function retry(string $chatId, ?int $linkId, string $event, string $text, array $buttons, bool $urgent, int $attempt, ?string $card = null): bool
     {
         $link = $linkId ? TelegramLink::find($linkId) : null;
         if ($linkId && (! $link || ! $link->active)) {
             return false; // switched off meanwhile
         }
 
-        return $this->send($link !== null ? $link->chat_id : $chatId, $link, $event, $text, $buttons, $urgent, $attempt);
+        return $this->send($link !== null ? $link->chat_id : $chatId, $link, $event, $text, $buttons, $urgent, $attempt, $card);
     }
 
     /** Every connection (and the team group setting) follows a group to its new id. */

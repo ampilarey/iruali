@@ -125,8 +125,18 @@
                     <label for="category_id" class="block text-sm font-medium text-gray-700">Category * @include('seller.products._ai_mark', ['field' => 'category_id'])</label>
                     <select id="category_id" name="category_id" required class="{{ $field }}">
                         <option value="">Choose a category</option>
-                        @foreach($categories as $category)
-                            <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>
+                        {{-- Departments, each with its sub-categories under it; a product may sit on the department itself --}}
+                        @foreach($categories as $department)
+                            @if($department->children->isEmpty())
+                                <option value="{{ $department->id }}" @selected(old('category_id', $product->category_id) == $department->id)>{{ $department->localized_name }}</option>
+                            @else
+                                <optgroup label="{{ $department->localized_name }}">
+                                    <option value="{{ $department->id }}" @selected(old('category_id', $product->category_id) == $department->id)>{{ $department->localized_name }} ({{ __('general') }})</option>
+                                    @foreach($department->children as $sub)
+                                        <option value="{{ $sub->id }}" @selected(old('category_id', $product->category_id) == $sub->id)>{{ $sub->localized_name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         @endforeach
                     </select>
                 </div>
@@ -247,8 +257,8 @@
             @include('seller.products._accessories', ['product' => $product])
 
             <div class="fixed inset-x-0 z-40 flex items-center justify-end gap-3 border-t border-gray-200 bg-white px-4 py-3 shadow-[0_-4px_16px_rgba(15,42,58,0.12)] lg:static lg:z-auto lg:border-gray-100 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-4 lg:shadow-none max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]" data-product-save-bar>
-                <a href="{{ route('seller.products.index') }}" class="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</a>
-                <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
+                <a href="{{ route('seller.products.index') }}" class="inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Cancel</a>
+                <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
                     {{ $editing ? 'Save changes' : 'Submit for approval' }}
                 </button>
             </div>

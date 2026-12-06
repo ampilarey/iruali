@@ -35,7 +35,7 @@
                 <option value="active" @selected(request('status') === 'active')>Live</option>
                 <option value="pending" @selected(request('status') === 'pending')>Awaiting approval</option>
             </select>
-            <button class="rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-900">Filter</button>
+            <button class="min-h-11 rounded-lg bg-gray-800 px-4 py-2 text-sm font-medium text-white hover:bg-gray-900">Filter</button>
         </form>
 
         {{-- Bulk edit: the row checkboxes below belong to this form (form="bulk-form") --}}
@@ -47,9 +47,23 @@
                 <option value="stock_set">{{ __('Set stock to') }}</option>
                 <option value="activate">{{ __('Activate') }}</option>
                 <option value="deactivate">{{ __('Deactivate') }}</option>
+                <option value="category">{{ __('Move to category') }}</option>
             </select>
             <input type="number" name="value" step="0.01" aria-label="{{ __('Amount') }}" placeholder="{{ __('e.g. -10 or 5') }}" class="w-32 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" dir="ltr" data-bulk-value>
-            <button class="rounded-lg bg-gray-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-gray-900">{{ __('Preview changes') }}</button>
+            {{-- "Move to category": the same value field holds the category id, through this box (disabled when not in use, so it is not sent) --}}
+            <select aria-label="{{ __('Category') }}" class="hidden max-w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm" data-bulk-category disabled>
+                @foreach(\App\Support\CategoryOptions::grouped() as $department)
+                    @if($department->children->isEmpty())
+                        <option value="{{ $department->id }}">{{ $department->localized_name }}</option>
+                    @else
+                        <optgroup label="{{ $department->localized_name }}">
+                            <option value="{{ $department->id }}">{{ $department->localized_name }} ({{ __('general') }})</option>
+                            @foreach($department->children as $sub)<option value="{{ $sub->id }}">{{ $sub->localized_name }}</option>@endforeach
+                        </optgroup>
+                    @endif
+                @endforeach
+            </select>
+            <button class="min-h-11 rounded-lg bg-gray-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-gray-900">{{ __('Preview changes') }}</button>
             @error('ids')<span class="text-xs text-red-600">{{ $message }}</span>@enderror
             @error('value')<span class="text-xs text-red-600">{{ $message }}</span>@enderror
         </form>
@@ -93,15 +107,16 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right text-sm whitespace-nowrap">
-                                    <a href="{{ route('seller.products.edit', $product) }}" class="font-medium text-primary-600 hover:text-primary-700">Edit</a>
+                                    {{-- Each action a fingertip high on a phone --}}
+                                    <a href="{{ route('seller.products.edit', $product) }}" class="inline-flex min-h-11 items-center px-2 font-medium text-primary-600 hover:text-primary-700">Edit</a>
                                     <form action="{{ route('seller.products.duplicate', $product) }}" method="POST" class="inline">
                                         @csrf
-                                        <button class="ml-3 font-medium text-gray-600 hover:text-gray-800">{{ __('Duplicate') }}</button>
+                                        <button class="inline-flex min-h-11 items-center px-2 font-medium text-gray-600 hover:text-gray-800">{{ __('Duplicate') }}</button>
                                     </form>
                                     <form action="{{ route('seller.products.destroy', $product) }}" method="POST" class="inline" onsubmit="return confirm('Delete this product?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button class="ml-3 font-medium text-red-600 hover:text-red-700">Delete</button>
+                                        <button class="inline-flex min-h-11 items-center px-2 font-medium text-red-600 hover:text-red-700">Delete</button>
                                     </form>
                                 </td>
                             </tr>
@@ -127,13 +142,22 @@
         if (!bar) return;
         var rows = document.querySelectorAll('[data-bulk-row]'), all = document.querySelector('[data-bulk-all]');
         var count = bar.querySelector('[data-bulk-count]'), action = bar.querySelector('[data-bulk-action]'), value = bar.querySelector('[data-bulk-value]');
+        var category = bar.querySelector('[data-bulk-category]');
         function refresh() {
             var n = document.querySelectorAll('[data-bulk-row]:checked').length;
             count.textContent = n;
+            var moving = action.value === 'category';
             var needsValue = action.value === 'price_percent' || action.value === 'stock_set';
             value.classList.toggle('hidden', !needsValue);
             value.required = needsValue;
             value.step = action.value === 'stock_set' ? '1' : '0.01';
+            if (category) {
+                // The category box is the value field when moving: the number box is switched off so only one "value" is sent
+                category.classList.toggle('hidden', !moving);
+                category.disabled = !moving;
+                category.name = moving ? 'value' : '';
+                if (moving) { value.name = ''; } else { value.name = 'value'; }
+            }
         }
         rows.forEach(function (r) { r.addEventListener('change', refresh); });
         if (all) all.addEventListener('change', function () { rows.forEach(function (r) { r.checked = all.checked; }); refresh(); });

@@ -63,11 +63,22 @@ class BulkProductController extends Controller
             'ids.*' => 'integer',
             'action' => ['required', Rule::in(BulkProductService::ACTIONS)],
             'value' => [
-                Rule::requiredIf(in_array($request->action, ['price_percent', 'stock_set'], true)),
+                Rule::requiredIf(in_array($request->action, ['price_percent', 'stock_set', 'category'], true)),
                 'nullable', 'numeric',
-                ...($request->action === 'price_percent' ? ['min:-99', 'max:1000'] : ['integer', 'min:0', 'max:999999']),
+                ...match ($request->action) {
+                    'price_percent' => ['min:-99', 'max:1000'],
+                    // A category on offer: active, and under an active department when it is a sub-category
+                    'category' => ['integer', function (string $attribute, mixed $value, \Closure $fail) {
+                        if (\App\Support\CategoryOptions::label((int) $value) === null) {
+                            $fail(__('Choose a category.'));
+                        }
+                    }],
+                    default => ['integer', 'min:0', 'max:999999'],
+                },
             ],
-        ], [], ['value' => $request->action === 'price_percent' ? __('percentage') : __('stock')]);
+        ], [], ['value' => match ($request->action) {
+            'price_percent' => __('percentage'), 'category' => __('category'), default => __('stock')
+        }]);
     }
 
     /**

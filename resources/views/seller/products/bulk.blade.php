@@ -6,6 +6,7 @@
         'stock_set' => __('Set stock to :n', ['n' => (int) $value]),
         'activate' => __('Activate'),
         'deactivate' => __('Deactivate'),
+        'category' => __('Move to :category', ['category' => \App\Support\CategoryOptions::label((int) $value) ?? '?']),
     ];
 @endphp
 
@@ -21,12 +22,13 @@
             </div>
             <ul class="divide-y divide-gray-100">
                 @foreach($rows as $row)
-                    <li class="flex items-center justify-between gap-4 px-6 py-3 text-sm">
+                    <li class="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
                         <div class="min-w-0">
-                            <p class="font-medium text-gray-900 truncate">{{ $row['product']->name }}</p>
+                            <p class="font-medium text-gray-900">{{ $row['product']->name }}</p>
                             <p class="text-xs text-gray-500" dir="ltr">{{ $row['product']->sku }}</p>
                         </div>
-                        <span class="text-gray-700 text-end whitespace-nowrap" dir="ltr">{{ $row['note'] }}</span>
+                        {{-- The note wraps: a category move ("A › B → C › D") is long on a phone --}}
+                        <span class="text-gray-700 sm:text-end" dir="ltr">{{ $row['note'] }}</span>
                     </li>
                 @endforeach
             </ul>
@@ -37,8 +39,8 @@
                 @foreach($ids as $id)
                     <input type="hidden" name="ids[]" value="{{ $id }}">
                 @endforeach
-                <a href="{{ route('seller.products.index') }}" class="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">{{ __('Cancel') }}</a>
-                <button class="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">{{ __('Apply to :count products', ['count' => count($rows)]) }}</button>
+                <a href="{{ route('seller.products.index') }}" class="inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">{{ __('Cancel') }}</a>
+                <button class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">{{ __('Apply to :count products', ['count' => count($rows)]) }}</button>
             </form>
         </div>
     </div>

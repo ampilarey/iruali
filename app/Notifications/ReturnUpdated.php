@@ -15,7 +15,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class ReturnUpdated extends Notification implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use \App\Notifications\Concerns\RelaysToTelegram, Queueable, SerializesModels;
 
     public function __construct(public ReturnRequest $request)
     {
@@ -23,10 +23,22 @@ class ReturnUpdated extends Notification implements ShouldQueue
         $this->afterCommit();
     }
 
-    public function via(object $notifiable): array
+    protected function baseChannels(object $notifiable): array
     {
         // By SMS too (or instead) for a customer who chose it, or who has only a mobile number
         return $notifiable instanceof \App\Models\User ? $notifiable->notificationChannels('order_updates') : ['mail'];
+    }
+
+    /** The same channels, with Telegram added for a customer who connected it (Account → Notifications). */
+    public function via(object $notifiable): array
+    {
+        return \App\Notifications\Channels\TelegramChannel::with($this->baseChannels($notifiable), $notifiable, 'customer');
+    }
+
+    /** The text message's words when there is one, else the email's subject; with the email's button as the link. */
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->telegramFromMail($this->toMail($notifiable), (string) $this->toSms($notifiable), 'order_updates');
     }
 
     public function toSms(object $notifiable): \App\Services\Sms\SmsText

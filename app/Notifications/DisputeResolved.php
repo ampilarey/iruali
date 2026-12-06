@@ -17,17 +17,29 @@ use Illuminate\Notifications\Notification;
  */
 class DisputeResolved extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use \App\Notifications\Concerns\RelaysToTelegram, Queueable;
 
     public function __construct(public Dispute $dispute) {}
 
-    public function via(object $notifiable): array
+    protected function baseChannels(object $notifiable): array
     {
         if ($notifiable instanceof User && $notifiable->id === $this->dispute->customer_id) {
             return $notifiable->notificationChannels('order_updates');
         }
 
         return ['mail'];
+    }
+
+    /** The same channels, with Telegram added for a customer who connected it (Account → Notifications). */
+    public function via(object $notifiable): array
+    {
+        return \App\Notifications\Channels\TelegramChannel::with($this->baseChannels($notifiable), $notifiable, 'customer');
+    }
+
+    /** The text message's words when there is one, else the email's subject; with the email's button as the link. */
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->telegramFromMail($this->toMail($notifiable), (string) $this->toSms($notifiable), 'order_updates');
     }
 
     public function toMail(object $notifiable): MailMessage

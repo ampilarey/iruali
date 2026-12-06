@@ -65,6 +65,7 @@ class AiBudget
         if (! $to || ! Cache::add('ai-budget-alert:'.now()->format('Y-m'), true, now()->addDays(40))) {
             return;
         }
+        \App\Support\TeamAlerts::send('ai_budget', 'iruali: the listing helper reached its monthly limit (USD '.number_format($this->settings->monthlyLimit(), 2).'). Other shops cannot use it until next month.', route('admin.listing-helper'));
         try {
             Mail::to($to)->send(new AiBudgetReached($this->spentThisMonth(), $this->settings->monthlyLimit()));
         } catch (Throwable $e) {

@@ -60,6 +60,7 @@ class OnboardingService
 
         $seller->forceFill(['onboarding_completed_at' => now()])->save();
         $this->notifyAdmins($seller);
+        \App\Support\TeamAlerts::send('shop_onboarded', 'iruali: '.$seller->shopName().' finished its setup and is ready to sell.', route('admin.sellers'));
 
         return true;
     }

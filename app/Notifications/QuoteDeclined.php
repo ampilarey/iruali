@@ -19,16 +19,28 @@ use Illuminate\Support\Str;
  */
 class QuoteDeclined extends Notification implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use \App\Notifications\Concerns\RelaysToTelegram, Queueable, SerializesModels;
 
     public function __construct(public QuoteRequest $quote)
     {
         $this->afterCommit();
     }
 
-    public function via(object $notifiable): array
+    protected function baseChannels(object $notifiable): array
     {
         return $notifiable instanceof User ? $notifiable->notificationChannels('order_updates') : ['mail'];
+    }
+
+    /** The same channels, with Telegram added for a customer who connected it (Account → Notifications). */
+    public function via(object $notifiable): array
+    {
+        return \App\Notifications\Channels\TelegramChannel::with($this->baseChannels($notifiable), $notifiable, 'customer');
+    }
+
+    /** The text message's words when there is one, else the email's subject; with the email's button as the link. */
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->telegramFromMail($this->toMail($notifiable), (string) $this->toSms($notifiable), 'order_updates');
     }
 
     public function toMail(object $notifiable): MailMessage

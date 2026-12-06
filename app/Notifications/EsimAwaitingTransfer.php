@@ -17,7 +17,7 @@ use Illuminate\Queue\SerializesModels;
  */
 class EsimAwaitingTransfer extends Notification implements ShouldQueue
 {
-    use Queueable, SerializesModels;
+    use \App\Notifications\Concerns\RelaysToTelegram, Queueable, SerializesModels;
 
     public function __construct(public Order $order)
     {
@@ -25,9 +25,21 @@ class EsimAwaitingTransfer extends Notification implements ShouldQueue
     }
 
     /** @return list<string> */
-    public function via(object $notifiable): array
+    protected function baseChannels(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    /** The same channels, with Telegram added for a customer who connected it (Account → Notifications). */
+    public function via(object $notifiable): array
+    {
+        return \App\Notifications\Channels\TelegramChannel::with($this->baseChannels($notifiable), $notifiable, 'customer');
+    }
+
+    /** The text message's words when there is one, else the email's subject; with the email's button as the link. */
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        return $this->telegramFromMail($this->toMail($notifiable), null, 'order_updates');
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -84,7 +84,7 @@ class Assistant
      *
      * @throws AiUnavailable
      */
-    public function search(string $instructions, string $prompt, int $maxSearches = 5, ?User $shop = null, ?int $listingId = null, int $timeout = 45): AiAnswer
+    public function search(string $instructions, string $prompt, int $maxSearches = 5, ?User $shop = null, ?int $listingId = null, int $timeout = 45, ?string $openSite = null): AiAnswer
     {
         $key = $this->settings->key('claude');
         $model = $this->settings->model('claude');
@@ -93,7 +93,7 @@ class Assistant
         }
 
         try {
-            $result = $this->claudeSearch($instructions, $prompt, $maxSearches, $key, $model, $timeout);
+            $result = $this->claudeSearch($instructions, $prompt, $maxSearches, $key, $model, $timeout, $openSite);
         } catch (AiUnavailable $e) {
             $this->record('lookup', 'claude', $model, $shop, $listingId, 0, 0, 0, $e->getMessage());
             throw $e;
@@ -226,8 +226,14 @@ class Assistant
      *
      * @throws AiUnavailable
      */
-    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout): array
+    protected function claudeSearch(string $instructions, string $prompt, int $maxSearches, string $key, string $model, int $timeout, ?string $openSite = null): array
     {
+        $tools = [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches]];
+        if ($openSite !== null && $openSite !== '') {
+            // Lets the assistant open a page of that one site itself (Anthropic fetches it, not this server)
+            $tools[] = ['type' => 'web_fetch_20260209', 'name' => 'web_fetch', 'maxUses' => 2, 'allowedDomains' => [$openSite], 'maxContentTokens' => 40000];
+        }
+
         $messages = [['role' => 'user', 'content' => $prompt]];
         $text = '';
         $in = $out = $searches = 0;
@@ -248,7 +254,7 @@ class Assistant
                     model: $model,
                     system: [['type' => 'text', 'text' => $instructions, 'cacheControl' => ['type' => 'ephemeral']]],
                     outputConfig: ['effort' => 'low'],
-                    tools: [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches]],
+                    tools: $tools,
                     betas: ['server-side-fallback-2026-07-01'],
                     fallbacks: 'default',
                     requestOptions: ['timeout' => (float) $left, 'maxRetries' => 0],
@@ -270,6 +276,8 @@ class Assistant
                             $sources[] = ['url' => (string) $result->url, 'title' => (string) $result->title];
                         }
                     }
+                } elseif ($block->type === 'web_fetch_tool_result' && is_object($block->content) && ($block->content->type ?? null) === 'web_fetch_result') {
+                    $sources[] = ['url' => (string) $block->content->url, 'title' => ''];
                 }
             }
             if ($message->stopReason === 'refusal') {

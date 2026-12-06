@@ -212,6 +212,38 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         $this->assertStringContainsString('couldn\'t read that page', (string) $other->failure);
     }
 
+    public function test_a_refused_pages_photos_are_taken_from_the_addresses_the_assistant_saw(): void
+    {
+        // The shop's site refuses this server, its picture host does not (as Cloudflare-fronted shops do)
+        Http::fake([
+            'blocked.test/*' => Http::response('Robot check', 403, ['Content-Type' => 'text/html']),
+            'cdn.pictures.test/made-up.jpg' => Http::response('', 404),
+            'cdn.pictures.test/*' => Http::response((string) \Illuminate\Http\UploadedFile::fake()->image('photo.png', 800, 800)->get(), 200, ['Content-Type' => 'image/png']),
+        ]);
+        $notes = "The page is for the Philips Steam Iron GC1740. It lists 2000 W of power and a 200 ml water tank. Made in Indonesia.\n\n"
+            ."PHOTO: https://cdn.pictures.test/front.png\nPHOTO: https://cdn.pictures.test/made-up.jpg\nPHOTO: https://cdn.pictures.test/front.png\nPHOTO: http://plain.test/x.png\nPHOTO: https://cdn.pictures.test/side.png";
+        $this->fake->searches = [['text' => $notes, 'sources' => [['url' => 'https://blocked.test/item', 'title' => '']]]];
+        $this->fake->answers = [$this->read(), $this->written()];
+
+        $listing = $this->give(['link' => 'https://blocked.test/item']);
+
+        $this->assertSame(AiListing::READY, $listing->status);
+        $this->assertSame(['blocked.test'], $this->fake->opened, 'the assistant may open that one site itself');
+        $this->assertCount(2, $listing->found['maker_photos'], 'front and side: the repeat, the made-up one and the plain http one are not kept');
+        $this->assertNull($listing->found['no_photos']);
+        $this->assertStringNotContainsString('PHOTO:', $this->fake->sent[0]['messages'][0]['content'][0]['text']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'plain.test'));
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $listing->id]))->assertOk()->assertSee('data-ai-web-photos', false)->assertDontSee('data-ai-no-photos', false);
+
+        // Addresses were given but none could be taken: the form says how many
+        Http::fake(['cdn.gone.test/*' => Http::response('', 404)]);
+        $this->fake->searches = [['text' => str_replace('cdn.pictures.test', 'cdn.gone.test', $notes), 'sources' => [['url' => 'https://blocked.test/item', 'title' => '']]]];
+        $this->fake->answers = [$this->read(), $this->written()];
+        $none = $this->give(['link' => 'https://blocked.test/item']);
+        $this->assertSame('refused', $none->found['no_photos']);
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $none->id]))->assertOk()->assertSee('data-ai-photo-log', false)->assertSee('The page showed 3 pictures');
+    }
+
     public function test_a_link_must_be_a_web_address_and_never_an_inside_one(): void
     {
         $this->actingAs($this->shop)->post(route('seller.products.from-photos.store'), ['mode' => 'link', 'link' => 'not a link'])->assertSessionHasErrors('link');

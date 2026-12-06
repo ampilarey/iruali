@@ -12,7 +12,7 @@
         ? __('The site would not let its page be opened directly, so the product was read another way and no photos could be taken. Upload your own photo as the main image below.')
         : __('No photos could be taken from the page. Upload your own photo as the main image below.') }}
         @php $aiPhotoLog = (array) ($aiFound['photo_log'] ?? []); @endphp
-        @if($aiPhotoLog !== [] && ($aiFound['no_photos'] ?? '') !== 'refused')
+        @if($aiPhotoLog !== [] && (($aiFound['no_photos'] ?? '') !== 'refused' || (int) ($aiPhotoLog['listed'] ?? 0) > 0))
             <span class="mt-1 block text-amber-800" data-ai-photo-log>{{ __('The page showed :listed pictures; :failed could not be downloaded and :small were too small to use.', ['listed' => (int) ($aiPhotoLog['listed'] ?? 0), 'failed' => (int) ($aiPhotoLog['failed'] ?? 0), 'small' => (int) ($aiPhotoLog['small'] ?? 0)]) }}@if(! empty($aiPhotoLog['out_of_time'])) {{ __('The download ran out of time.') }}@endif</span>
         @endif</p>
 @endif

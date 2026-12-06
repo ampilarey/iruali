@@ -113,6 +113,7 @@ class EsimController extends Controller
             'esim_common' => ['nullable', 'string', 'max:600', 'regex:/^\s*([A-Za-z0-9!-]{2,30}\s*(,\s*|$))*$/'],
             'esim_low_balance' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'esim_sale_percent' => ['nullable', 'numeric', 'min:0', 'max:90'],
+            'esim_daily_enabled' => ['sometimes', 'boolean'],
         ], [
             'esim_margins.regex' => 'Write one destination per line, like "IN 30".',
             'esim_featured.regex' => 'Write destination codes separated by commas, like "SA, IN, MY, LK".',
@@ -133,6 +134,7 @@ class EsimController extends Controller
             'esim_common' => implode(',', array_filter(array_map(fn ($c) => strtoupper(trim($c)), explode(',', (string) ($data['esim_common'] ?? ''))))),
             'esim_low_balance' => ($data['esim_low_balance'] ?? null) === null ? '' : (float) $data['esim_low_balance'],
             'esim_sale_percent' => (float) ($data['esim_sale_percent'] ?? 0),
+            'esim_daily_enabled' => $request->boolean('esim_daily_enabled') ? 1 : 0,
         ]);
         Audit::record('settings.esim', null, ['action' => 'settings', 'enabled' => $enable, 'usd_rate' => (float) $data['esim_usd_rate'], 'margin' => (float) $data['esim_margin_percent']]);
 

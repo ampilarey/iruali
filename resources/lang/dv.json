@@ -4046,5 +4046,14 @@
     "Wholesale and quantity prices": "ހޯލްސޭލް އާއި އަދަދަށް ބަލައި އަގު",
     "For a product without variants. With variants, set these on each option below.": "ވޭރިއަންޓް ނެތް ޕްރޮޑަކްޓަކަށް. ވޭރިއަންޓް ހުރިނަމަ، ތިރީގައިވާ ކޮންމެ އޮޕްޝަނެއްގައި މި ތަކެތި ކަނޑައަޅުއްވާ.",
     "This is a wholesale product": "މިއީ ހޯލްސޭލް ޕްރޮޑަކްޓެއް",
-    "A lower price each from a quantity up, for example from 12, MVR 42. Up to three.": "އަދަދެއްގެ މައްޗަށް ކޮންމެއެއްގެ ދަށް އަގެއް، މިސާލަކަށް 12 އިން ފެށިގެން MVR 42. ތިނަކާ ހަމައަށް."
+    "A lower price each from a quantity up, for example from 12, MVR 42. Up to three.": "އަދަދެއްގެ މައްޗަށް ކޮންމެއެއްގެ ދަށް އަގެއް، މިސާލަކަށް 12 އިން ފެށިގެން MVR 42. ތިނަކާ ހަމައަށް.",
+    ":amount a day": "ދުވާލަކު :amount",
+    "a day": "ދުވާލަކު",
+    "from": "ފެށިގެން",
+    "Or a fresh amount every day": "ނުވަތަ ކޮންމެ ދުވަހަކު އާ މިންވަރެއް",
+    "A new amount of data each day, for as many days as you choose: good for long stays.": "ކޮންމެ ދުވަހަކު ޑޭޓާގެ އާ މިންވަރެއް، ހޮއްވަވާ ދުވަސްތަކަށް: ދިގު މުއްދަތަށް ތިއްބަވާ ފަރާތްތަކަށް ރަނގަޅު.",
+    "Only admins see these plans for now: day-pass plans are not on sale yet (Admin → Travel eSIMs).": "މިވަގުތު މި ޕްލޭންތައް ފެންނަނީ އެޑްމިނުންނަށް އެކަނި: ޑޭ-ޕާސް ޕްލޭންތައް އަދި ވިއްކަން ފަށާފައެއް ނުވޭ (Admin → Travel eSIMs).",
+    "then :speed for the rest of the day": "އޭގެ ފަހުން ދުވަހުގެ ބާކީ ބަޔަށް :speed",
+    "until the next day": "އަނެއް ދުވަހާ ހަމައަށް",
+    "How many days": "ކިތައް ދުވަސް"
 }

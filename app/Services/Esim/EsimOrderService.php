@@ -77,28 +77,45 @@ class EsimOrderService
         return ['voucher' => $voucher, 'amount' => $amount];
     }
 
+    /** The most days a day-pass plan is sold for (eSIM Access's own limit). */
+    public const MAX_DAYS = 365;
+
+    /** The numbers of days offered on a day-pass plan. */
+    public const DAY_CHOICES = [1, 2, 3, 4, 5, 6, 7, 10, 14, 15, 20, 21, 25, 30, 45, 60, 90, 120, 180, 270, 365];
+
+    /** Day-pass plans are on sale too (Admin → Travel eSIMs): off until the owner has bought one as a test. */
+    public static function sellingDaily(): bool
+    {
+        return self::selling() && (bool) Setting::get('esim_daily_enabled');
+    }
+
     /**
      * Create the (unpaid) order for one eSIM of this plan. The caller sends the buyer to BML.
      *
      * @param  array{name?: ?string, email?: ?string, phone?: ?string}  $contact  a guest's details
      */
-    public function purchase(?User $buyer, EsimPackage $package, array $contact = [], bool $preview = false, ?string $promoCode = null): EsimOrder
+    public function purchase(?User $buyer, EsimPackage $package, array $contact = [], bool $preview = false, ?string $promoCode = null, int $days = 1): EsimOrder
     {
+        // A day-pass plan is bought for a number of days; a fixed plan has its own
+        $days = $package->isDaily() ? $days : 1;
+        if ($package->isDaily() && ($days < 1 || $days > self::MAX_DAYS || ! (self::sellingDaily() || $preview))) {
+            throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
+        }
         // $preview: an admin's test purchase before selling is switched on
         if (! self::selling() && ! ($preview && EsimAccessClient::configured() && OwnShop::get() !== null)) {
             throw new RuntimeException(__('Travel eSIMs are not on sale right now.'));
         }
-        if (! $package->available || ! $package->enabled || $package->isDaily()) {
+        if (! $package->available || ! $package->enabled) {
             throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
         }
         // iruali's balance at eSIM Access cannot pay for it: not sold (and the team is told), rather than
         // taking the customer's money and refunding it
         $balance = app(EsimCare::class)->balance();
-        if ($balance !== null && $balance < $package->costUsd()) {
+        if ($balance !== null && $balance < $package->costUsd() * $days) {
             app(EsimCare::class)->watchBalance();
             throw new RuntimeException(__('Travel eSIMs are not available right now. Please try again later.'));
         }
-        $price = $this->pricing->price($package);
+        $price = $this->pricing->price($package, $days);
         if ($price <= 0) {
             throw new RuntimeException(__('This plan is no longer available. Please choose another one.'));
         }
@@ -106,7 +123,7 @@ class EsimOrderService
         $list = $price;
         $promo = filled($promoCode) ? $this->promo((string) $promoCode, $price, $buyer) : null;
 
-        return DB::transaction(function () use ($buyer, $package, $contact, $list, $promo) {
+        return DB::transaction(function () use ($buyer, $package, $contact, $list, $promo, $days) {
             $discount = 0.0;
             if ($promo) {
                 // Used up with the row locked, so the last use can't be taken twice
@@ -141,16 +158,17 @@ class EsimOrderService
                 'shipping_country' => 'Maldives',
                 'shipping_phone' => $buyer?->phone ?: ($contact['phone'] ?? null),
             ]);
-            $order->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'price' => $list, 'variant_name' => mb_substr($package->name, 0, 190)]);
+            $order->items()->create(['product_id' => $this->product()->id, 'quantity' => 1, 'price' => $list, 'variant_name' => mb_substr($package->name.($package->isDaily() ? ' × '.trans_choice(':count day|:count days', $days, ['count' => $days]) : ''), 0, 190)]);
 
             $esim = new EsimOrder;
             $esim->forceFill([
                 'order_id' => $order->id, 'user_id' => $buyer?->id,
                 'package_code' => $package->package_code, 'slug' => $package->slug, 'package_name' => $package->name,
                 'location_code' => $package->location_code, 'location_name' => $package->destination?->name,
-                'volume' => $package->volume, 'duration' => $package->duration, 'data_type' => $package->data_type,
+                'volume' => $package->volume, 'duration' => $package->isDaily() ? $days : $package->duration, 'data_type' => $package->data_type,
+                'period_num' => $package->isDaily() ? $days : null,
                 'active_type' => $package->active_type, 'can_top_up' => $package->canTopUp(),
-                'price' => $price, 'cost_units' => $package->price, 'usd_rate' => EsimPricing::usdRate(), 'cost' => $this->pricing->cost($package),
+                'price' => $price, 'cost_units' => $package->price * $days, 'usd_rate' => EsimPricing::usdRate(), 'cost' => $this->pricing->cost($package, $days),
                 'transaction_id' => 'IR'.$order->id.'-'.Str::upper(Str::random(10)),
                 'status' => EsimOrder::AWAITING_PAYMENT,
             ])->save();

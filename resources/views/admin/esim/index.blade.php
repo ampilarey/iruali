@@ -78,6 +78,14 @@
                         <textarea id="esim_common" name="esim_common" rows="2" dir="ltr" class="{{ $field }}">{{ old('esim_common', $common) }}</textarea>
                         <p class="mt-1 text-xs text-gray-500">Where "All destinations" starts, before "Show all": codes in order, separated by commas. Destinations shown first are skipped there (they are already cards above). Leave empty for the usual list.</p></div>
                 </div>
+                <div class="rounded-lg border border-gray-200 p-3" data-esim-daily-switch>
+                    <label class="flex items-start gap-2 font-medium text-gray-800">
+                        <input type="hidden" name="esim_daily_enabled" value="0">
+                        <input type="checkbox" name="esim_daily_enabled" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @checked(old('esim_daily_enabled', \App\Models\Setting::get('esim_daily_enabled')))>
+                        <span>Sell day-pass plans too
+                            <span class="block text-xs font-normal text-gray-500">A fresh amount of data each day, for the number of days the customer picks (up to 365). Leave this off until you have bought one yourself: while it is off, only admins see these plans on a destination's page, marked as a test. iruali pays eSIM Access one day's price times the days, and eSIM Access refuses the order if it would charge anything else.</span></span>
+                    </label>
+                </div>
                 <div class="max-w-xs"><label for="esim_sale_percent" class="block font-medium text-gray-700">Sale: % off every plan</label>
                     <input id="esim_sale_percent" name="esim_sale_percent" type="number" step="1" min="0" max="90" value="{{ old('esim_sale_percent', $sale) }}" class="{{ $field }}">
                     @if(\App\Services\Esim\EsimPricing::saleEatsMargin())

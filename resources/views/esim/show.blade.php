@@ -76,6 +76,40 @@
                 @endforeach
             </div>
             @error('package')<p class="mt-2 text-sm text-danger">{{ $message }}</p>@enderror
+            @if($daily->isNotEmpty())
+                {{-- Day-pass plans: a fresh amount each day for the days picked. Each plan carries its price for every
+                     choice of days, worked out here, so the page does no arithmetic of its own --}}
+                <div class="mt-6 border-t border-gray-200 pt-4" data-esim-daily>
+                    <h3 class="text-base font-semibold text-dark">{{ __('Or a fresh amount every day') }}</h3>
+                    <p class="text-sm text-gray-500">{{ __('A new amount of data each day, for as many days as you choose: good for long stays.') }}</p>
+                    @if($dailyPreview)<p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-esim-daily-preview>{{ __('Only admins see these plans for now: day-pass plans are not on sale yet (Admin → Travel eSIMs).') }}</p>@endif
+                    <div class="mt-3 space-y-2">
+                        @foreach($daily as $package)
+                            @php
+                                $prices = collect(\App\Services\Esim\EsimOrderService::DAY_CHOICES)->mapWithKeys(fn (int $d) => [$d => Money::format($pricing->price($package, $d))])->all();
+                                $after = $package->fup_policy ? __('then :speed for the rest of the day', ['speed' => $package->fup_policy]) : __('until the next day');
+                            @endphp
+                            <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-3 hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-primary/5" data-esim-daily-plan
+                                data-prices="{{ json_encode($prices) }}" data-label="{{ __(':amount a day', ['amount' => $package->dataLabel()]) }}" data-note="{{ ($package->speed ? $package->speed.' · ' : '').$after }}">
+                                <input type="radio" name="package" value="{{ $package->id }}" class="h-5 w-5 text-primary focus:ring-primary" @checked($chosen === $package->id) required>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold text-dark"><bdi dir="ltr">{{ $package->dataLabel() }}</bdi> <span class="font-normal text-gray-600">{{ __('a day') }}</span></span>
+                                    <span class="block text-xs text-gray-500">@if($package->speed)<span dir="ltr">{{ $package->speed }}</span> · @endif{{ $after }}</span>
+                                </span>
+                                <span class="shrink-0 text-end text-sm text-gray-600">{{ __('from') }} <span class="block font-bold text-dark">{{ $prices[1] }}</span>{{ __('a day') }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <label for="esim-days" class="mt-3 block text-sm font-medium text-gray-700">{{ __('How many days') }}</label>
+                    <select id="esim-days" name="days" class="mt-1 block min-h-11 w-full rounded-lg border border-gray-300 px-3 py-2 sm:w-56" data-esim-days>
+                        @foreach(\App\Services\Esim\EsimOrderService::DAY_CHOICES as $d)
+                            <option value="{{ $d }}" @selected((int) old('days', 7) === $d)>{{ trans_choice(':count day|:count days', $d, ['count' => $d]) }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-2 hidden rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-dark" data-esim-daily-total aria-live="polite"></p>
+                    @error('days')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
+                </div>
+            @endif
         </section>
 
         <section class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6 text-sm text-gray-700 space-y-2">
@@ -223,6 +257,34 @@
 </script>
 <script @nonce>
 (function () {
+    // Day-pass plans: picking one, or the days, shows its total (each plan carries its price per number of days)
+    var box = document.querySelector('[data-esim-daily]');
+    if (!box) return;
+    var days = box.querySelector('[data-esim-days]'), total = box.querySelector('[data-esim-daily-total]');
+    var picker = document.querySelector('[data-esim-picker]');
+    function draw() {
+        var radio = box.querySelector('input[name="package"]:checked');
+        total.classList.toggle('hidden', !radio);
+        if (picker) picker.querySelectorAll('[data-esim-step]').forEach(function (step) { step.classList.toggle('opacity-50', !!radio); });
+        if (!radio) return;
+        var plan = radio.closest('[data-esim-daily-plan]'), prices = JSON.parse(plan.dataset.prices || '{}');
+        var price = prices[days.value] || '', length = days.options[days.selectedIndex].textContent.trim();
+        total.textContent = '\u2066' + plan.dataset.label + '\u2069 · ' + length + ' · ' + price;
+        // The dark "Your plan" box above follows too
+        var sum = function (key, text) { var el = picker && picker.querySelector('[data-esim-sum="' + key + '"]'); if (el) el.textContent = text; };
+        sum('price', price); sum('was', ''); sum('off', '');
+        var off = picker && picker.querySelector('[data-esim-sum="off"]');
+        if (off) off.classList.add('hidden');
+        sum('plan', '\u2066' + plan.dataset.label + '\u2069 · ' + length); sum('net', ''); sum('note', plan.dataset.note || '');
+    }
+    box.addEventListener('change', draw);
+    // A fixed plan picked above unticks the day pass (the radios share a name)
+    document.addEventListener('esim:plan', function () { window.setTimeout(draw, 0); });
+    draw();
+})();
+</script>
+<script @nonce>
+(function () {
     // The email is the way back to the eSIM: read it back, and catch the usual slips in the well-known domains
     var input = document.getElementById('esim-email'), check = document.querySelector('[data-esim-email-check]');
     if (!input || !check) return;
@@ -284,7 +346,7 @@
         if (!input.value.trim() || !chosen) return;
         button.disabled = true;
         fetch(box.dataset.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ? token.value : '' },
-            body: JSON.stringify({ package: chosen.value, promo: input.value.trim() }) })
+            body: JSON.stringify({ package: chosen.value, promo: input.value.trim(), days: (document.querySelector('[data-esim-days]') || {}).value || null }) })
             .then(function (r) { return r.json().then(function (j) { return j; }); })
             .then(function (j) { say((j.message || '') + (j.ok ? ' ' + j.total : ''), !!j.ok); })
             .catch(function () { say('', false); })

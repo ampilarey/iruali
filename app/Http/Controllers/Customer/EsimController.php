@@ -33,6 +33,12 @@ class EsimController extends Controller
         return EsimOrderService::selling() || ($request->user()?->isAdmin() && EsimAccessClient::configured() && OwnShop::get() !== null);
     }
 
+    /** Day-pass plans are offered: on sale, or an admin looking before the switch is on. */
+    protected function daily(Request $request): bool
+    {
+        return EsimOrderService::sellingDaily() || (bool) $request->user()?->isAdmin();
+    }
+
     public function index(Request $request)
     {
         abort_unless($this->open($request), 404);
@@ -46,7 +52,8 @@ class EsimController extends Controller
 
         return view('esim.index', [
             'featured' => $featured,
-            'regions' => $locations->where('type', 2)->values(),
+            // Global plans first, then the regions covering the most countries
+            'regions' => $locations->where('type', 2)->sortBy(fn (EsimLocation $l) => [str_starts_with($l->code, 'GL-') ? 0 : 1, -count((array) $l->countries), $l->name])->values(),
             'countries' => $locations->where('type', 1)->values(),
             'preview' => ! EsimOrderService::selling(),
         ]);
@@ -58,10 +65,14 @@ class EsimController extends Controller
         $location = EsimLocation::where('code', strtoupper($code))->where('available', true)->firstOrFail();
         $packages = EsimPackage::sellable()->where('location_code', $location->code)->where('data_type', 1)->orderBy('volume')->orderBy('duration')->get();
         abort_if($packages->isEmpty(), 404);
+        // Day-pass plans (a fresh amount each day), when they are on sale or an admin is trying one
+        $daily = $this->daily($request) ? EsimPackage::sellable()->where('location_code', $location->code)->where('data_type', '!=', 1)->orderBy('volume')->orderBy('price')->get() : collect();
 
         return view('esim.show', [
             'location' => $location,
             'packages' => $packages,
+            'daily' => $daily,
+            'dailyPreview' => $daily->isNotEmpty() && ! EsimOrderService::sellingDaily(),
             'pricing' => $pricing,
             'payWith' => EsimOrderService::payWith(),
             'preview' => ! EsimOrderService::selling(),
@@ -73,9 +84,10 @@ class EsimController extends Controller
     public function promo(Request $request, string $code, EsimOrderService $esims, EsimPricing $pricing)
     {
         abort_unless($this->open($request), 404);
-        $data = $request->validate(['package' => ['required', 'integer'], 'promo' => ['required', 'string', 'max:50']]);
-        $package = EsimPackage::sellable()->where('location_code', strtoupper($code))->whereKey($data['package'])->where('data_type', 1)->firstOrFail();
-        $price = $pricing->price($package);
+        $data = $request->validate(['package' => ['required', 'integer'], 'promo' => ['required', 'string', 'max:50'], 'days' => ['nullable', 'integer', 'min:1', 'max:'.EsimOrderService::MAX_DAYS]]);
+        $package = EsimPackage::sellable()->where('location_code', strtoupper($code))->whereKey($data['package'])->firstOrFail();
+        abort_if($package->isDaily() && ! $this->daily($request), 404);
+        $price = $pricing->price($package, $package->isDaily() ? (int) ($data['days'] ?? 1) : 1);
         try {
             $promo = $esims->promo($data['promo'], $price, $request->user());
         } catch (RuntimeException $e) {
@@ -103,6 +115,7 @@ class EsimController extends Controller
             'no_mv_number' => ['nullable', 'boolean'],
             'phone' => [$guest && ! $request->boolean('no_mv_number') ? 'required' : 'nullable', 'string', 'max:20', 'regex:/^[0-9+ ]{7,20}$/'],
             'promo' => ['nullable', 'string', 'max:50'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:'.EsimOrderService::MAX_DAYS], // of a day-pass plan
             'confirm_contact' => $guest ? ['accepted'] : ['nullable'],
             'agree' => ['accepted'],
         ], [
@@ -135,7 +148,7 @@ class EsimController extends Controller
 
         try {
             // A signed-in customer with no email on the account buys as that account, with the email kept on the order
-            $esim = $esims->purchase($request->user(), $package, ['name' => $data['name'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null], $request->user()?->isAdmin() ?? false, $data['promo'] ?? null);
+            $esim = $esims->purchase($request->user(), $package, ['name' => $data['name'] ?? null, 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null], $request->user()?->isAdmin() ?? false, $data['promo'] ?? null, (int) ($data['days'] ?? 1));
         } catch (RuntimeException $e) {
             return back()->withErrors([filled($data['promo'] ?? null) && $this->isPromoProblem($e) ? 'promo' : 'package' => $e->getMessage()])->withInput();
         }

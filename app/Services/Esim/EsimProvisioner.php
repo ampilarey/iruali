@@ -121,8 +121,16 @@ class EsimProvisioner
     protected function placeOrder(EsimOrder $esim): bool
     {
         try {
-            $orderNo = $this->client->order($esim->transaction_id, $esim->slug ?: $esim->package_code, $esim->cost_units);
+            $days = $esim->period_num ? (int) $esim->period_num : null;
+            // cost_units is the whole cost: for a day pass, one day's price times the days
+            $orderNo = $this->client->order($esim->transaction_id, $esim->slug ?: $esim->package_code, $days ? intdiv((int) $esim->cost_units, $days) : (int) $esim->cost_units, $days);
         } catch (EsimAccessException $e) {
+            if ($days && $e->is(...EsimAccessException::PRICE_CHANGED)) {
+                // Not bought again at another price: the day's price times the days is all iruali offers to pay
+                $this->fail($esim, 'eSIM Access refused the price of this day-pass plan ('.$days.' days at the listed daily price). Nothing was bought.');
+
+                return false;
+            }
             if ($e->is(...EsimAccessException::PRICE_CHANGED)) {
                 return $this->repriced($esim);
             }

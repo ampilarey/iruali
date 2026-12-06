@@ -23,9 +23,12 @@ Step 3, as built:
 - **Admin → Travel eSIMs:** the eSIMs sold with status, price and cost, this month's sales, cost and
   profit, "Check" and "Cancel and refund".
 
-**Not built: daily plans** (a fresh amount each day). How eSIM Access charges for them (per day, with a
-discount by length) could not be confirmed from its documentation, and a wrong cost would mean selling
-at a loss; to be done after one is bought by hand in the eSIM Access console and its charge checked.
+**Day-pass plans** (a fresh amount each day, for the days the customer picks from a list up to 365) are built
+behind their own switch, "Sell day-pass plans too" in Admin → Travel eSIMs, off at first. While it is off
+only admins see them on a destination's page, marked as a test, and can buy one. How eSIM Access charges for
+them could not be confirmed from its documentation, so iruali offers it one day's price times the days
+(`periodNum` and the amount on `esim/order`); eSIM Access checks that amount, and an order it refuses is
+failed and refunded, never bought at another price. The owner buys one as a test before switching it on.
 Also not built: the wallet and points on eSIMs; eSIMs with a phone number; a second wholesaler.
 
 Added after step 3 (2026-12-02), from the owner's use of the live site and a comparison with dhas.mv:
@@ -63,7 +66,7 @@ shaped around a second real API once the owner has an account with one.
 Earlier note: selling was off until the owner had made a test purchase (an admin can open `/esim` and buy while it is off).
 
 Built differently from this plan in step 2:
-- Only **fixed-data plans** are sold. Daily plans (a fresh amount each day) come with step 3.
+- **Fixed-data plans** are sold, and day-pass plans once their switch is on (above).
 - **Bank transfer while the card gateway is off.** `EsimOrderService::payWith()`: by card when BML is on
   (the eSIM arrives within a minute); otherwise, when bank transfer is on (Admin → Settings → Payment
   methods), the order page shows iruali's account and takes the slip, and the eSIM is bought from eSIM

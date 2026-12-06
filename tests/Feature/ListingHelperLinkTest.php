@@ -26,11 +26,44 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
             .'<body><nav>Home Irons Kettles</nav><h1>Philips Steam Iron GC1740</h1><table><tr><td>Power</td><td>2000 W</td></tr><tr><td>Water tank</td><td>200 ml</td></tr></table><p>Free delivery over $50</p></body></html>';
     }
 
+    /** A picture of its own for each address: a pattern of dark squares drawn from the address. */
+    protected function picture(string $from, int $side = 800): string
+    {
+        $image = imagecreatetruecolor($side, $side);
+        imagefill($image, 0, 0, (int) imagecolorallocate($image, 255, 255, 255));
+        $dark = (int) imagecolorallocate($image, 20, 20, 20);
+        $cell = intdiv($side, 8);
+        foreach (str_split(md5($from)) as $n => $hex) {
+            if (hexdec($hex) > 7) {
+                imagefilledrectangle($image, ($n % 8) * $cell, intdiv($n, 8) * $cell * 2, ($n % 8 + 1) * $cell - 1, (intdiv($n, 8) * 2 + 2) * $cell - 1, $dark);
+            }
+        }
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+
+    public function test_one_picture_listed_at_two_sizes_is_offered_once(): void
+    {
+        Http::fake([
+            'www.philips.test/gc1740' => Http::response($this->page(), 200, ['Content-Type' => 'text/html']),
+            'www.philips.test/img/a.png' => Http::response($this->picture('front', 1000), 200, ['Content-Type' => 'image/png']),
+            'www.philips.test/img/b.png' => Http::response($this->picture('front', 500), 200, ['Content-Type' => 'image/png']),
+        ]);
+        $this->fake->answers = [$this->read(), $this->written()];
+
+        $listing = $this->give();
+
+        $this->assertCount(1, $listing->found['maker_photos']);
+        $this->assertCount(1, array_filter(\Illuminate\Support\Facades\Storage::disk('public')->files('products'), fn ($file) => str_ends_with($file, '.png')), 'the smaller copy is deleted');
+    }
+
     protected function fakeSite(): void
     {
         Http::fake([
             'www.philips.test/gc1740' => Http::response($this->page(), 200, ['Content-Type' => 'text/html']),
-            'www.philips.test/img/*' => Http::response((string) \Illuminate\Http\UploadedFile::fake()->image('photo.png', 800, 800)->get(), 200, ['Content-Type' => 'image/png']),
+            'www.philips.test/img/*' => fn ($request) => Http::response($this->picture($request->url()), 200, ['Content-Type' => 'image/png']),
             '*' => Http::response('', 404),
         ]);
     }
@@ -146,7 +179,6 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
     public function test_photos_the_page_only_shows_are_found_and_small_or_marked_ones_are_left_out(): void
     {
         // No photos in the page's published product data: only img tags, one loaded late, with a logo and a thumbnail
-        $big = (string) \Illuminate\Http\UploadedFile::fake()->image('big.png', 800, 800)->get();
         $small = (string) \Illuminate\Http\UploadedFile::fake()->image('small.png', 120, 120)->get();
         $page = '<html><head><title>GC1740 Steam iron</title></head><body><img src="/assets/logo.png"><h1>Philips Steam Iron GC1740</h1>'
             .'<img src="/media/front.png"><img src="data:image/gif;base64,R0lGOD" data-src="/media/side.png"><img src="/media/thumb.png" width="80"><img src="/media/tiny.png">'
@@ -154,7 +186,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         Http::fake([
             'www.philips.test/gc1740' => Http::response($page, 200, ['Content-Type' => 'text/html']),
             'www.philips.test/media/tiny.png' => Http::response($small, 200, ['Content-Type' => 'image/png']),
-            'www.philips.test/media/*' => Http::response($big, 200, ['Content-Type' => 'image/png']),
+            'www.philips.test/media/*' => fn ($request) => Http::response($this->picture($request->url()), 200, ['Content-Type' => 'image/png']),
             '*' => Http::response('', 404),
         ]);
         $this->fake->answers = [$this->read(), $this->written()];
@@ -218,7 +250,7 @@ class ListingHelperLinkTest extends ListingHelperLookupTest
         Http::fake([
             'blocked.test/*' => Http::response('Robot check', 403, ['Content-Type' => 'text/html']),
             'cdn.pictures.test/made-up.jpg' => Http::response('', 404),
-            'cdn.pictures.test/*' => Http::response((string) \Illuminate\Http\UploadedFile::fake()->image('photo.png', 800, 800)->get(), 200, ['Content-Type' => 'image/png']),
+            'cdn.pictures.test/*' => fn ($request) => Http::response($this->picture($request->url()), 200, ['Content-Type' => 'image/png']),
         ]);
         $notes = "The page is for the Philips Steam Iron GC1740. It lists 2000 W of power and a 200 ml water tank. Made in Indonesia.\n\n"
             ."PHOTO: https://cdn.pictures.test/front.png\nPHOTO: https://cdn.pictures.test/made-up.jpg\nPHOTO: https://cdn.pictures.test/front.png\nPHOTO: http://plain.test/x.png\nPHOTO: https://cdn.pictures.test/side.png";

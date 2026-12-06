@@ -199,6 +199,49 @@
                 </div>
             </details>
 
+            {{-- A product without variants: wholesale, a minimum quantity and quantity prices (App\Support\QuantityPrices); a variant has its own in its row --}}
+            @php $small = 'block w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary-500 focus:ring-primary-500'; $plainSteps = \App\Support\QuantityPrices::clean($product->wholesale_pricing); @endphp
+            <fieldset class="rounded-lg border border-gray-200 p-4 space-y-3 {{ old('has_variants', $product->has_variants) ? 'hidden' : '' }}" data-quantity-fieldset>
+                <input type="hidden" name="quantity_form" value="1">
+                <legend class="px-1 text-base font-semibold text-gray-900">{{ __('Wholesale and quantity prices') }}</legend>
+                <p class="text-xs text-gray-500">{{ __('For a product without variants. With variants, set these on each option below.') }}</p>
+                <label class="flex items-center gap-2 text-sm text-gray-800">
+                    <input type="hidden" name="wholesale" value="0">
+                    <input type="checkbox" name="wholesale" value="1" class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" @checked(old('wholesale', $product->wholesale))>
+                    {{ __('This is a wholesale product') }}
+                </label>
+                <label class="block text-sm text-gray-700">{{ __('Sold from (quantity)') }}
+                    <input type="number" name="min_quantity" value="{{ old('min_quantity', (int) $product->min_quantity > 1 ? $product->min_quantity : '') }}" min="1" max="999" placeholder="1" class="{{ $small }} mt-1 w-24" dir="ltr">
+                </label>
+                @error('min_quantity')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                <div class="text-sm text-gray-700">
+                    <p class="font-medium">{{ __('Quantity prices') }}</p>
+                    <p class="text-xs text-gray-500">{{ __('A lower price each from a quantity up, for example from 12, MVR 42. Up to three.') }}</p>
+                    <div class="mt-1 space-y-1">
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="quantity_prices[0][min_qty]" value="{{ old('quantity_prices.0.min_qty', $plainSteps[0]['min_qty'] ?? '') }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="quantity_prices[0][price]" value="{{ old('quantity_prices.0.price', $plainSteps[0]['price'] ?? '') }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="quantity_prices[1][min_qty]" value="{{ old('quantity_prices.1.min_qty', $plainSteps[1]['min_qty'] ?? '') }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="quantity_prices[1][price]" value="{{ old('quantity_prices.1.price', $plainSteps[1]['price'] ?? '') }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                                        <div class="flex items-center gap-1">
+                                            <span class="shrink-0">{{ __('From') }}</span>
+                                            <input type="number" name="quantity_prices[2][min_qty]" value="{{ old('quantity_prices.2.min_qty', $plainSteps[2]['min_qty'] ?? '') }}" min="2" max="999" aria-label="{{ __('From quantity') }}" class="{{ $small }} w-16" dir="ltr">
+                                            <span class="shrink-0">{{ __('MVR') }}</span>
+                                            <input type="number" name="quantity_prices[2][price]" value="{{ old('quantity_prices.2.price', $plainSteps[2]['price'] ?? '') }}" step="0.01" min="0.01" aria-label="{{ __('Price each') }}" class="{{ $small }} w-24" dir="ltr">
+                                        </div>
+                    </div>
+                    @error('quantity_prices.*.price')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+            </fieldset>
+
+
             @include('seller.products._variants', ['product' => $product, 'variants' => $variants])
 
             @include('seller.products._accessories', ['product' => $product])

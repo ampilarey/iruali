@@ -97,7 +97,14 @@ class CartController extends Controller
 
         // An option with a smallest amount (App\Support\StockUnits): the line must hold at least that
         if ($variant && $inCart + (int) $request->quantity < $variant->minimumQuantity()) {
-            NotificationService::error(__('The smallest amount of this option is :amount.', ['amount' => \App\Support\StockUnits::amount($variant->minimumQuantity() * max(1, (int) $variant->units), $product->stock_unit)]));
+            NotificationService::error($variant->isTypedAmount()
+                ? __('The smallest amount of this option is :amount.', ['amount' => \App\Support\StockUnits::amount($variant->minimumQuantity() * max(1, (int) $variant->units), $product->stock_unit)])
+                : __('This is sold from :count.', ['count' => $variant->minimumQuantity()]));
+
+            return back();
+        }
+        if (! $variant && $inCart + (int) $request->quantity < $product->minimumQuantity()) {
+            NotificationService::error(__('This is sold from :count.', ['count' => $product->minimumQuantity()]));
 
             return back();
         }
@@ -129,7 +136,7 @@ class CartController extends Controller
         foreach (Product::whereIn('id', $data['product_ids'])->get() as $product) {
             $inCart = (int) $cart->items()->where('product_id', $product->id)->sum('quantity');
             // Products sold in variants need an option picked on their own page
-            if ($product->is_active && ! $product->has_variants && $product->stock_quantity > $inCart && ! $product->seller?->isOnHoliday()) {
+            if ($product->is_active && ! $product->has_variants && $product->minimumQuantity() <= 1 && $product->stock_quantity > $inCart && ! $product->seller?->isOnHoliday()) {
                 $this->cartService->addToCart($product->id, 1);
                 $added++;
             }
@@ -154,8 +161,9 @@ class CartController extends Controller
         ]);
 
         $quantity = min((int) $request->quantity, max(1, $item->availableStock()));
-        if ($item->variant && ! $item->quote_request_id) {
-            $quantity = max($quantity, $item->variant->minimumQuantity()); // never under the option's smallest amount
+        if (! $item->quote_request_id) {
+            // Never under the smallest amount of the option, or of a product without options
+            $quantity = max($quantity, $item->variant ? $item->variant->minimumQuantity() : (int) $item->product?->minimumQuantity());
         }
         $this->cartService->updateCartItem($item, $quantity);
 

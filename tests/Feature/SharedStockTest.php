@@ -295,7 +295,7 @@ class SharedStockTest extends TestCase
         $result = app(OrderService::class)->createOrderFromCart($this->customer, $this->shipping());
         $this->assertTrue($result['success'], $result['message'] ?? '');
         $this->assertSame(2000 - 350, (int) $product->fresh()->stock_quantity);
-        $this->assertSame('per 50 g', $result['order']->items()->sole()->variant_name);
+        $this->assertSame('350 g (7 × 50 g)', $result['order']->items()->sole()->variant_name);
     }
 
     public function test_a_wholesale_option_labels_the_product_is_filtered_for_and_has_a_minimum_quantity(): void
@@ -338,5 +338,62 @@ class SharedStockTest extends TestCase
         $this->assertFalse((bool) $this->product->fresh()->has_wholesale);
         $this->assertSame(1, $this->box->fresh()->minimumQuantity());
         $this->assertFalse((bool) $retail->fresh()->has_wholesale);
+    }
+
+    public function test_quantity_prices_lower_the_price_each_from_a_quantity_up(): void
+    {
+        $this->shop->forceFill(['auto_approve_listings' => true])->save();
+        $category = Category::factory()->create(['status' => 'active']);
+
+        // A product without variants: wholesale, sold from 6, MVR 50 each, 42 from 12 and 38 from 48
+        $this->actingAs($this->shop)->get(route('seller.products.create'))->assertOk()->assertSee('data-quantity-fieldset', false)->assertSee('name="quantity_prices[0][min_qty]"', false);
+        $this->post(route('seller.products.store'), [
+            'name_en' => 'Incense cone', 'sku' => 'CONE', 'category_id' => $category->id, 'price' => 50, 'stock_quantity' => 500,
+            'quantity_form' => 1, 'wholesale' => 1, 'min_quantity' => 6,
+            'quantity_prices' => [['min_qty' => 48, 'price' => 38], ['min_qty' => 12, 'price' => 42], ['min_qty' => '', 'price' => '']],
+        ])->assertSessionHasNoErrors();
+        $cone = Product::where('sku', 'CONE')->sole();
+        $cone->forceFill(['is_active' => true, 'approved_at' => now()])->save();
+        $this->assertEquals([['min_qty' => 12, 'price' => 42.0], ['min_qty' => 48, 'price' => 38.0]], $cone->wholesale_pricing);
+        $this->assertTrue((bool) $cone->fresh()->has_wholesale);
+        $this->assertSame(6, $cone->minimumQuantity());
+        auth()->logout();
+
+        $this->get(route('products.show', $cone))->assertOk()->assertSee('data-quantity-note', false)->assertSee('Sold from 6')->assertSee('12+ MVR 42.00 each')->assertSee('name="quantity" type="number" inputmode="numeric" min="6"', false);
+        $this->get(route('products.index', ['wholesale' => 1]))->assertOk()->assertSee('Incense cone');
+
+        $this->actingAs($this->customer)->post(route('cart.add'), ['product_id' => $cone->id, 'quantity' => 5])->assertRedirect();
+        $this->assertSame(0, CartItem::where('product_id', $cone->id)->count(), 'under the minimum');
+        $this->post(route('cart.add'), ['product_id' => $cone->id, 'quantity' => 6])->assertRedirect(route('cart'));
+        $line = CartItem::where('product_id', $cone->id)->sole();
+        $this->assertSame(50.0, $line->unit_price);
+        $this->put(route('cart.update', $line), ['quantity' => 12]);
+        $this->assertSame(42.0, $line->fresh()->unit_price);
+        $this->assertSame(504.0, (float) $line->fresh()->subtotal);
+        $this->put(route('cart.update', $line), ['quantity' => 50]);
+        $this->assertSame(38.0, $line->fresh()->unit_price);
+        $this->put(route('cart.update', $line), ['quantity' => 1]);
+        $this->assertSame(6, $line->fresh()->quantity, 'the cart never goes under the minimum');
+        $this->put(route('cart.update', $line), ['quantity' => 12]);
+
+        // A price under a step still wins: a step never raises what a line pays
+        $this->assertSame(40.0, \App\Support\QuantityPrices::priceFor($cone->wholesale_pricing, 12, 40.0));
+        $this->assertSame(50.0, \App\Support\QuantityPrices::priceFor($cone->wholesale_pricing, 11, 50.0));
+
+        // The order is made at the quantity's price
+        $this->product = $cone;
+        $result = app(OrderService::class)->createOrderFromCart($this->customer, $this->shipping());
+        $this->assertTrue($result['success'], $result['message'] ?? '');
+        $this->assertSame(42.0, (float) $result['order']->items()->sole()->price);
+        $this->assertEquals(12 * 42 + $result['order']->shipping_amount, $result['order']->total_amount);
+
+        // On an option: the box is MVR 200, and 180 each from 5 boxes
+        $this->box->update(['price_tiers' => [['min_qty' => 5, 'price' => 180]]]);
+        $this->product = Product::find($this->box->product_id);
+        $this->product->update(['stock_quantity' => 240]);
+        $cart = $this->cartWith([[$this->box, 5]]);
+        $this->assertSame(180.0, $cart->items()->sole()->unit_price);
+        $cart->items()->sole()->update(['quantity' => 4]);
+        $this->assertSame(200.0, $cart->items()->sole()->unit_price);
     }
 }

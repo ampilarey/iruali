@@ -44,14 +44,14 @@ class ProductReviewService
     /** The product columns a change to which needs review (the seller form's fields, plus sale_price from CSV). */
     public const REVIEWED = [
         'name', 'description', 'sku', 'category_id', 'price', 'compare_price', 'sale_price', 'flash_sale_ends_at',
-        'has_variants', 'shared_stock', 'stock_unit', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
+        'has_variants', 'shared_stock', 'stock_unit', 'wholesale', 'min_quantity', 'wholesale_pricing', 'brand', 'weight', 'delivery_surcharge', 'video_provider', 'video_id',
         'preorder_enabled', 'preorder_ship_date', 'preorder_limit', 'preorder_note', 'preorder_closes_on', 'quote_min_quantity',
         'preorder_lead_days', 'preorder_deposit_type', 'preorder_deposit_value', 'preorder_confirm_first', 'preorder_balance_days', 'preorder_late_days', 'source_url',
         'specs', 'highlights', 'in_the_box', 'extra_videos',
     ];
 
     /** The variant fields a change to which needs review (stock and its alert level do not). */
-    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image', 'units', 'typed_amount', 'min_quantity', 'wholesale'];
+    public const REVIEWED_VARIANT = ['id', 'attributes', 'sku', 'price', 'is_active', 'image', 'units', 'typed_amount', 'min_quantity', 'wholesale', 'price_tiers'];
 
     public function __construct(protected ProductEditService $editor, protected MultiBuyService $multibuy) {}
 
@@ -226,6 +226,7 @@ class ProductReviewService
                     ? max(1, filled($row['smallest'] ?? null) ? (int) ceil((int) $row['smallest'] / max(1, (int) ($row['units'] ?? 1))) : (int) ($row['min_quantity'] ?? 1))
                     : ((int) ($row['min_quantity'] ?? 0) > 1 ? (int) $row['min_quantity'] : null),
                 'wholesale' => ! empty($row['wholesale']),
+                'price_tiers' => $typed ? [] : \App\Support\QuantityPrices::clean($row['price_tiers'] ?? []),
                 'stock_quantity' => (int) ($row['stock_quantity'] ?? 0),
                 'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
             ];
@@ -314,6 +315,7 @@ class ProductReviewService
                 'typed_amount' => $v->isTypedAmount(),
                 'min_quantity' => $v->isTypedAmount() ? $v->minimumQuantity() : ((int) $v->min_quantity > 1 ? (int) $v->min_quantity : null),
                 'wholesale' => (bool) $v->wholesale,
+                'price_tiers' => \App\Support\QuantityPrices::clean($v->price_tiers),
                 'stock_quantity' => (int) $v->stock_quantity,
                 'low_stock_threshold' => $v->low_stock_threshold,
             ])->values()->all()
@@ -364,6 +366,9 @@ class ProductReviewService
             'has_variants' => (bool) $product->has_variants,
             'shared_stock' => (bool) $product->has_variants && (bool) $product->shared_stock,
             'stock_unit' => $product->has_variants && $product->shared_stock ? ($product->stock_unit ?: null) : null,
+            'wholesale' => ! $product->has_variants && (bool) $product->wholesale,
+            'min_quantity' => ! $product->has_variants && (int) $product->min_quantity > 1 ? (int) $product->min_quantity : null,
+            'wholesale_pricing' => $product->has_variants ? [] : \App\Support\QuantityPrices::clean($product->wholesale_pricing),
             'brand' => filled($product->brand) ? trim((string) $product->brand) : null,
             'weight' => $nullableMoney($product->weight),
             'delivery_surcharge' => $this->money($product->delivery_surcharge ?? 0),
@@ -420,7 +425,7 @@ class ProductReviewService
         $reviewed = function (array $state): array {
             $product = Arr::only((array) $state['product'], self::REVIEWED);
             if ($product !== []) {
-                $product += ['shared_stock' => false, 'stock_unit' => null]; // as above
+                $product += ['shared_stock' => false, 'stock_unit' => null, 'wholesale' => false, 'min_quantity' => null, 'wholesale_pricing' => []]; // as above
             }
             $product['brand'] = Brand::keyFor($product['brand'] ?? null); // "SAMSUNG" is the brand "Samsung"
             ksort($product);
@@ -429,7 +434,7 @@ class ProductReviewService
             return [
                 'product' => $product,
                 // "units" is null in an edit saved before options could share one stock
-                'variants' => array_map(fn ($row) => Arr::only((array) $row + ['units' => null, 'typed_amount' => false, 'min_quantity' => null, 'wholesale' => false], self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
+                'variants' => array_map(fn ($row) => Arr::only((array) $row + ['units' => null, 'typed_amount' => false, 'min_quantity' => null, 'wholesale' => false, 'price_tiers' => []], self::REVIEWED_VARIANT), array_values((array) ($state['variants'] ?? []))),
                 'multibuy' => [
                     'group' => (string) ($multibuy['group'] ?? ''),
                     'group_name' => $multibuy['group_name'] ?? null,
@@ -635,6 +640,7 @@ class ProductReviewService
                 'typed_amount' => ! empty($row['typed_amount']),
                 'min_quantity' => $row['min_quantity'] ?? null,
                 'wholesale' => ! empty($row['wholesale']),
+                'price_tiers' => $row['price_tiers'] ?? [],
             ];
         }
 
@@ -799,6 +805,11 @@ class ProductReviewService
         $add(__('Sold in variants'), isset($before['has_variants']) ? ($before['has_variants'] ? __('Yes') : __('No')) : null, ($after['has_variants'] ?? false) ? __('Yes') : __('No'));
         $shared = fn (array $state) => empty($state['shared_stock']) ? __('No') : __('Yes, counted in :unit', ['unit' => \App\Support\StockUnits::options()[$state['stock_unit'] ?? ''] ?? '?']);
         $add(__('Options share one stock'), $shared($before), $shared($after));
+        $yes = fn ($value) => $value ? __('Yes') : __('No');
+        $add(__('Wholesale'), $yes($before['wholesale'] ?? false), $yes($after['wholesale'] ?? false));
+        $add(__('Sold from (quantity)'), $before['min_quantity'] ?? null, $after['min_quantity'] ?? null);
+        $steps = fn ($value) => implode("\n", \App\Support\QuantityPrices::lines($value ?? [])) ?: null;
+        $add(__('Quantity prices'), $steps($before['wholesale_pricing'] ?? []), $steps($after['wholesale_pricing'] ?? []), 'long');
         $add(__('Video link'), $video($before), $video($after), 'link');
         $extraVideos = fn ($cols) => implode("\n", array_map(fn ($v) => $v->watchUrl(), \App\Support\ProductVideo::fromList($cols['extra_videos'] ?? []))) ?: null;
         $add(__('More videos'), $extraVideos($before), $extraVideos($after), 'long');

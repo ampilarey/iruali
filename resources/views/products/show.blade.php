@@ -30,6 +30,10 @@
             $parts[] = \App\Support\StockUnits::amount($units, $product->stock_unit).($per ? ' · '.\App\Support\Money::format($per['price']).' '.$per['per'] : '');
         }
 
+        if (! $v->isTypedAmount()) {
+            $parts = array_merge($parts, \App\Support\QuantityPrices::lines($v->price_tiers)); // "12+ MVR 42.00 each"
+        }
+
         return $parts === [] ? null : implode(' · ', $parts);
     };
     $variantData = $variants->map(fn ($v) => [
@@ -48,6 +52,13 @@
         'srcset' => $v->image ? implode(', ', array_map(fn ($w) => \App\Support\ImageVariants::url($v->image, $w).' '.$w.'w', \App\Support\ImageVariants::WIDTHS)) : null,
         'label' => $v->displayName(),
     ])->values();
+    // A product without options: wholesale, sold from a quantity, and its quantity prices
+    $plainMin = $product->minimumQuantity();
+    $plainNote = $product->has_variants ? [] : array_merge(
+        $product->wholesale ? [__('Wholesale')] : [],
+        $plainMin > 1 ? [__('Sold from :count', ['count' => $plainMin])] : [],
+        \App\Support\QuantityPrices::lines($product->wholesale_pricing),
+    );
     $anyVariantOut = $variants->contains(fn ($v) => $v->stock_quantity <= 0);
     // The shop's own specifications first (App\Support\ProductSpecs), then the rows every product has; a fixed row
     // whose label the shop already gave is left out (the shop's "Weight" beats the computed one)
@@ -216,11 +227,12 @@
                                 <p class="mt-1 text-sm text-gray-600" data-typed-summary data-text-range="{{ __('From :min to :max, in steps of :step.') }}"></p>
                             </div>
                         @endif
+                        @if($plainNote !== [])<p class="mb-2 text-sm text-gray-600" data-quantity-note>{{ implode(' · ', $plainNote) }}</p>@endif
                         <label for="quantity" class="text-sm font-medium text-gray-700" data-qty-label>{{ __('Quantity') }}</label>
                         <div class="mt-1 flex gap-2">
                             <div class="flex items-center rounded-lg border border-gray-300" data-qty>
                                 <button type="button" data-qty-step="-1" class="w-10 h-11 flex items-center justify-center text-gray-600 hover:text-primary" aria-label="{{ __('Decrease quantity') }}"><x-icon name="minus" class="w-4 h-4" /></button>
-                                <input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="{{ $stock > 0 ? $stock : ($preorder['left'] ?? 1) }}" value="1" class="w-12 h-11 border-0 text-center font-semibold focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none">
+                                <input id="quantity" name="quantity" type="number" inputmode="numeric" min="{{ $plainMin }}" max="{{ $stock > 0 ? $stock : ($preorder['left'] ?? 1) }}" value="{{ $plainMin }}" class="w-12 h-11 border-0 text-center font-semibold focus:ring-0 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none">
                                 <button type="button" data-qty-step="1" class="w-10 h-11 flex items-center justify-center text-gray-600 hover:text-primary" aria-label="{{ __('Increase quantity') }}"><x-icon name="plus" class="w-4 h-4" /></button>
                             </div>
                             <button type="submit" data-add-to-cart @if($onHoliday) disabled data-holiday @endif class="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed">

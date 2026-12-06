@@ -52,6 +52,7 @@ class VariantService
                         ? max(1, filled($row['smallest'] ?? null) ? (int) ceil((int) $row['smallest'] / max(1, (int) ($row['units'] ?? 1))) : (int) ($row['min_quantity'] ?? 1))
                         : ((int) ($row['min_quantity'] ?? 0) > 1 ? (int) $row['min_quantity'] : null),
                     'wholesale' => ! empty($row['wholesale']),
+                    'price_tiers' => ($tiers = $typed ? [] : \App\Support\QuantityPrices::clean($row['price_tiers'] ?? [])) !== [] ? $tiers : null,
                     'low_stock_threshold' => isset($row['low_stock_threshold']) && $row['low_stock_threshold'] !== '' ? (int) $row['low_stock_threshold'] : null,
                     'is_active' => ! empty($row['is_active']),
                     'sort_order' => $index,

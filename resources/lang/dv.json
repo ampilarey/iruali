@@ -4020,5 +4020,14 @@
     "Millilitres (ml)": "މިލިލީޓަރު (ml)",
     "per 100 g": "ކޮންމެ 100 g އަކަށް",
     "per 100 ml": "ކޮންމެ 100 ml އަކަށް",
-    ":count piece|:count pieces": ":count ޕީސް|:count ޕީސް"
+    ":count piece|:count pieces": ":count ޕީސް|:count ޕީސް",
+    "per :amount": "ކޮންމެ :amount އަކަށް",
+    "Shoppers type the amount, in steps of this": "ކަސްޓަމަރުން މިންވަރު ޖައްސަވާނީ، މި މިންވަރުގެ ފިޔަވަޅުތަކަށް",
+    "Smallest amount": "އެންމެ ކުޑަ މިންވަރު",
+    "For a weight shoppers type themselves, add one more option (for example \"Other amount\"), set \"Uses\" to the step (50 for every 50 g), give it the price of one step, and tick \"Shoppers type the amount\". \"Smallest amount\" is the least they can buy.": "ކަސްޓަމަރުން އަމިއްލައަށް ޖައްސަވާ ބަރުދަނަކަށް، އިތުރު އޮޕްޝަނެއް އިތުރުކުރައްވާ (މިސާލަކަށް \"Other amount\")، \"Uses\" ގައި ފިޔަވަޅު ޖައްސަވާ (ކޮންމެ 50 g އަކަށް 50)، އެއް ފިޔަވަޅުގެ އަގު ދެއްވާ، އަދި \"Shoppers type the amount\" ގައި ފާހަގަ ޖައްސަވާ. \"Smallest amount\" އަކީ ގަނެވޭ އެންމެ ކުޑަ މިންވަރު.",
+    "Only one option can be the one whose amount shoppers type.": "ކަސްޓަމަރުން މިންވަރު ޖައްސަވާ އޮޕްޝަނަކަށް ވެވޭނީ އެއް އޮޕްޝަނަކަށް އެކަނި.",
+    "Shoppers can type an amount only when the stock is counted in grams or millilitres.": "ކަސްޓަމަރުންނަށް މިންވަރު ޖައްސަވާލެވޭނީ ސްޓޮކް ގްރާމް ނުވަތަ މިލިލީޓަރުން ގުނާނަމަ އެކަނި.",
+    "The smallest amount of this option is :amount.": "މި އޮޕްޝަނުގެ އެންމެ ކުޑަ މިންވަރަކީ :amount.",
+    "The smallest amount of \":name\" is :amount. Please change it in your cart.": "\":name\" ގެ އެންމެ ކުޑަ މިންވަރަކީ :amount. ކާޓުން ބަދަލުކުރައްވާ.",
+    "From :min to :max, in steps of :step.": ":min އިން :max އަށް، :step ގެ ފިޔަވަޅުތަކަށް."
 }

@@ -30,7 +30,15 @@ function initEditor(editor) {
         if (sharedFields) sharedFields.classList.toggle('hidden', !on);
         editor.querySelectorAll('[data-uses-cell]').forEach((cell) => cell.classList.toggle('hidden', !on));
         editor.querySelectorAll('[data-own-stock-cell]').forEach((cell) => cell.classList.toggle('hidden', on));
-        rowsBody.querySelectorAll('[data-uses-input]').forEach((input) => { input.disabled = !on; input.required = on; });
+        rowsBody.querySelectorAll('[data-uses-input]').forEach((input) => {
+            input.disabled = !on;
+            if (input.name.endsWith('[units]')) input.required = on;
+        });
+        // The smallest amount belongs to the one option whose amount shoppers type
+        rowsBody.querySelectorAll('[data-typed-smallest]').forEach((input) => {
+            const box = input.closest('td').querySelector('[data-typed-amount]');
+            (input.closest('[data-typed-smallest-box]') || input).classList.toggle('hidden', !(box && box.checked));
+        });
         rowsBody.querySelectorAll('input[name$="[stock_quantity]"]').forEach((input) => { input.disabled = on; });
     }
 
@@ -125,6 +133,11 @@ function initEditor(editor) {
     });
 
     rowsBody.addEventListener('change', (e) => {
+        if (e.target.matches('[data-typed-amount]')) {
+            // Only one option can be the typed one
+            if (e.target.checked) rowsBody.querySelectorAll('[data-typed-amount]').forEach((box) => { if (box !== e.target) box.checked = false; });
+            applyShared();
+        }
         if (e.target.matches('[data-variant-remove]')) {
             e.target.closest('[data-variant-row]').classList.toggle('opacity-50', e.target.checked);
         }

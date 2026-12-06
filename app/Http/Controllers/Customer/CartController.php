@@ -95,6 +95,13 @@ class CartController extends Controller
             return back();
         }
 
+        // An option with a smallest amount (App\Support\StockUnits): the line must hold at least that
+        if ($variant && $inCart + (int) $request->quantity < $variant->minimumQuantity()) {
+            NotificationService::error(__('The smallest amount of this option is :amount.', ['amount' => \App\Support\StockUnits::amount($variant->minimumQuantity() * max(1, (int) $variant->units), $product->stock_unit)]));
+
+            return back();
+        }
+
         $this->cartService->addToCart(
             $request->product_id,
             $request->quantity,
@@ -147,6 +154,9 @@ class CartController extends Controller
         ]);
 
         $quantity = min((int) $request->quantity, max(1, $item->availableStock()));
+        if ($item->variant && ! $item->quote_request_id) {
+            $quantity = max($quantity, $item->variant->minimumQuantity()); // never under the option's smallest amount
+        }
         $this->cartService->updateCartItem($item, $quantity);
 
         if (! $request->expectsJson()) {

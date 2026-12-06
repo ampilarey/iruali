@@ -17,22 +17,34 @@
                             <p class="text-sm text-gray-500 truncate" dir="ltr">{{ $user->email ?: ($user->name ? $user->phone : '') }}</p>
                         </div>
                     </div>
-                    {{-- Phones: one row of tabs to swipe; computers: the list --}}
-                    <nav class="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0" aria-label="{{ __('Account') }}">
-                        <a href="{{ route('account') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Profile') }}</a>
-                        <a href="{{ route('orders') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
-                        <a href="{{ route('messages.index') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My messages') }}@if(($messageBadges['customer'] ?? 0) > 0) <span class="ms-1 rounded-full bg-primary px-1.5 text-xs font-bold text-white">{{ $messageBadges['customer'] }}</span>@endif</a>
-                        <a href="{{ route('account.addresses') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My addresses') }}</a>
-                        <a href="{{ route('wishlist') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wishlist') }}</a>
-                        <a href="{{ route('quotes.index') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Quote requests') }}</a>
-                        <a href="{{ route('item-requests.index') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Item requests') }}</a>
-                        <a href="{{ route('account.brands') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Brands you follow') }}</a>
-                        <a href="{{ route('account.notifications') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Notifications') }}</a>
-                        @if(\App\Services\Esim\EsimOrderService::selling() || \App\Models\EsimOrder::where('user_id', auth()->id())->exists())<a href="{{ route('account.esims') }}" class="block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My eSIMs') }}</a>@endif
-                        <a href="{{ route('account.rewards') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Rewards') }}</a>
-                        <a href="{{ route('account.wallet') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Wallet') }}</a>
-                        @if(app(\App\Services\CreditService::class)->account($user))<a href="{{ route('account.credit') }}" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Pay later') }}</a>@endif
-                        <a href="#security" class="shrink-0 whitespace-nowrap rounded-full lg:rounded-lg block px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Security') }}</a>
+                    {{-- Phones: a grid of tiles, every section in view with no sideways swiping; computers: the list --}}
+                    @php
+                        $accountLinks = array_values(array_filter([
+                            ['url' => route('account'), 'label' => __('Profile'), 'icon' => 'user', 'current' => true],
+                            ['url' => route('orders'), 'label' => __('My Orders'), 'icon' => 'box'],
+                            ['url' => route('messages.index'), 'label' => __('My messages'), 'icon' => 'chat', 'badge' => (int) ($messageBadges['customer'] ?? 0)],
+                            ['url' => route('account.addresses'), 'label' => __('My addresses'), 'icon' => 'map-pin'],
+                            ['url' => route('wishlist'), 'label' => __('Wishlist'), 'icon' => 'heart'],
+                            \App\Services\Esim\EsimOrderService::selling() || \App\Models\EsimOrder::where('user_id', auth()->id())->exists() ? ['url' => route('account.esims'), 'label' => __('My eSIMs'), 'icon' => 'globe'] : null,
+                            ['url' => route('account.rewards'), 'label' => __('Rewards'), 'icon' => 'gift'],
+                            ['url' => route('account.wallet'), 'label' => __('Wallet'), 'icon' => 'bank'],
+                            app(\App\Services\CreditService::class)->account($user) ? ['url' => route('account.credit'), 'label' => __('Pay later'), 'icon' => 'clock'] : null,
+                            ['url' => route('quotes.index'), 'label' => __('Quote requests'), 'icon' => 'tag'],
+                            ['url' => route('item-requests.index'), 'label' => __('Item requests'), 'icon' => 'search'],
+                            ['url' => route('account.brands'), 'label' => __('Brands you follow'), 'icon' => 'badge'],
+                            ['url' => route('account.notifications'), 'label' => __('Notifications'), 'icon' => 'bell'],
+                            ['url' => '#security', 'label' => __('Security'), 'icon' => 'shield'],
+                        ]));
+                    @endphp
+                    <nav class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:block lg:space-y-1" aria-label="{{ __('Account') }}" data-account-nav>
+                        @foreach($accountLinks as $link)
+                            <a href="{{ $link['url'] }}" @if(! empty($link['current'])) aria-current="page" @endif
+                               class="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm lg:border-0 lg:px-4 lg:text-base {{ ! empty($link['current']) ? 'border-primary/30 bg-primary/10 font-medium text-primary' : 'border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-primary' }}">
+                                <x-icon :name="$link['icon']" class="h-5 w-5 shrink-0 {{ ! empty($link['current']) ? 'text-primary' : 'text-gray-400' }}" />
+                                <span class="min-w-0 flex-1 leading-tight">{{ $link['label'] }}</span>
+                                @if(($link['badge'] ?? 0) > 0)<span class="shrink-0 rounded-full bg-primary px-1.5 text-xs font-semibold text-white">{{ $link['badge'] }}</span>@endif
+                            </a>
+                        @endforeach
                     </nav>
                 </div>
             </aside>
@@ -110,7 +122,7 @@
                             <label for="password_confirmation" class="block text-sm text-gray-700">{{ __('Confirm password') }}</label>
                             <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
                         </div>
-                        <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Change password') }}</button>
+                        <button type="submit" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">{{ __('Change password') }}</button>
                     </form>
                     @endif
 
@@ -123,7 +135,7 @@
                             <p class="text-sm text-gray-600">{{ $user->marketing_opt_out_at ? __('Off. You only get emails about your orders.') : __('On. Offers and reminders about items left in your cart.') }}</p>
                         </div>
                         <input type="hidden" name="marketing_emails" value="{{ $user->marketing_opt_out_at ? 1 : 0 }}">
-                        <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ $user->marketing_opt_out_at ? __('Turn on') : __('Turn off') }}</button>
+                        <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ $user->marketing_opt_out_at ? __('Turn on') : __('Turn off') }}</button>
                     </form>
 
                     <div class="border-t border-gray-100 pt-5 flex flex-wrap items-center justify-between gap-3">
@@ -140,7 +152,7 @@
                             <h3 class="font-medium text-gray-900">{{ __('Sign out everywhere') }}</h3>
                             <p class="text-sm text-gray-600">{{ __('Lost a phone or used a shared computer? Sign out on every other device. You stay signed in here.') }}</p>
                         </div>
-                        <button type="submit" class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ __('Sign out everywhere') }}</button>
+                        <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ __('Sign out everywhere') }}</button>
                     </form>
 
                     @php
@@ -165,7 +177,7 @@
                                     @endif
                                     <label class="flex items-start gap-2"><input type="checkbox" name="confirm" value="1" required class="mt-1"> <span>{{ __('Yes, delete my account and my personal data') }}</span></label>
                                     @error('confirm', 'deleteAccount')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
-                                    <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{{ __('Delete my account') }}</button>
+                                    <button type="submit" class="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{{ __('Delete my account') }}</button>
                                 </form>
                             @endif
                         </div>

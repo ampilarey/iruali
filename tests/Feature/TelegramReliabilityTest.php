@@ -204,7 +204,9 @@ class TelegramReliabilityTest extends TestCase
         }
         $this->assertSame(20, Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === '811')->count());
 
-        // An update that fails is let go only after three tries (read again meanwhile)
+        // An update that fails is let go only after three tries (read again meanwhile); counted on the
+        // database cache store, as on the live site
+        config(['cache.default' => 'database']);
         $inbox = new class(app(Telegram::class), app(\App\Services\Telegram\TelegramConnect::class), app(TelegramSender::class), app(\App\Services\Telegram\TelegramActions::class)) extends TelegramInbox
         {
             protected function handle(array $update): void
@@ -242,11 +244,29 @@ class TelegramReliabilityTest extends TestCase
         $this->assertSame('poll', Telegram::mode());
         $this->assertNotSame('', (string) Setting::get('telegram_webhook_fallback_at'));
 
-        // Later the site can be reached again: back to instant by itself
+        // Not at once: half an hour later it goes back to instant by itself
         $this->webhookInfo = ['url' => '', 'pending_update_count' => 0];
+        app(TelegramInbox::class)->poll();
+        $this->assertSame('poll', Telegram::mode());
+        $this->travel(31)->minutes();
         app(TelegramInbox::class)->poll();
         $this->assertSame('webhook', Telegram::mode());
         $this->assertSame('', (string) Setting::get('telegram_webhook_fallback_at'));
+
+        // Failing again: the next wait is twice as long, so a host that never lets Telegram in settles on "every minute"
+        foreach ([1, 2] as $look) {
+            $this->travel(11)->minutes();
+            $this->webhookInfo = ['url' => route('telegram.webhook'), 'pending_update_count' => 2, 'last_error_date' => now()->subMinute()->getTimestamp()];
+            app(TelegramInbox::class)->poll();
+        }
+        $this->assertSame('poll', Telegram::mode());
+        $this->webhookInfo = ['url' => '', 'pending_update_count' => 0];
+        $this->travel(31)->minutes();
+        app(TelegramInbox::class)->poll();
+        $this->assertSame('poll', Telegram::mode(), 'an hour this time');
+        $this->travel(31)->minutes();
+        app(TelegramInbox::class)->poll();
+        $this->assertSame('webhook', Telegram::mode());
     }
 
     public function test_the_same_bot_on_another_site_is_never_taken_quietly(): void

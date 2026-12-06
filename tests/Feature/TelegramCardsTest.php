@@ -92,6 +92,10 @@ class TelegramCardsTest extends TestCase
         $this->assertCount(2, $sent);
         $this->assertSame([], $sent[0]['reply_markup']['inline_keyboard']);
 
+        // A chat that stopped (or staff who left) hears no more of the order
+        TelegramLink::where('chat_id', '-800')->sole()->stop('stopped');
+        $this->assertSame(1, app(TelegramCards::class)->refresh($part->fresh()));
+
         // Old cards are left alone
         TelegramMessage::query()->update(['created_at' => now()->subDays(TelegramCards::DAYS + 1)]);
         $this->assertSame(0, app(TelegramCards::class)->refresh($part->fresh()));

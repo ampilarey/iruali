@@ -36,7 +36,10 @@ class TelegramInbox
         } catch (Throwable $e) {
             report($e);
             // Not handled: it may be tried again (three times at most, then it is let go)
-            if ($id !== null && Cache::increment('telegram.update_failures.'.$id) < 3) {
+            // Counted with get/put: the database cache store's increment() does nothing for a key not there yet
+            $failures = (int) Cache::get('telegram.update_failures.'.$id, 0) + 1;
+            Cache::put('telegram.update_failures.'.$id, $failures, now()->addDay());
+            if ($id !== null && $failures < 3) {
                 Cache::forget('telegram.update.'.$id);
 
                 return false;
@@ -62,6 +65,11 @@ class TelegramInbox
             $state = $this->webhookState();
             if ($state !== 'broken') {
                 Cache::forget('telegram.webhook_suspect');
+                // Instant delivery has held for six hours since it came back: the count starts again
+                $returned = (string) Setting::get('telegram_webhook_returned_at');
+                if ($state === 'ok' && $returned !== '' && \Illuminate\Support\Carbon::parse($returned)->lte(now()->subHours(6))) {
+                    Setting::set(['telegram_webhook_fallbacks' => '0', 'telegram_webhook_returned_at' => '']);
+                }
 
                 return 0;
             }
@@ -72,7 +80,7 @@ class TelegramInbox
             }
             Cache::forget('telegram.webhook_suspect');
             $this->telegram->usePolling();
-            Setting::set(['telegram_webhook_fallback_at' => now()->toIso8601String()]);
+            Setting::set(['telegram_webhook_fallback_at' => now()->toIso8601String(), 'telegram_webhook_fallbacks' => (string) ((int) Setting::get('telegram_webhook_fallbacks') + 1)]);
             \App\Support\Audit::record('settings.telegram_bot', null, ['action' => 'webhook_failed_now_polling']);
         } elseif (Cache::add('telegram.elsewhere_checked', true, now()->addMinutes(10))) {
             // Asking every minute: Telegram refuses while another site has the bot (the same token on two sites)
@@ -82,8 +90,13 @@ class TelegramInbox
                 return 0;
             }
             // Moved to "every minute" by itself earlier: try instant delivery again (at most twice an hour)
-            if ((string) Setting::get('telegram_webhook_fallback_at') !== '' && Cache::add('telegram.webhook_retry', true, now()->addMinutes(30)) && $this->telegram->useWebhook()) {
-                Setting::set(['telegram_webhook_fallback_at' => '']);
+            // Waiting longer after each fallback (30 minutes, 1 hour, 2 hours… a day at most): on a host that
+            // never lets Telegram in, the bot stays on "every minute" instead of going back and forth
+            $fallbacks = max(1, (int) Setting::get('telegram_webhook_fallbacks'));
+            $wait = min(30 * 2 ** ($fallbacks - 1), 1440);
+            $since = \Illuminate\Support\Carbon::parse((string) (Setting::get('telegram_webhook_fallback_at') ?: 'now'));
+            if ((string) Setting::get('telegram_webhook_fallback_at') !== '' && $since->lte(now()->subMinutes($wait)) && $this->telegram->useWebhook()) {
+                Setting::set(['telegram_webhook_fallback_at' => '', 'telegram_webhook_returned_at' => now()->toIso8601String()]);
                 \App\Support\Audit::record('settings.telegram_bot', null, ['action' => 'back_to_webhook']);
 
                 return 0;

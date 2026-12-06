@@ -152,7 +152,7 @@ class TelegramController extends Controller
             $telegram->usePolling();
         }
         Cache::forget('telegram.webhook_checked');
-        Setting::set(['telegram_webhook_fallback_at' => '']);
+        Setting::set(['telegram_webhook_fallback_at' => '', 'telegram_webhook_fallbacks' => '0', 'telegram_webhook_returned_at' => '']);
         Audit::record('settings.telegram_bot', null, ['action' => 'delivery', 'delivery' => $data['mode']]);
 
         return redirect()->route('admin.telegram')->with('success', $data['mode'] === 'webhook' ? 'Instant delivery is on.' : 'The site now checks Telegram every minute.');

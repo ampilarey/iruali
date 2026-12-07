@@ -200,7 +200,8 @@ class TelegramActionsTest extends TestCase
         $this->link($customer, TelegramLink::CUSTOMER, '21');
         $this->says('/today', '21');
         $this->assertTrue($this->sentTo('21', '/today is for shops and for iruali'));
-        $this->assertTrue($this->sentTo('21', 'Your order and delivery updates come here.'));
+        $this->assertTrue($this->sentTo('21', 'Your order and delivery updates come here'));
+        $this->assertTrue($this->sentTo('21', '/myorders - your latest orders'));
         $this->says('hello', '21');
         $this->assertTrue($this->sentTo('21', 'replies here are not read'));
         $this->assertFalse($this->sentTo('21', 'Connect it from your account'));

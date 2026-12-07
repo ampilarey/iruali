@@ -38,6 +38,9 @@ class TelegramActions
         if (TeamActions::handles($data)) {
             return app(TeamActions::class)->press($data, $telegramUserId);
         }
+        if (CustomerTools::handles($data)) {
+            return app(CustomerTools::class)->press($data, $telegramUserId);
+        }
         if (ShopTools::handles($data)) {
             return app(ShopTools::class)->press($data, $telegramUserId);
         }
@@ -174,7 +177,8 @@ class TelegramActions
     {
         $lines = ['iruali on Telegram:'];
         if ($customer) {
-            $lines[] = 'Your order and delivery updates come here.';
+            $lines[] = 'Your order and delivery updates come here, and price drops and back-in-stock news for your wishlist.';
+            $lines[] = '/myorders - your latest orders · /track ORD-AB12 - where one order is';
         }
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';

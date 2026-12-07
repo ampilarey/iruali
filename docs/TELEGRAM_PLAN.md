@@ -288,6 +288,11 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   and a product photo sent to the bot in one's own chat, which starts a listing helper draft for the shop
   (an album is one product; the same limits as the website, `ListingGate`; the owner must have agreed to its
   cost on the website first).
+- **Part E, customers** (`CustomerTools`): `/myorders` (their latest five) and `/track ORD-AB12` (shop by shop,
+  with tracking and the expected date), only ever their own orders; five stars under the "delivered" message
+  rate the order once (`OrderFeedback::rate()`, shared with the feedback page; 1 or 2 reaches the team); and a
+  third customer event, `wishlist`: price drops (`WishlistPriceDrop`) and "back in stock" for a product they
+  asked about. The bot's command menu (`Telegram::COMMANDS`) is set when the token is saved and refreshed nightly.
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

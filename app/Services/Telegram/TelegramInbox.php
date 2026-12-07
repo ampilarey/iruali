@@ -231,6 +231,9 @@ class TelegramInbox
         } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The team's own tools, answered only in a staff member's own chat (TeamTools)
             $this->telegram->send($chatId, app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
+        } elseif (preg_match('/^\/(myorders|track)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($customer = app(CustomerTools::class)->customer($chatId)) !== null) {
+            // A customer's own orders, in the chat they connected
+            $this->telegram->send($chatId, $m[1] === 'track' ? app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')) : app(CustomerTools::class)->orders($customer));
         } elseif (preg_match('/^\/(stock|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
             && ($cards = app(ShopTools::class)->command($m[1], (string) ($m[2] ?? ''), $links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get(), (string) ($message['from']['id'] ?? $chatId))) !== null) {
             // A shop's own tools. A message that can be replied to (a product's stock) is kept in the log with what it is about

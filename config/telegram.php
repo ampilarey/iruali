@@ -33,7 +33,7 @@ return [
         'verification' => ['label' => 'Business verification', 'hint' => 'Your business documents were reviewed.', 'roles' => [], 'owner_only' => true],
     ],
 
-    'customer_events' => ['order_updates', 'delivery_updates'],
+    'customer_events' => ['order_updates', 'delivery_updates', 'wishlist'],
 
     /*
     | iruali's own team (Admin → My alerts): the team alerts (App\Support\TeamAlerts::EVENTS) each staff

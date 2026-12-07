@@ -41,7 +41,21 @@ class WishlistPriceDrop extends Notification implements ShouldQueue
             $channels[] = WebPushChannel::class;
         }
 
-        return $channels;
+        return \App\Notifications\Channels\TelegramChannel::with($channels, $notifiable, 'customer');
+    }
+
+    public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
+    {
+        $lines = $this->lines();
+        if ($lines === []) {
+            return null;
+        }
+        $text = [count($lines) === 1 ? 'A price dropped on your wishlist:' : 'Prices dropped on your wishlist:'];
+        foreach (array_slice($lines, 0, 5) as $line) {
+            $text[] = '• '.\Illuminate\Support\Str::limit((string) $line['product']->name, 60).': '.\App\Support\Money::format($line['now']).' (was '.\App\Support\Money::format($line['was']).')';
+        }
+
+        return \App\Services\Telegram\TelegramText::customer('wishlist', implode("\n", $text), count($lines) === 1 ? route('products.show', $lines[0]['product']) : route('wishlist'));
     }
 
     /** @return list<int> */

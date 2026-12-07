@@ -70,4 +70,17 @@ class ImagesAndSearchTest extends TestCase
         $this->assertStringContainsString('reef torch', $product->fresh()->search_text);
         $this->assertStringNotContainsString('solar', $product->fresh()->search_text);
     }
+
+    public function test_each_gallery_thumbnail_carries_its_own_srcset_for_the_big_photo(): void
+    {
+        // The big photo has a srcset: a thumbnail that changed only its src would leave the first photo showing
+        $product = Product::factory()->create(['is_active' => true, 'approved_at' => now(), 'stock_quantity' => 3]);
+        foreach (['a', 'b'] as $n => $name) {
+            ProductImage::create(['product_id' => $product->id, 'url' => '/storage/products/'.$name.'.jpg', 'is_main' => $n === 0, 'sort_order' => $n]);
+        }
+
+        $page = $this->get(route('products.show', $product))->assertOk();
+        $page->assertSee('data-gallery-thumb="/storage/products/b.jpg" data-gallery-srcset="/storage/products/b.jpg 400w, /storage/products/b.jpg 1200w"', false)
+            ->assertSee('main.srcset = thumb.dataset.gallerySrcset', false);
+    }
 }

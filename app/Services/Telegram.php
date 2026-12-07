@@ -65,13 +65,16 @@ class Telegram
      * $photo: the https address of a picture to show under the words.
      * $buttons: rows of buttons under the message, each ['text' => …, 'data' => …] (pressed: a
      * callback TelegramInbox handles) or ['text' => …, 'url' => …].
+     * $menu: the buttons that stay at the bottom of the chat (TelegramMenu), on a message without $buttons:
+     * rows of words, an empty list to take the panel away, null to leave it as it is.
      *
      * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
-     *                                                                                 Returns: ok; error; gone (the chat blocked the bot or no longer exists); retry_after (seconds to wait
-     *                                                                                 before trying again: Telegram was busy or not reached); migrated_to (the group's new id); message_id.
+     * @param  list<list<string>>|null  $menu
+     *                                         Returns: ok; error; gone (the chat blocked the bot or no longer exists); retry_after (seconds to wait
+     *                                         before trying again: Telegram was busy or not reached); migrated_to (the group's new id); message_id.
      * @return array{ok: bool, error: ?string, gone: bool, retry_after: ?int, migrated_to: ?string, message_id: mixed}
      */
-    public function send(string $chatId, string $text, bool $silent = false, array $buttons = [], ?string $photo = null): array
+    public function send(string $chatId, string $text, bool $silent = false, array $buttons = [], ?string $photo = null, ?array $menu = null): array
     {
         if (! self::configured() || trim($chatId) === '') {
             return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false, 'retry_after' => null, 'migrated_to' => null, 'message_id' => null];
@@ -90,7 +93,7 @@ class Telegram
                 'disable_notification' => $silent,
                 // $photo (one not stored here): shown large under the words; otherwise no link previews
             ] + ($photo ? ['link_preview_options' => ['url' => $photo, 'prefer_large_media' => true, 'show_above_text' => false]] : ['disable_web_page_preview' => true])
-              + ($buttons === [] ? [] : ['reply_markup' => self::keyboard($buttons)]));
+              + ($buttons === [] ? self::menu($menu) : ['reply_markup' => self::keyboard($buttons)]));
             $ok = $response->successful() && ($response->json('ok') === true);
             $error = $ok ? null : self::redact((string) ($response->json('description') ?? 'HTTP '.$response->status()));
             // 403: blocked by the user, or the bot was removed from the group. 400 "chat not found": deleted
@@ -160,6 +163,21 @@ class Telegram
         ]);
 
         return $result['ok'] || str_contains(strtolower((string) $result['error']), 'not modified');
+    }
+
+    /**
+     * The panel of buttons at the bottom of a chat, as Telegram wants it.
+     *
+     * @param  list<list<string>>|null  $rows
+     * @return array<string, mixed>
+     */
+    protected static function menu(?array $rows): array
+    {
+        return match (true) {
+            $rows === null => [],
+            $rows === [] => ['reply_markup' => ['remove_keyboard' => true]],
+            default => ['reply_markup' => ['keyboard' => array_map(fn (array $row) => array_map(fn (string $label) => ['text' => $label], $row), $rows), 'resize_keyboard' => true, 'is_persistent' => true]],
+        };
     }
 
     /**
@@ -269,6 +287,7 @@ class Telegram
         'myorders' => 'Customers: your latest orders',
         'track' => 'Customers: where an order is',
         'waiting' => 'iruali team: everything waiting for you',
+        'menu' => 'Show the buttons',
         'help' => 'What this bot can do here',
         'stop' => 'Stop messages in this chat',
     ];

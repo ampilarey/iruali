@@ -198,6 +198,7 @@ class TelegramActions
             $lines[] = '/waiting - everything waiting for you, each with its buttons (your own chat only)';
             $lines[] = 'Under alerts: approve products, edits and shops, or mark a bank transfer paid (as on the website, for those allowed).';
         }
+        $lines[] = 'The buttons at the bottom of this chat do the same as the commands (/menu brings them back).';
         $lines[] = '/stop - stop messages in this chat';
 
         return implode("\n", $lines);

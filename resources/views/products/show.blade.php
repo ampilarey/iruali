@@ -143,7 +143,7 @@
                         @if($images->count() > 1)
                             <div class="mt-3 flex gap-2 overflow-x-auto scrollbar-hide">
                                 @foreach($images as $image)
-                                    <button type="button" data-gallery-thumb="{{ $image->variant(1200) }}" class="shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 {{ $loop->first ? 'border-primary' : 'border-gray-200' }} hover:border-primary" aria-label="{{ __('Show image :n', ['n' => $loop->iteration]) }}">
+                                    <button type="button" data-gallery-thumb="{{ $image->variant(1200) }}" data-gallery-srcset="{{ $image->srcset() }}" class="shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 {{ $loop->first ? 'border-primary' : 'border-gray-200' }} hover:border-primary" aria-label="{{ __('Show image :n', ['n' => $loop->iteration]) }}">
                                         <img src="{{ $image->variant(400) }}" alt="" loading="lazy" class="w-full h-full object-cover">
                                     </button>
                                 @endforeach
@@ -627,6 +627,8 @@
         var main = document.querySelector('[data-gallery-main]');
         document.querySelectorAll('[data-gallery-thumb]').forEach(function (thumb) {
             thumb.addEventListener('click', function () {
+                // The photo's size-specific copies first: a srcset left from the first photo would keep showing it
+                if (thumb.dataset.gallerySrcset) { main.srcset = thumb.dataset.gallerySrcset; } else { main.removeAttribute('srcset'); }
                 main.src = thumb.dataset.galleryThumb;
                 document.querySelectorAll('[data-gallery-thumb]').forEach(function (t) {
                     t.classList.toggle('border-primary', t === thumb);

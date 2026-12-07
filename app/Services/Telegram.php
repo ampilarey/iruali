@@ -212,6 +212,25 @@ class Telegram
         }
     }
 
+    /** The bot's menu of commands (each answers only where it applies: a shop's chat, a customer's, the team's) */
+    public const COMMANDS = [
+        'orders' => 'Shops: orders waiting to be packed or sent',
+        'stock' => 'Shops: change stock from here',
+        'preorders' => 'Shops: pre-orders waiting for your yes',
+        'holiday' => 'Shops: holiday mode on or off',
+        'today' => 'Today\'s orders and sales',
+        'myorders' => 'Customers: your latest orders',
+        'track' => 'Customers: where an order is',
+        'waiting' => 'iruali team: everything waiting for you',
+        'help' => 'What this bot can do here',
+        'stop' => 'Stop messages in this chat',
+    ];
+
+    public function setCommands(): bool
+    {
+        return $this->call('setMyCommands', ['commands' => array_map(fn ($command, $description) => ['command' => $command, 'description' => $description], array_keys(self::COMMANDS), self::COMMANDS)])['ok'];
+    }
+
     /** What Telegram is asked to send the bot */
     public const UPDATES = ['message', 'my_chat_member', 'channel_post', 'callback_query'];
 

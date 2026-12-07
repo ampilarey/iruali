@@ -59,7 +59,7 @@ class TelegramLink extends Model
     public function allowedEvents(): array
     {
         if ($this->scope === self::CUSTOMER) {
-            return ['order_updates' => 'Order updates', 'delivery_updates' => 'Delivery updates'];
+            return ['order_updates' => 'Order updates', 'delivery_updates' => 'Delivery updates', 'wishlist' => 'Wishlist price drops and back in stock'];
         }
         if ($this->scope === self::TEAM) {
             return self::teamEventsFor($this->user);

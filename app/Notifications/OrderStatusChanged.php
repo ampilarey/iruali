@@ -141,6 +141,13 @@ class OrderStatusChanged extends Notification implements ShouldQueue
 
     public function toTelegram(object $notifiable): ?\App\Services\Telegram\TelegramText
     {
-        return $this->customerTelegram($notifiable, in_array($this->status(), ['shipped', 'out_for_delivery', 'delivered'], true) ? 'delivery_updates' : 'order_updates', $this->order->customerUrl());
+        $message = $this->customerTelegram($notifiable, in_array($this->status(), ['shipped', 'out_for_delivery', 'delivered'], true) ? 'delivery_updates' : 'order_updates', $this->order->customerUrl());
+        // Delivered: rated with one tap (CustomerTools)
+        if ($message && $this->status() === 'delivered' && ! $this->order->isGuest() && ! \App\Models\OrderFeedback::where('order_id', $this->order->id)->exists()) {
+            $message->text .= "\nHow was it? Tap to rate your order:";
+            $message->buttons = \App\Services\Telegram\CustomerTools::ratingButtons($this->order);
+        }
+
+        return $message;
     }
 }

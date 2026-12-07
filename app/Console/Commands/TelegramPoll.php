@@ -23,6 +23,10 @@ class TelegramPoll extends Command
             $messages = TelegramMessage::where('created_at', '<', now()->subDays((int) config('telegram.log_days', 90)))->delete();
             $codes = TelegramConnectCode::where('expires_at', '<', now()->subDay())->delete();
             $this->info("Pruned {$messages} log lines and {$codes} connect codes.");
+            // The bot's menu follows the code (new commands show without saving the token again)
+            if (\App\Services\Telegram::configured()) {
+                app(\App\Services\Telegram::class)->setCommands();
+            }
 
             return self::SUCCESS;
         }

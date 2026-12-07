@@ -39,6 +39,11 @@ class StockAlertService
         $alerts->each(function (StockAlert $alert) use ($product, $variant) {
             try {
                 Notification::route('mail', $alert->email)->notify((new BackInStock($product, $variant))->locale($alert->locale));
+                // And on Telegram, for a customer who connected theirs
+                if ($alert->user_id && ($user = \App\Models\User::find($alert->user_id)) && \App\Services\Telegram::configured()) {
+                    app(\App\Services\Telegram\TelegramSender::class)->notify($user, \App\Services\Telegram\TelegramText::customer('wishlist',
+                        \Illuminate\Support\Str::limit((string) $product->name, 80).($variant ? ' ('.$variant->displayName().')' : '').' is back in stock.', route('products.show', $product)));
+                }
                 $alert->update(['notified_at' => now()]);
             } catch (Throwable $e) {
                 report($e);

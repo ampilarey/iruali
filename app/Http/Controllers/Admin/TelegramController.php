@@ -71,12 +71,7 @@ class TelegramController extends Controller
         // Instant delivery when Telegram can call the site; otherwise the site asks every minute
         Setting::set(['telegram_mode' => 'poll', 'telegram_webhook_secret' => '']);
         $instant = $telegram->useWebhook();
-        $telegram->call('setMyCommands', ['commands' => [
-            ['command' => 'orders', 'description' => 'Orders waiting to be packed or sent'],
-            ['command' => 'today', 'description' => 'Today\'s orders and sales'],
-            ['command' => 'help', 'description' => 'What this bot can do'],
-            ['command' => 'stop', 'description' => 'Stop messages in this chat'],
-        ]]);
+        $telegram->setCommands();
         Audit::record('settings.telegram_bot', null, ['bot' => '@'.$check['username'], 'action' => 'saved', 'delivery' => $instant ? 'webhook' : 'poll']);
 
         return redirect()->route('admin.telegram')->with('success', 'Connected to @'.$check['username'].'. Shops and customers can now connect their Telegram.'

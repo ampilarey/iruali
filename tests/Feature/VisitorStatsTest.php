@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\PageView;
+use App\Models\Product;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\VisitorStats;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * iruali's own visitor statistics (Admin → Analytics → Visitors): storefront pages people see, where they
+ * came from and their device; never robots, link previews, staff, admin or Seller Centre pages.
+ */
+class VisitorStatsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+    protected const COMPUTER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+    protected function staff(string $role = 'admin'): User
+    {
+        $user = User::factory()->create(['two_factor_enabled' => true]);
+        $user->roles()->attach(Role::firstOrCreate(['name' => $role], ['display_name' => ucfirst($role)])->id);
+
+        return $user;
+    }
+
+    protected function visit(string $url, string $agent = self::PHONE, array $headers = []): void
+    {
+        $this->withHeaders(['User-Agent' => $agent] + $headers)->get($url);
+    }
+
+    public function test_people_seeing_storefront_pages_are_counted_with_where_they_came_from_and_their_device(): void
+    {
+        $category = Category::factory()->create(['status' => 'active']);
+        $product = Product::factory()->create(['category_id' => $category->id, 'is_active' => true, 'approved_at' => now(), 'stock_quantity' => 3, 'name' => ['en' => 'Reef Tee']]);
+
+        $this->visit('/', self::PHONE, ['Referer' => 'https://www.google.com/']);
+        $this->visit('/products/'.$product->slug, self::PHONE, ['Referer' => url('/')]); // within iruali: no source
+        $this->visit('/products/'.$product->slug.'?utm_source=whatsapp', self::COMPUTER);
+        $this->visit('/', self::COMPUTER); // the same visitor again with no address it came from: no second source
+
+        $views = PageView::orderBy('id')->get();
+        $this->assertSame(['/', '/products/'.$product->slug, '/products/'.$product->slug, '/'], $views->pluck('path')->all());
+        $this->assertSame(['google', null, 'whatsapp', null], $views->pluck('source')->all());
+        $this->assertSame(['phone', 'phone', 'computer', 'computer'], $views->pluck('device')->all());
+        $this->assertSame([null, $product->id, $product->id, null], $views->pluck('product_id')->all());
+        $this->assertSame(64, strlen($views[0]->session_hash), 'a hash, never the session id itself');
+        $this->assertNotSame(session()->getId(), $views[0]->session_hash);
+
+        // On the admin page
+        $page = $this->actingAs($this->staff())->get('/admin/analytics?visitors=7')->assertOk()
+            ->assertSee('data-visitors', false)->assertSee('Reef Tee')->assertSee('Google')->assertSee('WhatsApp')->assertSee('Home page');
+        $this->assertMatchesRegularExpression('/data-visitor-stat="pages-seen">4</', $page->getContent());
+        $this->get('/admin/analytics?visitors=1')->assertOk()->assertSee('aria-current="page" >Today', false);
+    }
+
+    public function test_robots_previews_prefetches_staff_admin_and_errors_are_not_counted(): void
+    {
+        $this->visit('/', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+        $this->visit('/', 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)');
+        $this->visit('/', 'WhatsApp/2.23.20.0');
+        $this->visit('/', 'curl/8.5.0');
+        $this->visit('/', '');
+        $this->visit('/', self::PHONE, ['Sec-Purpose' => 'prefetch']);
+        $this->visit('/', self::PHONE, ['Sec-Fetch-Dest' => 'empty']); // the service worker keeping an offline copy
+        $this->visit('/offline', self::PHONE);
+        $this->visit('/no-such-page-here', self::PHONE);
+        $this->withHeaders(['User-Agent' => self::PHONE])->getJson('/');
+        $admin = $this->staff();
+        $this->actingAs($admin)->withHeaders(['User-Agent' => self::PHONE])->get('/');
+        $this->actingAs($admin)->withHeaders(['User-Agent' => self::PHONE])->get('/admin/analytics');
+
+        $this->assertSame(0, PageView::count());
+    }
+
+    public function test_sources_devices_and_pruning(): void
+    {
+        $source = function (?string $referrer, string $query = '') {
+            $request = \Illuminate\Http\Request::create('https://iruali.test/'.$query, 'GET', [], [], [], $referrer ? ['HTTP_REFERER' => $referrer] : []);
+
+            return VisitorStats::source($request);
+        };
+        config(['app.url' => 'https://iruali.test']);
+        $this->assertSame(['direct', null], $source(null));
+        $this->assertSame(['google', null], $source('https://www.google.com.mv/'));
+        $this->assertSame(['facebook', null], $source('https://l.facebook.com/l.php?u=x'));
+        $this->assertSame(['instagram', null], $source('https://l.instagram.com/'));
+        $this->assertSame(['x', null], $source('https://t.co/abc'));
+        $this->assertSame(['other', 'sun.mv'], $source('https://sun.mv/news/1'));
+        $this->assertSame([null, null], $source('https://iruali.test/deals'));
+        $this->assertSame(['facebook', null], $source(null, '?utm_source=fb'));
+        $this->assertSame(['other', 'newsletter'], $source(null, '?utm_source=newsletter'));
+
+        $this->assertSame('tablet', VisitorStats::device('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)'));
+        $this->assertSame('tablet', VisitorStats::device('Mozilla/5.0 (Linux; Android 14; SM-X700) Safari/537.36'));
+        $this->assertSame('phone', VisitorStats::device('Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36'));
+        $this->assertSame('computer', VisitorStats::device(self::COMPUTER));
+
+        PageView::create(['day' => now()->subDays(91)->toDateString(), 'session_hash' => str_repeat('a', 64), 'path' => '/', 'device' => 'phone', 'source' => 'direct']);
+        PageView::create(['day' => now()->subDays(5)->toDateString(), 'session_hash' => str_repeat('b', 64), 'path' => '/', 'device' => 'phone', 'source' => 'direct']);
+        $this->assertSame(1, VisitorStats::prune());
+        $this->assertSame(1, PageView::count());
+
+        $report = VisitorStats::report(7);
+        $this->assertSame([1, 1, 7], [$report['visitors'], $report['views'], $report['daily']->count()]);
+        $this->assertSame(0, VisitorStats::report(1)['visitors']);
+    }
+}

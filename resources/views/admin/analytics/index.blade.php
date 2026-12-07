@@ -23,6 +23,114 @@
     </div>
 
     <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 space-y-6">
+        {{-- Visitors: iruali's own count (VisitorStats), no Google needed --}}
+        @php
+            $visitorMax = max($visitors['daily']->max('visitors'), 1);
+            $sourceTotal = max($visitors['sources']->sum('visitors'), 1);
+            $deviceTotal = max($visitors['devices']->sum(), 1);
+            $rangeLabel = [1 => 'Today', 7 => 'Last 7 days', 30 => 'Last 30 days'][$visitors['days']];
+        @endphp
+        <section class="rounded-lg bg-white shadow" id="visitors" data-visitors>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 sm:px-6">
+                <h2 class="text-base font-semibold text-gray-900 sm:text-lg">Visitors</h2>
+                <nav class="flex gap-1 text-sm" aria-label="Visitor period">
+                    @foreach([1 => 'Today', 7 => '7 days', 30 => '30 days'] as $n => $label)
+                        <a href="{{ route('admin.analytics', ['visitors' => $n]) }}#visitors" class="inline-flex min-h-11 items-center rounded-lg px-3 {{ $visitors['days'] === $n ? 'bg-primary-600 font-semibold text-white' : 'text-gray-700 hover:bg-gray-100' }}" @if($visitors['days'] === $n) aria-current="page" @endif>{{ $label }}</a>
+                    @endforeach
+                </nav>
+            </div>
+            <div class="space-y-6 p-4 sm:p-6">
+                <div class="grid grid-cols-3 gap-3">
+                    @foreach([
+                        ['Visitors', number_format($visitors['visitors']), $rangeLabel],
+                        ['Pages seen', number_format($visitors['views']), $rangeLabel],
+                        ['Pages per visitor', $visitors['visitors'] > 0 ? number_format($visitors['views'] / $visitors['visitors'], 1) : '0', 'On average'],
+                    ] as [$label, $value, $hint])
+                        <div class="rounded-lg bg-gray-50 p-3">
+                            <p class="text-xs font-medium text-gray-500 sm:text-sm">{{ $label }}</p>
+                            <p class="mt-1 text-xl font-semibold text-gray-900 sm:text-2xl" data-visitor-stat="{{ \Illuminate\Support\Str::slug($label) }}">{{ $value }}</p>
+                            <p class="text-xs text-gray-500">{{ $hint }}</p>
+                        </div>
+                    @endforeach
+                </div>
+
+                @if($visitors['days'] > 1)
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Visitors per day</h3>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach($visitors['daily']->reverse() as $day => $row)
+                                <li class="flex items-center gap-2 text-xs">
+                                    <span class="w-16 shrink-0 text-gray-600">{{ \Illuminate\Support\Carbon::parse($day)->format('D j M') }}</span>
+                                    <span class="h-2.5 min-w-0 flex-1 rounded-full bg-gray-100"><span class="block h-2.5 rounded-full bg-primary-500" style="width: {{ $row['visitors'] / $visitorMax * 100 }}%"></span></span>
+                                    <span class="w-20 shrink-0 text-end text-gray-900"><strong>{{ number_format($row['visitors']) }}</strong> · {{ number_format($row['views']) }} pages</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Where visitors came from</h3>
+                        <ul class="mt-2 space-y-2" data-visitor-sources>
+                            @forelse($visitors['sources'] as $row)
+                                <li class="text-sm">
+                                    <div class="flex justify-between gap-2"><span class="text-gray-700">{{ \App\Services\VisitorStats::SOURCE_NAMES[$row->source] ?? $row->source }}</span><span class="font-medium text-gray-900">{{ number_format($row->visitors) }} · {{ round($row->visitors / $sourceTotal * 100) }}%</span></div>
+                                    <div class="mt-1 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-primary-500" style="width: {{ $row->visitors / $sourceTotal * 100 }}%"></div></div>
+                                </li>
+                            @empty
+                                <li class="text-sm text-gray-500">No visitors counted yet.</li>
+                            @endforelse
+                        </ul>
+                        @if($visitors['others']->isNotEmpty())
+                            <p class="mt-3 text-xs font-medium text-gray-700">Other websites</p>
+                            <ul class="mt-1 space-y-0.5 text-xs text-gray-600" data-visitor-others>
+                                @foreach($visitors['others'] as $row)
+                                    <li class="flex justify-between gap-2"><span class="min-w-0 break-all" dir="ltr">{{ $row->source_host }}</span><span>{{ number_format($row->visitors) }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                        <p class="mt-2 text-xs text-gray-500">Links opened from the WhatsApp, Instagram and Facebook apps often arrive without saying where they came from, so they count as "typed the address". Add <span dir="ltr">?utm_source=whatsapp</span> to a link you share to have it counted.</p>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Devices</h3>
+                        <ul class="mt-2 space-y-2" data-visitor-devices>
+                            @foreach(\App\Services\VisitorStats::DEVICES as $key => $label)
+                                @php $n = (int) ($visitors['devices'][$key] ?? 0); @endphp
+                                <li class="text-sm">
+                                    <div class="flex justify-between gap-2"><span class="text-gray-700">{{ $label }}</span><span class="font-medium text-gray-900">{{ number_format($n) }} · {{ round($n / $deviceTotal * 100) }}%</span></div>
+                                    <div class="mt-1 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-primary-500" style="width: {{ $n / $deviceTotal * 100 }}%"></div></div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-900">Most seen pages</h3>
+                    <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm" data-visitor-pages>
+                        <thead class="bg-gray-50"><tr>
+                            <th class="px-3 py-2 text-start text-xs font-medium uppercase tracking-wider text-gray-500">Page</th>
+                            <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Visitors</th>
+                            <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Seen</th>
+                        </tr></thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @forelse($visitors['pages'] as $row)
+                                <tr>
+                                    <td class="px-3 py-2"><a href="{{ url($row->path) }}" class="break-all text-primary-700 hover:underline" target="_blank" rel="noopener">{{ $row->product ? $row->product->getTranslation('name', 'en', false) : ($row->path === '/' ? 'Home page' : $row->path) }}</a></td>
+                                    <td class="px-3 py-2 text-end">{{ number_format($row->visitors) }}</td>
+                                    <td class="px-3 py-2 text-end">{{ number_format($row->views) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="px-3 py-3 text-gray-500">No pages counted yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-500">Counted by iruali itself: no cookies, nothing that names a person (a visitor is counted once a day), kept 90 days. Robots, link previews and iruali staff are left out.</p>
+            </div>
+        </section>
+
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             @foreach([
                 ['Revenue (all time)', \App\Support\Money::format($stats['revenue']), 'Excludes cancelled orders'],

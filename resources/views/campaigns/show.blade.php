@@ -38,6 +38,7 @@
                 <p class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-semibold mb-3">{{ $campaign->type === 'event' ? __('Event') : __('Sale') }}</p>
                 <h1 class="font-display text-3xl sm:text-4xl font-bold leading-tight">{{ $campaign->headline }}</h1>
                 @if($campaign->subheadline)<p class="mt-2 text-white/90 sm:text-lg">{{ $campaign->subheadline }}</p>@endif
+                <div class="mt-3"><x-share-button :url="url()->current()" :title="$campaign->headline.' · iruali'" :text="__(':name on iruali', ['name' => $campaign->headline])" /></div>
                 <div class="mt-4 flex flex-wrap items-center gap-3 text-sm">
                     @if($campaign->isLive())
                         <x-deal-countdown :ends="$campaign->ends_at" class="bg-white/90" />

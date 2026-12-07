@@ -45,6 +45,7 @@
             <div class="mt-3 sm:mt-auto flex gap-2">
                 <x-add-to-cart :product="$product" class="flex-1" />
                 <x-wishlist-button :product="$product" />
+                <x-share-button :url="$url" :title="$product->name" :text="$product->name.' – '.\App\Support\Money::format((float) $product->final_price)" :product="$product" />
             </div>
             <x-compare-toggle :product="$product" />
         </div>
@@ -67,6 +68,7 @@
     </a>
     @unless($compact)
         <x-wishlist-button :product="$product" floating />
+        <x-share-button :url="$url" :title="$product->name" :text="$product->name.' – '.\App\Support\Money::format((float) $product->final_price)" :product="$product" floating />
     @endunless
     <div class="p-3 flex flex-col flex-1">
         @if($brandLabel)<p class="text-xs font-semibold uppercase tracking-wide text-gray-500 truncate">@if($brandUrl)<a href="{{ $brandUrl }}" class="hover:text-primary hover:underline" data-card-brand>{{ $brandLabel }}</a>@else{{ $brandLabel }}@endif</p>@endif

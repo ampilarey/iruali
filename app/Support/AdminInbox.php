@@ -126,7 +126,8 @@ class AdminInbox
             ],
             'products_pending' => fn () => [
                 'label' => 'Products pending review',
-                'count' => Product::where('is_active', false)->whereNull('approved_at')->whereNull('rejected_at')->whereNull('item_request_id')->count(),
+                // (not iruali's own hidden products, such as the travel eSIM one: they are never on the Products page)
+                'count' => Product::notSystem()->where('is_active', false)->whereNull('approved_at')->whereNull('rejected_at')->whereNull('item_request_id')->count(),
                 'route' => 'admin.products', 'severity' => 'info',
             ],
             // A shop's edits to live products (ProductReviewService): shoppers see the approved version until then

@@ -348,4 +348,45 @@ class ReturnsTest extends TestCase
         $this->actingAs($this->shopB)->get(route('returns.photo', $return))->assertForbidden();
         $this->actingAs(User::factory()->create())->get(route('returns.photo', $return))->assertForbidden();
     }
+
+    /** An admin who connected their own Telegram (chat 900), for the buttons under team alerts. */
+    protected function telegramAdmin(User $admin): void
+    {
+        $link = new \App\Models\TelegramLink;
+        $link->forceFill(['user_id' => $admin->id, 'scope' => \App\Models\TelegramLink::TEAM, 'chat_id' => '900', 'chat_type' => 'private', 'active' => true])->save();
+    }
+
+    public function test_a_return_is_approved_or_rejected_from_telegram_after_a_yes_or_with_a_reason(): void
+    {
+        $this->telegramAdmin($this->admin);
+        $buttons = app(\App\Services\Telegram\TeamDecisions::class);
+        $order = $this->deliveredOrder();
+        $this->requestReturn($order, 1, 'faulty');
+        $return = ReturnRequest::sole();
+
+        // Someone who never connected, then the Yes step: nothing changes yet
+        $this->assertStringContainsString('Only iruali staff', $buttons->press('rta:'.$return->id.':y', '111')[0]);
+        [$question, $done, $next] = $buttons->press('rta:'.$return->id, '900');
+        $this->assertStringContainsString('with a refund of MVR 100.00, items not restocked', $question);
+        $this->assertSame('rta:'.$return->id.':y', $next[0][0]['data']);
+        $this->assertSame('requested', $return->fresh()->status);
+
+        [$answer, $done] = $buttons->press('rta:'.$return->id.':y', '900');
+        $this->assertTrue($done);
+        $this->assertSame('approved', $return->fresh()->status);
+        $this->assertSame(100.0, (float) $return->fresh()->refund_amount);
+        $this->assertStringContainsString('a second person sends on the website', $answer);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'return.approved', 'user_id' => $this->admin->id, 'user_agent' => 'Telegram']);
+        // The old buttons do nothing more
+        $this->assertStringContainsString('already approved', $buttons->press('rtr:'.$return->id.':1', '900')[0]);
+
+        // Another return, rejected with a reason picked from the list
+        $second = $this->deliveredOrder();
+        $this->requestReturn($second, 1, 'damaged', ['photo' => UploadedFile::fake()->image('broken.jpg')]);
+        $other = ReturnRequest::latest('id')->first();
+        $this->assertCount(count(\App\Services\Telegram\TeamDecisions::RETURN_REASONS) + 1, $buttons->press('rtr:'.$other->id, '900')[2]);
+        $buttons->press('rtr:'.$other->id.':2', '900');
+        $this->assertSame('rejected', $other->fresh()->status);
+        $this->assertSame(\App\Services\Telegram\TeamDecisions::RETURN_REASONS[2], $other->fresh()->admin_note);
+    }
 }

@@ -163,6 +163,9 @@ class SellerVerificationService
             'replaced' => array_keys($replaced) ?: null,
         ]));
 
+        \App\Support\TeamAlerts::send('shop_documents', 'iruali: business documents to check: '.$shop->shopName().($verification->business_registration_number ? ' (reg. '.$verification->business_registration_number.')' : '').'.',
+            route('admin.verifications'), \App\Services\Telegram\TeamDecisions::documentButtons($verification));
+
         return $verification;
     }
 

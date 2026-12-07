@@ -52,11 +52,45 @@ class ShopApprovalService
             return __('This shop has not completed its checklist yet (logo, banner, about, phone, delivery, bank account, a product), so its products cannot go live.');
         }
         $product->update(['is_active' => true, 'approved_at' => $product->approved_at ?? now()]);
+        $product->forceFill(['rejected_at' => null, 'rejection_reason' => null])->save();
         $this->audit('product.approved', $product, ['name' => $product->name], $admin, $source);
         // A social post draft for the new product, waiting for approval (Admin → Social posts)
         if (filter_var(\App\Models\Setting::get('social_auto_drafts', 0), FILTER_VALIDATE_BOOL) && SocialPublisher::configuredChannels() !== []) {
             \App\Models\SocialPost::draftForProduct($product);
         }
+
+        return null;
+    }
+
+    /**
+     * A new product (never approved) is not approved: it stays out of the shop and the shop is told why. It can
+     * change the product and save it, which sends it again.
+     */
+    public function rejectProduct(Product $product, User $admin, string $reason, string $source = 'admin'): ?string
+    {
+        if ($product->is_active || $product->approved_at !== null) {
+            return 'This product was approved before. To take it off the shop, switch it off or suspend the shop.';
+        }
+        $product->forceFill(['rejected_at' => now(), 'rejection_reason' => mb_substr(trim($reason), 0, 500)])->save();
+        $this->audit('product.rejected', $product, ['name' => $product->getTranslation('name', 'en', false), 'reason' => $reason], $admin, $source);
+        try {
+            $product->seller?->notify(new \App\Notifications\ProductNotApproved($product));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return null;
+    }
+
+    /** Suspend a shop: the account is marked suspended and every product of its is switched off. */
+    public function suspendShop(User $seller, User $admin, string $source = 'admin'): ?string
+    {
+        if ($seller->status === 'suspended') {
+            return $seller->shopName().' is already suspended.';
+        }
+        $seller->forceFill(['status' => 'suspended'])->save(); // status is deliberately not mass-assignable
+        Product::where('seller_id', $seller->id)->update(['is_active' => false]);
+        $this->audit('seller.suspended', $seller, ['business_name' => $seller->business_name], $admin, $source);
 
         return null;
     }

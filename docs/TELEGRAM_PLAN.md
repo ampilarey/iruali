@@ -263,6 +263,15 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   Mark paid only for the part of the payment the slip was for, and never for a transfer with no slip. Cards
   are edited only in chats still connected. After a fallback the site waits 30 minutes, then 1 hour, 2 hours…
   before trying instant delivery again.
+- **Maximum use, part A (December 2026)**: `TeamDecisions` adds buttons for returns (approve with the website's
+  suggested refund, or reject with a reason; the refund is still sent by a second person on the website),
+  business documents (tied to the documents the message was about), a shop's bank account, campaign products,
+  pre-orders waiting for a yes, item requests (decline), social post drafts, a review to hide, a person to stop
+  from messaging, a locked staff account, a shop to suspend, and **Do not approve…** for a new product (new on
+  the website too: `products.rejected_at`, the shop is told and sends it again by saving). New team alerts:
+  `shop_documents`, `bank_changed`, `campaign_join`. `/waiting` in a staff member's own chat is the admin inbox
+  with a message and buttons for each thing they may decide. A shop's edit sends one message (it sent two), a
+  changed edit a new one, and bulk changes five then a single line.
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

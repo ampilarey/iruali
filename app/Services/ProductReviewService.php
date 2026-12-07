@@ -495,9 +495,17 @@ class ProductReviewService
         }
         $product->setRelation('pendingChange', $change);
 
-        // The team hears of a new edit to review (a shop changing its waiting edit again does not alert twice)
-        if (! $pending) {
-            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit to review: '.$product->getTranslation('name', 'en', false).' ('.($product->seller?->shopName() ?? 'shop').').', route('admin.product-changes.show', $change), \App\Services\Telegram\TeamActions::editButtons($change));
+        // The team hears of the edit to review, with its buttons. A shop changing its waiting edit gets a message of
+        // its own, since the buttons under the first one are for the edit it replaced. A shop changing many products
+        // at once (bulk tools, a CSV import) gets five messages and then one line for the rest
+        $key = 'product-edit-alerts:'.$product->seller_id;
+        $sent = (int) \Illuminate\Support\Facades\Cache::get($key, 0) + 1;
+        \Illuminate\Support\Facades\Cache::put($key, $sent, now()->addMinutes(10));
+        $shop = $product->seller?->shopName() ?? 'shop';
+        if ($sent <= 5) {
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit '.($pending ? 'changed, to review again: ' : 'to review: ').$product->getTranslation('name', 'en', false).' ('.$shop.').', route('admin.product-changes.show', $change), \App\Services\Telegram\TeamActions::editButtons($change));
+        } elseif ($sent === 6) {
+            \App\Support\TeamAlerts::send('product_review', 'iruali: '.$shop.' is changing many products. The rest are under Changes waiting.', route('admin.product-changes'));
         }
 
         return $change;

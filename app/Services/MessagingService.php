@@ -296,7 +296,7 @@ class MessagingService
         }
         $message->forceFill(['reported_at' => now(), 'reported_by' => $user->id, 'report_reason' => Str::limit(trim($reason), 490)])->save();
         Conversation::whereKey($conversation->id)->increment('admin_unread_count');
-        TeamAlerts::send('message_reported', 'iruali: a message was reported in '.$conversation->title().': '.Str::limit(trim($reason), 100), route('admin.messages.show', $conversation));
+        TeamAlerts::send('message_reported', 'iruali: a message was reported in '.$conversation->title().': '.Str::limit(trim($reason), 100), route('admin.messages.show', $conversation), $message->sender && ! $message->sender->isStaff() ? \App\Services\Telegram\TeamDecisions::blockButtons($message->sender, route('admin.messages.show', $conversation)) : []);
     }
 
     /** iruali's team stops (or lets again) an account write messages; what it wrote stays. */

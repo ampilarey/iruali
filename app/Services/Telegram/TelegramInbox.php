@@ -205,6 +205,11 @@ class TelegramInbox
             $this->telegram->send($chatId, $links->isEmpty()
                 ? 'This chat is not connected to iruali.'
                 : 'Stopped: iruali will not send messages here any more. You can connect again on iruali at any time.');
+        } elseif (preg_match('/^\/waiting(?:@\w+)?$/', $text) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
+            // The admin inbox, in the person's own chat: what is waiting, and a message with buttons for each thing
+            foreach (app(TeamWaiting::class)->cards($staff) as $card) {
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
         } elseif (preg_match('/^\/(orders|today|help)(?:@\w+)?$/', $text, $m)
             && ($reply = $this->actions->command($m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
             $this->telegram->send($chatId, $reply);

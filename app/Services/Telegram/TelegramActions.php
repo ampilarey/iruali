@@ -32,6 +32,9 @@ class TelegramActions
      */
     public function press(string $data, string $telegramUserId): array
     {
+        if (TeamDecisions::handles($data)) {
+            return app(TeamDecisions::class)->press($data, $telegramUserId);
+        }
         if (TeamActions::handles($data)) {
             return app(TeamActions::class)->press($data, $telegramUserId);
         }
@@ -71,6 +74,17 @@ class TelegramActions
             : null;
 
         return ['Order '.$part->order->order_number.' is now being prepared (by '.$actor->name.').', $next === null, $next];
+    }
+
+    /** The iruali staff member whose own chat this is (team commands answer only there, never in a group). */
+    public function teamMember(string $chatId, string $chatType): ?User
+    {
+        if ($chatType !== 'private') {
+            return null;
+        }
+        $user = TelegramLink::active()->where('chat_id', $chatId)->where('scope', TelegramLink::TEAM)->with('user.roles')->first()?->user;
+
+        return $user && $user->isStaff() ? $user : null;
     }
 
     /**
@@ -163,6 +177,7 @@ class TelegramActions
         }
         if ($team) {
             $lines[] = '/today - the day so far across all shops (managers and admins)';
+            $lines[] = '/waiting - everything waiting for you, each with its buttons (your own chat only)';
             $lines[] = 'Under alerts: approve products, edits and shops, or mark a bank transfer paid (as on the website, for those allowed).';
         }
         $lines[] = '/stop - stop messages in this chat';

@@ -7,3 +7,4 @@ import './checkout-address';
 import './stack-tables';
 import './pwa';
 import './push';
+import './share';

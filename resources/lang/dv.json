@@ -4090,5 +4090,6 @@
     "Change the product and save it: it is then sent to us again.": "ޕްރޮޑަކްޓް ބަދަލުކޮށް ސޭވްކުރޭ: އޭރުން އަނެއްކާ އަހަރެމެންނަށް ފޮނުވޭނެ.",
     "Not approved: change it and save": "އެޕްރޫވެއް ނުކުރޭ: ބަދަލުކޮށް ސޭވްކުރޭ",
     ":product was not approved": ":product އެޕްރޫވެއް ނުކުރޭ",
-    "We have looked at :product and could not approve it yet, so it is not in the shop.": ":product ބަލައި، އަދި އެޕްރޫވެއް ނުކުރެވުނު، ވީމާ ފިހާރައިގައެއް ނެތް."
+    "We have looked at :product and could not approve it yet, so it is not in the shop.": ":product ބަލައި، އަދި އެޕްރޫވެއް ނުކުރެވުނު، ވީމާ ފިހާރައިގައެއް ނެތް.",
+    ":name on iruali": "އިރުއަލީގައި :name"
 }

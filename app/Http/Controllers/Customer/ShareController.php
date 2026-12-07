@@ -27,7 +27,7 @@ class ShareController extends Controller
 
     public function copied(Product $product)
     {
-        $this->record($product, 'copy');
+        $this->record($product, request()->query('via') === 'share' ? 'share' : 'copy');
 
         return response()->noContent();
     }

@@ -71,6 +71,12 @@
                 @if($subtitle)<p class="text-sm text-gray-600 mt-1 max-w-3xl">{{ $subtitle }}</p>@endif
             </div>
         @endif
+        {{-- Share this page (a category, a brand, a shop, the deals): not a search, which is the visitor's own --}}
+        @unless(request()->routeIs('search'))
+            <div class="mb-4 flex justify-end" data-share-page>
+                <x-share-button :url="url()->current()" :title="$title.' · iruali'" :text="__(':name on iruali', ['name' => $title])" />
+            </div>
+        @endunless
 
         @unless($seller)
             <div class="mb-4">@include('partials.island-notice')</div>

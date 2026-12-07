@@ -21,6 +21,8 @@
             <p class="mt-1 text-sm text-gray-600">{{ __('Works in: :list', ['list' => collect($location->countries)->pluck('name')->join(', ')]) }}</p>
         @endif
         @if(filled($location->note))<p class="mt-2 rounded-lg bg-sun-soft px-3 py-2 text-sm text-sun-ink" data-esim-note>{{ $location->note }}</p>@endif
+        @php $esimShare = __('eSIM for :place', ['place' => $location->name]); @endphp
+        <div class="mt-3"><x-share-button :url="route('esim.show', strtolower($location->code))" :title="$esimShare.' · iruali'" :text="$esimShare.' – '.__('mobile data, ready before you fly').' – iruali'" data-share-esim /></div>
     </header>
 
     <form method="POST" action="{{ route('esim.buy', strtolower($location->code)) }}" class="space-y-6">

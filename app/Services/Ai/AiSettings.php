@@ -34,7 +34,8 @@ class AiSettings
 
     public const DAILY_PER_SHOP = 30;
 
-    public const PHOTOS_PER_LISTING = 6;
+    /** As many as a product shows: its main image and ProductEditService::MAX_GALLERY more */
+    public const PHOTOS_PER_LISTING = 9;
 
     /** Defaults for other shops (Admin → Listing helper → Shops and fees). */
     public const FEE_MVR = 10;

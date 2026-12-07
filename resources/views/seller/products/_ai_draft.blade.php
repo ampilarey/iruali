@@ -10,6 +10,8 @@
     // use them: saving without that says so); maker photos beside the shop's own start unticked
     $aiPageOnly = $aiListing->source_url && $aiPhotoCount === 0; // a link with the shop's own photos reads like "from photos"
     $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiPageOnly && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
+    // The photo marked as the main image: the first of the shop's own, or the page's first for a listing from a link
+    $aiMain = (string) old('ai_main', $aiPhotoCount > 0 ? 'own:0' : ($aiWebPhotos !== [] ? 'web:0' : ''));
     $aiFieldNames = \App\Services\Ai\ListingLookup::FIELDS;
     $aiDifferences = \App\Services\Ai\ListingDrafts::differences($aiListing);
     $aiRestricted = match ($aiRead['restricted'] ?? '') {
@@ -41,13 +43,14 @@
     @if($aiPhotoCount > 0)
         <fieldset>
             <legend class="font-medium text-gray-900">{{ __('Your photos') }}</legend>
-            <p class="text-xs text-gray-600">{{ __('Untick any you do not want on the product. The first one ticked becomes the main image, unless you upload one below.') }}</p>
+            <p class="text-xs text-gray-600">{{ __('Untick any you do not want on the product. Choose "Main" on the one shoppers see first, unless you upload a main image below.') }}</p>
             <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
                 @for($n = 0; $n < $aiPhotoCount; $n++)
-                    <label class="block cursor-pointer rounded-lg border border-gray-200 bg-white p-1">
+                    <div class="rounded-lg border border-gray-200 bg-white p-1" data-ai-photo>
                         <img src="{{ route('seller.products.from-photos.photo', [$aiListing, $n]) }}" alt="" class="aspect-square w-full rounded object-cover">
-                        <span class="mt-1 flex items-center justify-center"><input type="checkbox" name="ai_photos[]" value="{{ $n }}" @checked(in_array($n, $aiKept, true)) class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" aria-label="{{ __('Keep this photo') }}"></span>
-                    </label>
+                        <label class="mt-1 flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" name="ai_photos[]" value="{{ $n }}" @checked(in_array($n, $aiKept, true)) class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" data-ai-keep>{{ __('Use') }}</label>
+                        <label class="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-gray-700"><input type="radio" name="ai_main" value="own:{{ $n }}" @checked($aiMain === 'own:'.$n) class="h-5 w-5 border-gray-300 text-primary-600 focus:ring-primary-500" data-ai-main>{{ __('Main') }}</label>
+                    </div>
                 @endfor
             </div>
         </fieldset>
@@ -82,3 +85,25 @@
         <p class="text-xs text-gray-700" data-ai-photos-pointer>{{ __('The page\'s photos are further down, at "Main image".') }}</p>
     @endunless
 </section>
+{{-- "Main" on a photo also ticks "Use" on it; unticking the main photo hands "Main" to the first one still ticked --}}
+<script @nonce>
+    (function () {
+        var form = document.querySelector('[data-ai-draft]') && document.querySelector('[data-ai-draft]').closest('form');
+        if (!form) { return; }
+        function cell(el) { return el.closest('[data-ai-photo]'); }
+        form.addEventListener('change', function (event) {
+            var el = event.target;
+            if (el.matches('[data-ai-main]') && el.checked) {
+                var keep = cell(el) && cell(el).querySelector('[data-ai-keep]');
+                if (keep) { keep.checked = true; }
+            } else if (el.matches('[data-ai-keep]') && !el.checked) {
+                var main = cell(el) && cell(el).querySelector('[data-ai-main]');
+                if (main && main.checked) {
+                    main.checked = false;
+                    var next = Array.prototype.filter.call(form.querySelectorAll('[data-ai-keep]'), function (k) { return k.checked; })[0];
+                    if (next && cell(next)) { cell(next).querySelector('[data-ai-main]').checked = true; }
+                }
+            }
+        });
+    })();
+</script>

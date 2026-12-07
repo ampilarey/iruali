@@ -8,6 +8,7 @@
     // (a link with the shop's own photos: the page's photos sit beside those, unticked, like the maker's)
     $aiPageOnly = $aiListing->source_url && (array) $aiListing->photos === [];
     $aiWebKept = array_map('intval', (array) old('ai_web_photos', $aiPageOnly && ! $errors->any() && old('ai_listing') === null ? array_keys($aiWebPhotos) : []));
+    $aiMain = (string) old('ai_main', (array) $aiListing->photos !== [] ? 'own:0' : ($aiWebPhotos !== [] ? 'web:0' : ''));
 @endphp
 @if($aiPageOnly && $aiWebPhotos === [])
     <p class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-ai-no-photos>{{ ($aiFound['no_photos'] ?? '') === 'refused'
@@ -22,14 +23,15 @@
     <fieldset data-ai-web-photos>
         <legend class="font-medium text-gray-900">{{ $aiListing->source_url ? __('Photos from the page you gave') : __('Photos from the maker\'s page') }}</legend>
         <p class="text-xs text-gray-600">{{ $aiPageOnly
-            ? __('From :site. Tick the ones to use and confirm below; the first one ticked becomes the main image, unless you upload your own.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)])
-            : __('From :site. They are added after your own photos, only if you tick them and confirm below.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
+            ? __('From :site. Tick the ones to use and confirm below. Choose "Main" on the one shoppers see first, unless you upload your own.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)])
+            : __('From :site. They are added to your own photos, only if you tick them and confirm below. One of them can be the main photo.', ['site' => parse_url((string) ($aiFound['maker_url'] ?? ''), PHP_URL_HOST)]) }}</p>
         <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
             @foreach($aiWebPhotos as $n => $path)
-                <label class="block cursor-pointer rounded-lg border border-gray-200 bg-white p-1">
+                <div class="rounded-lg border border-gray-200 bg-white p-1" data-ai-photo>
                     <img src="{{ \Illuminate\Support\Facades\Storage::url($path) }}" alt="" class="aspect-square w-full rounded object-cover">
-                    <span class="mt-1 flex items-center justify-center"><input type="checkbox" name="ai_web_photos[]" value="{{ $n }}" @checked(in_array($n, $aiWebKept, true)) class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" aria-label="{{ __('Use this photo') }}"></span>
-                </label>
+                    <label class="mt-1 flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-gray-700"><input type="checkbox" name="ai_web_photos[]" value="{{ $n }}" @checked(in_array($n, $aiWebKept, true)) class="h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" data-ai-keep>{{ __('Use') }}</label>
+                    <label class="flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-gray-700"><input type="radio" name="ai_main" value="web:{{ $n }}" @checked($aiMain === 'web:'.$n) class="h-5 w-5 border-gray-300 text-primary-600 focus:ring-primary-500" data-ai-main>{{ __('Main') }}</label>
+                </div>
             @endforeach
         </div>
         @error('ai_photos_allowed')<p class="mt-2 text-sm font-medium text-red-600" data-ai-photos-error>{{ $message }}</p>@enderror

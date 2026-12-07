@@ -4094,5 +4094,12 @@
     ":name on iruali": "އިރުއަލީގައި :name",
     "mobile data, ready before you fly": "ދަތުރަށް ދިއުމުގެ ކުރިން ތައްޔާރު މޮބައިލް ޑޭޓާ",
     "Buy a travel eSIM before you fly and get online the moment you land. Set up in minutes, no SIM card to swap.": "ދަތުރުކުރުމުގެ ކުރިން ޓްރެވަލް އީސިމެއް ގަނެ، ފޯރާ ވަގުތުން އޮންލައިންވޭ. މިނިޓުކޮޅެއްގައި ސެޓްއަޕްކުރެވޭ، ސިމް ކާޑު ބަދަލުކުރާކަށް ނުޖެހޭ.",
-    "Mobile data for :place on your phone: buy the eSIM on iruali, set it up in minutes and get online when you land.": ":place އަށް ތިބާގެ ފޯނަށް މޯބައިލް ޑޭޓާ: އިރުއަލީން އީސިމް ގަނެ، މިނިޓުކޮޅެއްގައި ސެޓްއަޕްކޮށް، ފޯރާ ވަގުތުން އޮންލައިންވޭ."
+    "Mobile data for :place on your phone: buy the eSIM on iruali, set it up in minutes and get online when you land.": ":place އަށް ތިބާގެ ފޯނަށް މޯބައިލް ޑޭޓާ: އިރުއަލީން އީސިމް ގަނެ، މިނިޓުކޮޅެއްގައި ސެޓްއަޕްކޮށް، ފޯރާ ވަގުތުން އޮންލައިންވޭ.",
+    "Untick any you do not want on the product. Choose \"Main\" on the one shoppers see first, unless you upload a main image below.": "ޕްރޮޑަކްޓުގައި ބޭނުންނުވާ ފޮޓޯއެއްގެ ޓިކް ނަގާ. ގަންނަ ފަރާތްތަކަށް ފުރަތަމަ ފެންނަ ފޮޓޯގައި \"މައި\" ޚިޔާރުކުރައްވާ، ތިރީގައި މައި ފޮޓޯއެއް އަޕްލޯޑް ނުކުރައްވާނަމަ.",
+    "Use": "ބޭނުންކުރޭ",
+    "From :site. Tick the ones to use and confirm below. Choose \"Main\" on the one shoppers see first, unless you upload your own.": ":site އިން. ބޭނުންކުރާ ފޮޓޯތަކުގައި ފާހަގަ ޖައްސަވައި ތިރީގައި ކަށަވަރުކުރައްވާ. ގަންނަ ފަރާތްތަކަށް ފުރަތަމަ ފެންނަ ފޮޓޯގައި \"މައި\" ޚިޔާރުކުރައްވާ، އަމިއްލަ ފޮޓޯއެއް އަޕްލޯޑް ނުކުރައްވާނަމަ.",
+    "From :site. They are added to your own photos, only if you tick them and confirm below. One of them can be the main photo.": ":site އިން. މިއީ ތިޔަބޭފުޅާގެ އަމިއްލަ ފޮޓޯތަކާއެކު އިތުރުކުރެވޭނީ، ޓިކްޖައްސަވައި ތިރީގައި ކަށަވަރުކޮށްދެއްވައިފިނަމަ އެކަނި. މީގެ ތެރެއިން އެއް ފޮޓޯ މައި ފޮޓޯއަށް ހެދިދާނެ.",
+    "Tap the photo shoppers should see first (the main photo). Choose files again to add more.": "ގަންނަ ފަރާތްތަކަށް ފުރަތަމަ ފެންނަންވާ ފޮޓޯގައި (މައި ފޮޓޯ) ފިއްތަވާ. އިތުރު ފޮޓޯ އެޑްކުރަން އަލުން ފައިލް ޚިޔާރުކުރައްވާ.",
+    "Main photo": "މައި ފޮޓޯ",
+    "Remove this photo": "މި ފޮޓޯ ނަގާ"
 }

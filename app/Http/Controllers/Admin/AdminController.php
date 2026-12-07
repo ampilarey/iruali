@@ -260,7 +260,11 @@ class AdminController extends Controller
 
         $suggestions = app(\App\Services\SuggestionService::class)->report(30);
 
-        return view('admin.analytics.index', compact('stats', 'months', 'ordersByStatus', 'topProducts', 'topSellers', 'funnel', 'funnelProducts', 'brandSales', 'suggestions'));
+        // iruali's own visitor statistics: today, the last 7 or the last 30 days (VisitorStats)
+        $visitorDays = in_array((int) request('visitors'), [1, 7, 30], true) ? (int) request('visitors') : 7;
+        $visitors = \App\Services\VisitorStats::report($visitorDays);
+
+        return view('admin.analytics.index', compact('stats', 'months', 'ordersByStatus', 'topProducts', 'topSellers', 'funnel', 'funnelProducts', 'brandSales', 'suggestions', 'visitors'));
     }
 
     /**

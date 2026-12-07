@@ -542,7 +542,8 @@ removed sample data back with Restore, not by re-running the demo seeder: it can
 products that are in the bin.
 
 **Observability.** `/admin/analytics` (revenue, orders by status, top products and shops,
-signups; the smoke-test customer is excluded), `/admin/errors` (every reported exception
+signups; the smoke-test customer is excluded; "Visitors": iruali's own count of storefront pages seen,
+where visitors came from and their device, without cookies or Google, VisitorStats, kept 90 days), `/admin/errors` (every reported exception
 counted per place in the code, with "mark resolved"), `/admin/audit` (who changed what, with
 IP and diff), `/admin/sms` (sent messages and a test send).
 

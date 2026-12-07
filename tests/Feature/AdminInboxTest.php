@@ -65,6 +65,8 @@ class AdminInboxTest extends TestCase
     public function test_built_in_rows_count_what_is_waiting(): void
     {
         $this->seedWork();
+        // iruali's own hidden product (it is not on Admin → Products) is never "pending review"
+        Product::factory()->create(['slug' => Product::SYSTEM_SLUGS[0], 'is_active' => false, 'approved_at' => null]);
         $counts = collect(AdminInbox::all())->pluck('count', 'key')->all();
 
         $this->assertSame([

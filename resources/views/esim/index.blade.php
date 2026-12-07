@@ -21,6 +21,7 @@
         <p class="mt-3 max-w-2xl text-white/90">{{ \App\Services\Esim\EsimOrderService::payWith() === \App\Services\ManualPaymentService::TRANSFER ? __('Choose where you are going, pick a plan, and get your QR code once your bank transfer is confirmed.') : __('Choose where you are going, pick a plan, and get your QR code as soon as you pay.') }}</p>
         <div class="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
             <a href="#esim-how" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="help" class="w-4 h-4" />{{ __('How it works') }}</a>
+            <x-share-button :url="route('esim')" :title="__('Travel eSIMs').' · iruali'" :text="__('Mobile data abroad, ready before you fly').' – iruali'" data-share-esim />
             <a href="{{ route('account.esims') }}" class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 hover:bg-white/25"><x-icon name="phone" class="w-4 h-4" />{{ __('My eSIMs & top up') }}</a>
         </div>
     </div>

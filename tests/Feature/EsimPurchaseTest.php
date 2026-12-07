@@ -121,6 +121,9 @@ class EsimPurchaseTest extends TestCase
         $this->get(route('esim.show', 'in'))->assertOk()->assertSee('eSIM for India')->assertSee('1 GB')->assertSee('MVR 40.00')->assertSee('Airtel')
             ->assertDontSee('MVR 20.00')->assertDontSee('data-esim-plan="'.EsimPackage::where('package_code', 'INOFF')->value('id').'"', false);
         // The picker is built from each plan's own row (network, data, days, price), which still posts without JavaScript
+        // Shared from the page (and the eSIM home page), like a product
+        $this->get(route('esim.show', 'in'))->assertSee('data-share-esim', false)->assertSee('data-share-url="'.route('esim.show', 'in').'"', false)->assertSee('data-share-title="eSIM for India · iruali"', false);
+        $this->get(route('esim'))->assertOk()->assertSee('data-share-url="'.route('esim').'"', false);
         $this->get(route('esim.show', 'in'))->assertSee('data-esim-picker', false)->assertSee('data-esim-summary', false)
             ->assertSee('data-net="Airtel" data-vol="1073741824" data-vol-label="1 GB" data-days="7"', false)->assertSee('data-price="MVR 40.00"', false);
         $this->get(route('esim.show', 'zz'))->assertNotFound();

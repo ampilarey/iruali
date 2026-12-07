@@ -81,12 +81,12 @@ class Oversight extends Command
     }
 
     /** Today (Maldives time): what was paid, cancelled, asked back and disputed, with each shop's share. */
-    public function summary(): string
+    public function summary(?\Illuminate\Support\Carbon $since = null, ?string $label = null): string
     {
-        $from = now('Indian/Maldives')->startOfDay()->utc();
+        $from = $since ?? now('Indian/Maldives')->startOfDay()->utc();
         $paid = Order::where('paid_at', '>=', $from)->where('status', '!=', 'cancelled');
         $lines = [
-            'iruali today ('.now('Indian/Maldives')->format('j M').'):',
+            $label ?? 'iruali today ('.now('Indian/Maldives')->format('j M').'):',
             'Paid orders: '.(clone $paid)->count().', '.Money::format((float) (clone $paid)->sum('total_amount')),
             'Cancelled: '.Order::where('status', 'cancelled')->where('updated_at', '>=', $from)->whereNotNull('placed_notified_at')->count(),
             'Returns asked: '.ReturnRequest::where('created_at', '>=', $from)->count().' · Disputes opened: '.Dispute::where('created_at', '>=', $from)->count(),

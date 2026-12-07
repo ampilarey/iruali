@@ -89,6 +89,9 @@ class NewMessage extends Notification implements ShouldQueue
             ? 'order '.$conversation->order->order_number
             : '"'.Str::limit($conversation->title(), 60).'"';
 
-        return \App\Services\Telegram\TelegramText::shop('message', 'New message from '.$this->message->senderName('seller').' about '.$about.'.', $conversation->urlFor('seller'));
+        $telegram = \App\Services\Telegram\TelegramText::shop('message', 'New message from '.$this->message->senderName('seller').' about '.$about.":\n\"".Str::limit((string) $this->message->body, 500)."\"\n\nReply to this message to answer.", $conversation->urlFor('seller'));
+        $telegram->card = 'conv:'.$conversation->id; // answered by replying on Telegram (TelegramReplies)
+
+        return $telegram;
     }
 }

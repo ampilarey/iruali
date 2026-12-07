@@ -318,7 +318,7 @@ class MessagingService
 
         // Written to iruali (support, item requests): the team hears about it
         if ($message->sender_role !== 'admin' && in_array($conversation->kind, [Conversation::SUPPORT, Conversation::SHOP_SUPPORT, Conversation::ITEM_REQUEST], true)) {
-            TeamAlerts::send('customer_message', 'iruali: new message in '.$conversation->title().' from '.$conversation->customerName().': '.Str::limit($message->body, 100), route('admin.messages.show', $conversation));
+            TeamAlerts::send('customer_message', 'iruali: new message in '.$conversation->title().' from '.$conversation->customerName().': '.Str::limit($message->body, 500)."\nReply to this message to answer as iruali support.", route('admin.messages.show', $conversation), [], 'conv:'.$conversation->id);
             $recipients = [];
         }
 

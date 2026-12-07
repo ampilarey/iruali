@@ -191,6 +191,14 @@ class TelegramInbox
         if ($text !== '' && ! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
             return;
         }
+        // Telegram's "Reply" to a message the bot sent about a conversation or a question: the answer (TelegramReplies)
+        $repliedTo = $message['reply_to_message']['message_id'] ?? null;
+        if ($repliedTo !== null && $text !== '' && ! str_starts_with($text, '/')
+            && ($answer = app(TelegramReplies::class)->handle($chatId, (string) ($message['from']['id'] ?? ''), (int) $repliedTo, $text)) !== null) {
+            $this->telegram->send($chatId, $answer);
+
+            return;
+        }
         if (preg_match('/^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{20,64})$/', $text, $m)) {
             $this->telegram->send($chatId, $this->connect->claim($m[1], $chat));
         } elseif (preg_match('/^\/stop(?:@\w+)?$/', $text)) {
@@ -210,6 +218,9 @@ class TelegramInbox
             foreach (app(TeamWaiting::class)->cards($staff) as $card) {
                 $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
             }
+        } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
+            // The team's own tools, answered only in a staff member's own chat (TeamTools)
+            $this->telegram->send($chatId, app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
         } elseif (preg_match('/^\/(orders|today|help)(?:@\w+)?$/', $text, $m)
             && ($reply = $this->actions->command($m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
             $this->telegram->send($chatId, $reply);

@@ -272,6 +272,15 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   `shop_documents`, `bank_changed`, `campaign_join`. `/waiting` in a staff member's own chat is the admin inbox
   with a message and buttons for each thing they may decide. A shop's edit sends one message (it sent two), a
   changed edit a new one, and bulk changes five then a single line.
+- **Part B, asking the bot** (`TeamTools`, a staff member's own chat only, each for those who may open the same
+  page): `/order ORD-AB12` (or its last characters), `/customer 7771234` (phone, email or name), `/shop name`,
+  `/week`, `/month`, `/late`, `/lowstock`, and `/tell shops …` or `/tell Shop Name …` (a note "From iruali" to
+  the shops' Telegram; says how many it reached; audited).
+- **Part C, answering by replying** (`TelegramReplies`): Telegram's own Reply to a "new message" alert sends the
+  words as iruali support (team) or as the shop (owner, or staff with Messages); a reply to a product question
+  publishes the answer. Messages carry the customer's words and a `card` ("conv:12", "q:5") in the log; shops'
+  answers have phone numbers and links hidden as on the website. Shops are now told of new product questions
+  on Telegram (`NewProductQuestion`).
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

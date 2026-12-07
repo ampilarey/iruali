@@ -24,7 +24,7 @@ class SendTeamAlert implements ShouldQueue
     public int $tries = 2;
 
     /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
-    public function __construct(public string $event, public string $text, public ?string $url = null, public array $buttons = []) {}
+    public function __construct(public string $event, public string $text, public ?string $url = null, public array $buttons = [], public ?string $card = null) {}
 
     public function handle(SmsManager $sms): void
     {
@@ -45,7 +45,7 @@ class SendTeamAlert implements ShouldQueue
         $group = TeamAlerts::telegramChatId();
         if ($group && in_array($this->event, TeamAlerts::telegramEvents(), true)) {
             try {
-                if (! $sender->deliverToTeamGroup($group, $this->event, $body, $this->buttons) && $urgent) {
+                if (! $sender->deliverToTeamGroup($group, $this->event, $body, $this->buttons, 1, $this->card) && $urgent) {
                     // The group did not get it: the admins hear by SMS
                     foreach (TeamAlerts::staff()->filter(fn (User $u) => $u->hasRole('admin')) as $admin) {
                         $missed[$admin->id] = $admin;
@@ -58,7 +58,7 @@ class SendTeamAlert implements ShouldQueue
         // Each staff member's own chat (Admin → My alerts), by role
         foreach (TeamAlerts::telegramRecipients($this->event) as $link) {
             try {
-                if (! $sender->deliver($link, $this->event, $body, $this->buttons) && $urgent && $link->user) {
+                if (! $sender->deliver($link, $this->event, $body, $this->buttons, 1, $this->card) && $urgent && $link->user) {
                     $missed[$link->user->id] = $link->user;
                 }
             } catch (Throwable $e) {

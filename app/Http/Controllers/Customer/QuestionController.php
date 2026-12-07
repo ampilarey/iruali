@@ -18,7 +18,12 @@ class QuestionController extends Controller
         $data = $request->validate(['question' => 'required|string|min:10|max:500']);
 
         // Public on the product page: no phone numbers, emails or links (customers are served on iruali)
-        $product->questions()->create(['question' => \App\Services\MessagingService::mask($data['question']), 'user_id' => $request->user()->id]);
+        $question = $product->questions()->create(['question' => \App\Services\MessagingService::mask($data['question']), 'user_id' => $request->user()->id]);
+        try {
+            $product->seller?->notify(new \App\Notifications\NewProductQuestion($question));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         NotificationService::success(__('Question sent. The shop will answer it here.'));
 

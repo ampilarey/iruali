@@ -173,10 +173,15 @@ class TelegramActions
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';
             $lines[] = '/today - today\'s orders and sales';
+            $lines[] = 'Reply to a customer\'s message or question here to answer it.';
             $lines[] = 'Under a new order, "Start preparing" marks it as being prepared, then "Mark as sent" when it leaves.';
         }
         if ($team) {
             $lines[] = '/today - the day so far across all shops (managers and admins)';
+            $lines[] = 'Reply to a "new message" alert to answer as iruali support.';
+            $lines[] = '/order ORD-AB12 - an order · /customer 7771234 - a customer · /shop name - a shop';
+            $lines[] = '/week, /month - sales · /late - late orders · /lowstock - best sellers running out';
+            $lines[] = '/tell shops … - a note to every shop (or /tell Shop Name …)';
             $lines[] = '/waiting - everything waiting for you, each with its buttons (your own chat only)';
             $lines[] = 'Under alerts: approve products, edits and shops, or mark a bank transfer paid (as on the website, for those allowed).';
         }

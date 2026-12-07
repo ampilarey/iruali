@@ -58,9 +58,9 @@ class TelegramSender
      * when Telegram is busy, and noticed when the group is gone, like every other chat.
      */
     /** @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons */
-    public function deliverToTeamGroup(string $chatId, string $event, string $text, array $buttons = [], int $attempt = 1): bool
+    public function deliverToTeamGroup(string $chatId, string $event, string $text, array $buttons = [], int $attempt = 1, ?string $card = null): bool
     {
-        return $this->send($chatId, null, $event, $text, $buttons, in_array($event, (array) config('telegram.team_urgent'), true), $attempt);
+        return $this->send($chatId, null, $event, $text, $buttons, in_array($event, (array) config('telegram.team_urgent'), true), $attempt, $card);
     }
 
     /** How many times a message is tried before it counts as failed */

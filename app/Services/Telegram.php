@@ -77,12 +77,18 @@ class Telegram
             return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false, 'retry_after' => null, 'migrated_to' => null, 'message_id' => null];
         }
 
+        // A photo stored on this site is uploaded to Telegram, just above the words. Telegram fetching it by its
+        // address fails when the hosting's bot check answers Telegram with a waiting page instead of the picture
+        if ($photo && $this->uploadPhoto(trim($chatId), $photo)) {
+            $photo = null;
+        }
+
         try {
             $response = Http::timeout(10)->acceptJson()->post($this->url('sendMessage'), [
                 'chat_id' => trim($chatId),
                 'text' => self::fit($text),
                 'disable_notification' => $silent,
-                // $photo: a picture shown large under the words (a product to review); otherwise no link previews
+                // $photo (one not stored here): shown large under the words; otherwise no link previews
             ] + ($photo ? ['link_preview_options' => ['url' => $photo, 'prefer_large_media' => true, 'show_above_text' => false]] : ['disable_web_page_preview' => true])
               + ($buttons === [] ? [] : ['reply_markup' => self::keyboard($buttons)]));
             $ok = $response->successful() && ($response->json('ok') === true);
@@ -99,6 +105,45 @@ class Telegram
             // Could not reach Telegram (timeout, network): try again later
             return ['ok' => false, 'error' => mb_substr(self::redact($e->getMessage()), 0, 300), 'gone' => false, 'retry_after' => 30, 'migrated_to' => null, 'message_id' => null];
         }
+    }
+
+    /** Photos Telegram takes in sendPhoto: 10 MB at most */
+    protected const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+
+    /**
+     * Send a photo stored on the public disk (given by its address) as a message of its own, without a sound.
+     * True when it is in the chat, now or from an earlier try of the same message (a retry does not repeat it).
+     * False when the photo is not a file here, or Telegram would not take it: the caller falls back to the address.
+     */
+    protected function uploadPhoto(string $chatId, string $photo): bool
+    {
+        $path = str_contains($photo, '/storage/') ? rawurldecode(\Illuminate\Support\Str::before(\Illuminate\Support\Str::after($photo, '/storage/'), '?')) : '';
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        if ($path === '' || str_contains($path, '..') || ! preg_match('/\.(jpe?g|png|webp)$/i', $path)) {
+            return false;
+        }
+        $sent = 'telegram.photo.'.md5($chatId.'|'.$path);
+        if (\Illuminate\Support\Facades\Cache::has($sent)) {
+            return true;
+        }
+
+        try {
+            if (! $disk->exists($path) || $disk->size($path) > self::MAX_PHOTO_BYTES) {
+                return false;
+            }
+            $response = Http::timeout(20)->acceptJson()
+                ->attach('photo', (string) $disk->get($path), basename($path))
+                ->post($this->url('sendPhoto'), ['chat_id' => $chatId, 'disable_notification' => 'true']);
+            if ($response->successful() && $response->json('ok') === true) {
+                \Illuminate\Support\Facades\Cache::put($sent, 1, now()->addMinutes(10));
+
+                return true;
+            }
+        } catch (Throwable) {
+            // not reached, or the file could not be read: the words still go, with the address as before
+        }
+
+        return false;
     }
 
     /**

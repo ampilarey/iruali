@@ -260,6 +260,20 @@ class TelegramDecisionsTest extends TestCase
             && ($r['link_preview_options']['url'] ?? '') === 'https://iruali.test/storage/products/bragg.jpg'
             && ($r['reply_markup']['inline_keyboard'][1][0]['url'] ?? '') === route('products.show', $product));
 
+        // The photo is not a file on this site (the test has none): Telegram is given its address
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/sendPhoto'));
+
+        // A photo stored here is uploaded to Telegram above the words, once (the hosting's bot check can keep
+        // Telegram from fetching it), and the words follow without a link preview
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Storage::disk('public')->put('products/bragg.jpg', 'jpeg-bytes');
+        foreach ([1, 2] as $try) {
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product sent again: Bragg (Reef Goods).', route('products.show', $product), TeamActions::newProductButtons($product), null, $details, 'https://iruali.test/storage/products/bragg.jpg');
+        }
+        Http::assertSentCount(1 + 1 + 2); // the first alert, one photo, the two alerts after it
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/sendPhoto') && $r->isMultipart() && str_contains($r->body(), 'jpeg-bytes') && str_contains($r->body(), '900'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/sendMessage') && str_contains((string) $r['text'], 'product sent again') && ($r['disable_web_page_preview'] ?? false) === true && ! isset($r['link_preview_options']));
+
         // An edit says what changes
         $live = Product::factory()->create(['seller_id' => $shop->id, 'is_active' => true, 'approved_at' => now(), 'price' => 150, 'name' => ['en' => 'Reef Tee']]);
         $change = app(\App\Services\ProductReviewService::class)->stage($live->fresh(), function (array $payload) {

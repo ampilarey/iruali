@@ -32,7 +32,7 @@ and type `bmlkey` on its own line (set `BML_ENVIRONMENT` with `setenv BML_ENVIRO
    | Variable | Use |
    | --- | --- |
    | `BML_CURRENCY` | Sandbox only: `USD` (default, BML's UAT only takes USD) or `MVR`. Live payments are always MVR |
-   | `BML_AUTH_MODE` | `auto` (default: the plain key on the sandbox/UAT, as Bake & Grill; live, `Bearer` for a JWT key), `raw`, `bearer_jwt`, `bearer_basic` (needs `BML_APP_ID`) |
+   | `BML_AUTH_MODE` | `auto` (default: the key as it is, on the sandbox/UAT and live; live BML refuses a JWT key sent with `Bearer`), `raw`, `bearer_jwt`, `bearer_basic` (needs `BML_APP_ID`) |
    | `BML_APP_ID` | App ID from the portal, for `bearer_basic` |
    | `BML_WEBHOOK_SECRET` | Optional. Webhook secret from the portal, if it shows one; enables `X-BML-Signature` HMAC checking. Without it webhooks are checked with the API key (`X-Signature`) |
    | `BML_EXTERNAL_TERMS_URL` | Terms URL sent to BML (defaults to `/terms`) |

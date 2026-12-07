@@ -313,4 +313,36 @@ class ListingHelperShopTest extends TestCase
         $this->actingAs($other)->get(route('seller.products.create'))->assertOk()->assertDontSee('data-translate-dhivehi', false);
         $this->postJson(route('seller.products.translate-dhivehi'), $english)->assertNotFound();
     }
+
+    public function test_a_product_photo_sent_to_the_telegram_bot_starts_a_draft_for_the_persons_shop(): void
+    {
+        config(['services.telegram.bot_token' => '123:abc']);
+        $upload = UploadedFile::fake()->image('front.jpg', 900, 600); // kept: its temporary file goes with it
+        $jpeg = (string) file_get_contents($upload->getRealPath());
+        \Illuminate\Support\Facades\Http::fake(fn ($request) => match (true) {
+            str_contains($request->url(), '/getFile') => \Illuminate\Support\Facades\Http::response(['ok' => true, 'result' => ['file_path' => 'photos/file_1.jpg', 'file_size' => strlen($jpeg)]]),
+            str_contains($request->url(), '/file/bot') => \Illuminate\Support\Facades\Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
+            default => \Illuminate\Support\Facades\Http::response(['ok' => true, 'result' => ['message_id' => 9]]),
+        });
+        $link = new \App\Models\TelegramLink;
+        $link->forceFill(['user_id' => $this->shop->id, 'shop_id' => $this->shop->id, 'scope' => \App\Models\TelegramLink::SHOP_OWNER, 'chat_id' => '500', 'chat_type' => 'private', 'active' => true])->save();
+        $this->fake->answers = [$this->answer()];
+        $photo = fn (string $chat) => app(\App\Services\Telegram\TelegramInbox::class)->receive(['update_id' => random_int(1, PHP_INT_MAX), 'message' => [
+            'chat' => ['id' => (int) $chat, 'type' => 'private'], 'from' => ['id' => (int) $chat], 'caption' => 'the 500 g one',
+            'photo' => [['file_id' => 'small', 'width' => 90, 'height' => 60], ['file_id' => 'big', 'width' => 900, 'height' => 600]],
+        ]]);
+
+        $photo('500');
+        $listing = AiListing::sole();
+        $this->assertSame([$this->shop->id, $this->shop->id, 'the 500 g one'], [(int) $listing->seller_id, (int) $listing->user_id, $listing->note]);
+        $this->assertCount(1, (array) $listing->photos);
+        $this->assertNotSame(AiListing::FAILED, $listing->status);
+        $this->assertNotEmpty($this->fake->sent, 'the photo was read');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->url(), '/getFile') && $r['file_id'] === 'big');
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === '500' && str_contains((string) $r['text'], 'Reading your photo for a new product in iruali Direct'));
+
+        // A chat that is not a shop's (a customer, a stranger) starts nothing
+        $photo('999');
+        $this->assertSame(1, AiListing::count());
+    }
 }

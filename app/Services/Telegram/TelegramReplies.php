@@ -31,8 +31,18 @@ class TelegramReplies
     public function handle(string $chatId, string $fromId, int $repliedToMessageId, string $text): ?string
     {
         $log = TelegramMessage::where('chat_id', $chatId)->where('message_id', $repliedToMessageId)->whereNotNull('card')->with('link')->latest('id')->first();
-        if (! $log || ! preg_match('/^(conv|q):(\d+)$/', (string) $log->card, $m)) {
+        if (! $log || ! preg_match('/^(conv|q|stock|track):(\d+)$/', (string) $log->card, $m)) {
             return null;
+        }
+        // A shop's own tools: the new stock number, or the tracking details after "Mark as sent" (ShopTools)
+        if (in_array($m[1], ['stock', 'track'], true)) {
+            if (! $log->link) {
+                return null;
+            }
+
+            return $m[1] === 'stock'
+                ? app(ShopTools::class)->stockReply((int) $m[2], $log->link, $fromId, $text)
+                : app(ShopTools::class)->trackingReply((int) $m[2], $log->link, $fromId, $text);
         }
         $text = trim($text);
         if ($text === '' || mb_strlen($text) > 2000) {

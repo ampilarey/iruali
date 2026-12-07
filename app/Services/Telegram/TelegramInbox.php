@@ -186,6 +186,16 @@ class TelegramInbox
             return;
         }
 
+        // A product photo in someone's own chat: a listing helper draft for their shop (ShopTools)
+        if (isset($message['photo']) && ($chat['type'] ?? '') === 'private') {
+            if (\Illuminate\Support\Facades\RateLimiter::attempt('telegram-photo:'.$chatId, 12, fn () => true, 60) && ($said = app(ShopTools::class)->photo($message, $chatId)) !== null) {
+                if ($said !== '') {
+                    $this->telegram->send($chatId, $said);
+                }
+
+                return;
+            }
+        }
         $text = trim((string) ($message['text'] ?? ''));
         // Twenty answers a minute per chat at most: a chat sending a flood gets silence, not a flood back
         if ($text !== '' && ! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
@@ -221,8 +231,17 @@ class TelegramInbox
         } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The team's own tools, answered only in a staff member's own chat (TeamTools)
             $this->telegram->send($chatId, app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
-        } elseif (preg_match('/^\/(orders|today|help)(?:@\w+)?$/', $text, $m)
-            && ($reply = $this->actions->command($m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
+        } elseif (preg_match('/^\/(stock|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
+            && ($cards = app(ShopTools::class)->command($m[1], (string) ($m[2] ?? ''), $links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get(), (string) ($message['from']['id'] ?? $chatId))) !== null) {
+            // A shop's own tools. A message that can be replied to (a product's stock) is kept in the log with what it is about
+            $link = $links->first(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true));
+            foreach ($cards as $card) {
+                $card['card'] !== null && $link
+                    ? $this->sender->deliver($link, 'tools', $card['text'], $card['buttons'], 1, $card['card'])
+                    : $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
+        } elseif (preg_match('/^\/(orders|mine|today|help)(?:@\w+)?$/', $text, $m)
+            && ($reply = $this->actions->command($m[1] === 'mine' ? 'orders' : $m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
             $this->telegram->send($chatId, $reply);
         } elseif ($text !== '' && ($links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())->isNotEmpty()) {
             // A connected chat: never told to connect. A command that is not for it says so, with what it can do
@@ -266,6 +285,11 @@ class TelegramInbox
         } elseif ($done) {
             $this->telegram->call('editMessageReplyMarkup', ['chat_id' => (string) $chatId, 'message_id' => $messageId, 'reply_markup' => ['inline_keyboard' => []]]);
             $this->telegram->send((string) $chatId, $answer);
+            // Just sent: the tracking number or the boat can be given by replying to the next message
+            if (preg_match('/^ship:(\d+)$/', (string) ($query['data'] ?? ''), $m) && str_contains($answer, 'is marked as sent')
+                && ($link = TelegramLink::active()->where('chat_id', (string) $chatId)->whereIn('scope', TelegramLink::SHOP_SCOPES)->first())) {
+                $this->sender->deliver($link, 'tools', 'Reply to this message with the tracking number, or the boat or flight it is on, and the customer will see it. (Skip it if there is none.)', [], 1, 'track:'.$m[1]);
+            }
         }
     }
 

@@ -56,6 +56,8 @@ class LowStockDigest extends Notification implements ShouldQueue
             $lines[] = '…and '.(count($this->lines) - 10).' more.';
         }
 
+        $lines[] = 'Send /stock to change a number from here.';
+
         return \App\Services\Telegram\TelegramText::shop('low_stock', implode("\n", $lines), route('seller.stock'));
     }
 }

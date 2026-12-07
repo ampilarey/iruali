@@ -52,6 +52,7 @@ class TelegramCards
         return match (true) {
             $part->status === 'pending' && in_array('processing', $next, true) => [[['text' => 'Start preparing', 'data' => 'prep:'.$part->id]]],
             $part->status === 'processing' && in_array('shipped', $next, true) => [[['text' => 'Mark as sent', 'data' => 'ship:'.$part->id]]],
+            $part->status === 'processing' && $this->fulfilment->pickupReadiness($part) === 'ok' => [[['text' => 'Ready for pickup', 'data' => 'rdy:'.$part->id]]],
             default => [],
         };
     }

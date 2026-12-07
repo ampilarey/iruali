@@ -38,6 +38,9 @@ class TelegramActions
         if (TeamActions::handles($data)) {
             return app(TeamActions::class)->press($data, $telegramUserId);
         }
+        if (ShopTools::handles($data)) {
+            return app(ShopTools::class)->press($data, $telegramUserId);
+        }
         if (! preg_match('/^(prep|ship):(\d+)$/', $data, $m)) {
             return ['This button no longer works.', true];
         }
@@ -69,9 +72,12 @@ class TelegramActions
         }
         // Started: the next step is offered under the same message (not for a pickup, which is marked ready on the website)
         $part->refresh();
-        $next = in_array('shipped', $this->fulfilment->nextStatuses($part), true)
-            ? [[['text' => 'Mark as sent', 'data' => 'ship:'.$part->id], ['text' => 'Open', 'url' => route('seller.orders.show', $part->order)]]]
-            : null;
+        $next = match (true) {
+            in_array('shipped', $this->fulfilment->nextStatuses($part), true) => [[['text' => 'Mark as sent', 'data' => 'ship:'.$part->id], ['text' => 'Open', 'url' => route('seller.orders.show', $part->order)]]],
+            // The customer collects it: "Ready for pickup" sends them the code (ShopTools)
+            $this->fulfilment->pickupReadiness($part) === 'ok' => [[['text' => 'Ready for pickup', 'data' => 'rdy:'.$part->id], ['text' => 'Open', 'url' => route('seller.orders.show', $part->order)]]],
+            default => null,
+        };
 
         return ['Order '.$part->order->order_number.' is now being prepared (by '.$actor->name.').', $next === null, $next];
     }
@@ -173,6 +179,9 @@ class TelegramActions
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';
             $lines[] = '/today - today\'s orders and sales';
+            $lines[] = '/stock - your lowest stock; reply to a product with its new number (/stock mug to find one)';
+            $lines[] = '/preorders - pre-orders waiting for your yes · /holiday on, /holiday off';
+            $lines[] = 'Send a product photo here to start a new listing with the listing helper (where it is on for your shop).';
             $lines[] = 'Reply to a customer\'s message or question here to answer it.';
             $lines[] = 'Under a new order, "Start preparing" marks it as being prepared, then "Mark as sent" when it leaves.';
         }

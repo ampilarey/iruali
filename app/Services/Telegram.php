@@ -127,6 +127,25 @@ class Telegram
         )];
     }
 
+    /**
+     * A file someone sent the bot (a photo), 8 MB at most. Null when it cannot be had.
+     */
+    public function download(string $fileId): ?string
+    {
+        $file = $this->call('getFile', ['file_id' => $fileId]);
+        $path = is_array($file['result']) ? (string) ($file['result']['file_path'] ?? '') : '';
+        if (! $file['ok'] || $path === '' || (int) ($file['result']['file_size'] ?? 0) > 8 * 1024 * 1024) {
+            return null;
+        }
+        try {
+            $response = Http::timeout(20)->get('https://api.telegram.org/file/bot'.self::token().'/'.ltrim($path, '/'));
+
+            return $response->successful() && strlen($response->body()) <= 8 * 1024 * 1024 ? $response->body() : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /** Telegram takes 4,096 characters: a longer text is cut in the middle, keeping a link on its last line. */
     public static function fit(string $text, int $max = 4000): string
     {

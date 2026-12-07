@@ -281,6 +281,13 @@ bot taken by another site is shown in red on Admin → Telegram and in the admin
   publishes the answer. Messages carry the customer's words and a `card` ("conv:12", "q:5") in the log; shops'
   answers have phone numbers and links hidden as on the website. Shops are now told of new product questions
   on Telegram (`NewProductQuestion`).
+- **Part D, shop tools** (`ShopTools`): `/stock` (the lowest eight, or `/stock mug`; reply to a product's message
+  with the new number, or press **Sold out**; the stock page's own rules apply), `/holiday on|off` (owner),
+  `/preorders` (confirm or decline the ones waiting, after a Yes), **Ready for pickup** after Start preparing on
+  a pickup order, the tracking number or boat as a reply after **Mark as sent**, `/mine` (the same as /orders),
+  and a product photo sent to the bot in one's own chat, which starts a listing helper draft for the shop
+  (an album is one product; the same limits as the website, `ListingGate`; the owner must have agreed to its
+  cost on the website first).
 - `php artisan telegram:check` (add `--send-test` to message the team group) shows the bot, delivery, the
   team group, connected chats and the last day's sending.
 

@@ -96,10 +96,13 @@ class BmlConnect
         return $response->json();
     }
 
-    /** getTransaction() failed because BML would not let this API key read the transaction (HTTP 401 or 403). */
+    /**
+     * getTransaction() failed because BML would not let this API key read the transaction (HTTP 401 or 403), or
+     * does not know it under this key (HTTP 404: live BML answers so for a transaction made on the UAT/sandbox).
+     */
     public static function wasRefused(\Throwable $e): bool
     {
-        return $e instanceof RuntimeException && (bool) preg_match('/^BML Connect could not load transaction .* \(HTTP 40[13]\)$/', $e->getMessage());
+        return $e instanceof RuntimeException && (bool) preg_match('/^BML Connect could not load transaction .* \(HTTP 40[134]\)$/', $e->getMessage());
     }
 
     /**

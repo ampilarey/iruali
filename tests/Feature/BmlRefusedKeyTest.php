@@ -56,6 +56,17 @@ class BmlRefusedKeyTest extends TestCase
         $this->artisan('payments:reconcile-bml')->expectsOutputToContain('Checked 1 open')->assertSuccessful();
     }
 
+    public function test_a_sandbox_payment_live_bml_does_not_know_is_set_aside_quietly(): void
+    {
+        // Live BML answers 404 for a transaction made with the UAT (sandbox) keys before going live
+        [$sandbox, $new] = [$this->payment('sandbox1'), $this->payment('new1')];
+
+        $this->artisan('payments:reconcile-bml')->expectsOutputToContain('1 payment(s) made with other BML keys set aside.')->assertSuccessful();
+
+        $this->assertSame(['UNREADABLE', 'INITIATED'], [$sandbox->fresh()->state, $new->fresh()->state]);
+        $this->assertSame(0, ErrorEvent::count());
+    }
+
     public function test_with_no_other_payment_to_read_bml_is_asked_whether_it_accepts_the_key(): void
     {
         $old = $this->payment('old1');

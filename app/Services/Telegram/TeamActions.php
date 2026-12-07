@@ -47,7 +47,7 @@ class TeamActions
      */
     public static function newProductButtons(Product $product): array
     {
-        return [[['text' => 'Approve', 'data' => 'pa:'.$product->id], ['text' => 'Do not approve…', 'data' => 'prj:'.$product->id]], [['text' => 'Open', 'url' => route('admin.products')]]];
+        return [[['text' => 'Approve', 'data' => 'pa:'.$product->id], ['text' => 'Do not approve…', 'data' => 'prj:'.$product->id]], [['text' => 'See the product page', 'url' => route('products.show', $product)], ['text' => 'All products', 'url' => route('admin.products')]]];
     }
 
     /** @return list<list<array{text: string, data?: string, url?: string}>> */

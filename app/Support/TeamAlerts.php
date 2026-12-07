@@ -55,11 +55,12 @@ class TeamAlerts
     /**
      * Tell the team. $url is opened from the Telegram message (and added to SMS when short). $buttons go
      * under the Telegram message (App\Services\Telegram\TeamActions). $card: what the message is about, when it can be
-     * answered by replying to it on Telegram ("conv:12": TelegramReplies).
+     * answered by replying to it on Telegram ("conv:12": TelegramReplies). $details and $photo: more words and a
+     * picture for the Telegram message only (TeamDetails), so it can be decided from there.
      *
      * @param  list<list<array{text: string, data?: string, url?: string}>>  $buttons
      */
-    public static function send(string $event, string $text, ?string $url = null, array $buttons = [], ?string $card = null): void
+    public static function send(string $event, string $text, ?string $url = null, array $buttons = [], ?string $card = null, ?string $details = null, ?string $photo = null): void
     {
         if (! isset(self::EVENTS[$event])) {
             return;
@@ -72,7 +73,7 @@ class TeamAlerts
                 return;
             }
 
-            SendTeamAlert::dispatch($event, $text, $url, $buttons, $card)->afterCommit();
+            SendTeamAlert::dispatch($event, $text, $url, $buttons, $card, $details, $photo)->afterCommit();
         } catch (Throwable $e) {
             report($e);
         }

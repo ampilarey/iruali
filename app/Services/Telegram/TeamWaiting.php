@@ -27,7 +27,7 @@ class TeamWaiting
     public const EACH = 3;
 
     /**
-     * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>}>
+     * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>, photo?: ?string}>
      */
     public function cards(User $staff): array
     {
@@ -65,10 +65,10 @@ class TeamWaiting
         return [
             ['admin.products.approve', 'new products', route('admin.products'),
                 Product::notSystem()->with('seller')->where('is_active', false)->whereNull('approved_at')->whereNull('rejected_at')->whereNull('item_request_id')->orderBy('id'),
-                fn (Product $p) => ['text' => 'New product: '.$p->getTranslation('name', 'en', false).' ('.($p->seller?->shopName() ?? 'shop').'), '.Money::format((float) $p->price).".\n".route('products.show', $p), 'buttons' => TeamActions::newProductButtons($p)]],
+                fn (Product $p) => ['text' => 'New product: '.$p->getTranslation('name', 'en', false).' ('.($p->seller?->shopName() ?? 'shop').")\n\n".TeamDetails::product($p)."\n".route('products.show', $p), 'buttons' => TeamActions::newProductButtons($p), 'photo' => TeamDetails::photo($p)]],
             ['admin.product-changes.approve', 'product edits', route('admin.product-changes'),
                 ProductChangeRequest::pending()->whereHas('product')->with('product.seller')->orderBy('id'),
-                fn (ProductChangeRequest $c) => ['text' => 'Edit to review: '.$c->product?->getTranslation('name', 'en', false).' ('.($c->product?->seller?->shopName() ?? 'shop').').', 'buttons' => TeamActions::editButtons($c)]],
+                fn (ProductChangeRequest $c) => ['text' => trim('Edit to review: '.$c->product?->getTranslation('name', 'en', false).' ('.($c->product?->seller?->shopName() ?? 'shop').")\n\n".TeamDetails::edit($c)), 'buttons' => TeamActions::editButtons($c)]],
             ['admin.sellers.approve', 'shop applications', route('admin.sellers'),
                 User::where('is_seller', true)->where('seller_approved', false)->whereHas('roles', fn ($q) => $q->where('name', 'seller'))->orderBy('id'),
                 fn (User $u) => ['text' => 'Shop application: '.$u->shopName().($u->city ? ' ('.$u->city.')' : '').'.', 'buttons' => TeamActions::shopButtons($u)]],

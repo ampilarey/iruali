@@ -62,6 +62,7 @@ class Telegram
 
     /**
      * $silent: delivered without a sound (night-time messages that can wait).
+     * $photo: the https address of a picture to show under the words.
      * $buttons: rows of buttons under the message, each ['text' => …, 'data' => …] (pressed: a
      * callback TelegramInbox handles) or ['text' => …, 'url' => …].
      *
@@ -70,7 +71,7 @@ class Telegram
      *                                                                                 before trying again: Telegram was busy or not reached); migrated_to (the group's new id); message_id.
      * @return array{ok: bool, error: ?string, gone: bool, retry_after: ?int, migrated_to: ?string, message_id: mixed}
      */
-    public function send(string $chatId, string $text, bool $silent = false, array $buttons = []): array
+    public function send(string $chatId, string $text, bool $silent = false, array $buttons = [], ?string $photo = null): array
     {
         if (! self::configured() || trim($chatId) === '') {
             return ['ok' => false, 'error' => 'Telegram is not set up', 'gone' => false, 'retry_after' => null, 'migrated_to' => null, 'message_id' => null];
@@ -80,9 +81,10 @@ class Telegram
             $response = Http::timeout(10)->acceptJson()->post($this->url('sendMessage'), [
                 'chat_id' => trim($chatId),
                 'text' => self::fit($text),
-                'disable_web_page_preview' => true,
                 'disable_notification' => $silent,
-            ] + ($buttons === [] ? [] : ['reply_markup' => self::keyboard($buttons)]));
+                // $photo: a picture shown large under the words (a product to review); otherwise no link previews
+            ] + ($photo ? ['link_preview_options' => ['url' => $photo, 'prefer_large_media' => true, 'show_above_text' => false]] : ['disable_web_page_preview' => true])
+              + ($buttons === [] ? [] : ['reply_markup' => self::keyboard($buttons)]));
             $ok = $response->successful() && ($response->json('ok') === true);
             $error = $ok ? null : self::redact((string) ($response->json('description') ?? 'HTTP '.$response->status()));
             // 403: blocked by the user, or the bot was removed from the group. 400 "chat not found": deleted

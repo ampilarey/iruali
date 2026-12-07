@@ -105,7 +105,7 @@ class ProductController extends Controller
                 ->with('success', __('Product published. It is live in the shop now.'));
         }
 
-        \App\Support\TeamAlerts::send('product_review', 'iruali: new product to review: '.$product->getTranslation('name', 'en', false).' ('.CurrentShop::get()->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('admin.products'), \App\Services\Telegram\TeamActions::newProductButtons($product));
+        \App\Support\TeamAlerts::send('product_review', 'iruali: new product to review: '.$product->getTranslation('name', 'en', false).' ('.CurrentShop::get()->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('products.show', $product), \App\Services\Telegram\TeamActions::newProductButtons($product), null, \App\Services\Telegram\TeamDetails::product($product), \App\Services\Telegram\TeamDetails::photo($product));
 
         return redirect()->route('seller.products.index')
             ->with('success', 'Product submitted. It will be visible in the shop once an admin approves it.');
@@ -162,7 +162,7 @@ class ProductController extends Controller
         // A product iruali did not approve, changed and saved: it is sent again
         if (! $published && $product->getAttribute('rejected_at') !== null) {
             $product->forceFill(['rejected_at' => null, 'rejection_reason' => null])->save();
-            \App\Support\TeamAlerts::send('product_review', 'iruali: product sent again after changes: '.$product->getTranslation('name', 'en', false).' ('.$product->seller?->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('admin.products'), \App\Services\Telegram\TeamActions::newProductButtons($product));
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product sent again after changes: '.$product->getTranslation('name', 'en', false).' ('.$product->seller?->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('products.show', $product), \App\Services\Telegram\TeamActions::newProductButtons($product), null, \App\Services\Telegram\TeamDetails::product($product), \App\Services\Telegram\TeamDetails::photo($product));
         }
 
         return redirect()->route('seller.products.index')

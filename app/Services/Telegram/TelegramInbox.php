@@ -226,7 +226,7 @@ class TelegramInbox
         } elseif (preg_match('/^\/waiting(?:@\w+)?$/', $text) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The admin inbox, in the person's own chat: what is waiting, and a message with buttons for each thing
             foreach (app(TeamWaiting::class)->cards($staff) as $card) {
-                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons'], $card['photo'] ?? null);
             }
         } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The team's own tools, answered only in a staff member's own chat (TeamTools)

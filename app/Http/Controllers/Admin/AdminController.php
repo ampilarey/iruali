@@ -123,10 +123,7 @@ class AdminController extends Controller
     {
         $this->checkAdminRole();
 
-        $seller = User::findOrFail($id);
-        $seller->forceFill(['status' => 'suspended'])->save(); // status is deliberately not mass-assignable
-        Product::where('seller_id', $seller->id)->update(['is_active' => false]);
-        \App\Support\Audit::record('seller.suspended', $seller, ['business_name' => $seller->business_name]);
+        app(\App\Services\ShopApprovalService::class)->suspendShop(User::findOrFail($id), auth()->user());
 
         return redirect()->back()->with('success', 'Seller suspended and their products deactivated.');
     }
@@ -157,7 +154,7 @@ class AdminController extends Controller
         // What needs an admin first: new products waiting for approval and live ones with an edit waiting,
         // then the newest
         $products = Product::notSystem()->with(['category', 'seller', 'pendingChange'])
-            ->orderByRaw('CASE WHEN is_active = 0 OR EXISTS (SELECT 1 FROM product_change_requests c WHERE c.product_id = products.id AND c.status = ?) THEN 0 ELSE 1 END', [\App\Models\ProductChangeRequest::PENDING])
+            ->orderByRaw('CASE WHEN (is_active = 0 AND rejected_at IS NULL) OR EXISTS (SELECT 1 FROM product_change_requests c WHERE c.product_id = products.id AND c.status = ?) THEN 0 ELSE 1 END', [\App\Models\ProductChangeRequest::PENDING])
             ->latest('id')
             ->paginate(10);
 
@@ -173,6 +170,16 @@ class AdminController extends Controller
         $error = app(\App\Services\ShopApprovalService::class)->approveProduct($product, auth()->user());
 
         return $error ? redirect()->back()->with('error', $error) : redirect()->back()->with('success', 'Product approved successfully.');
+    }
+
+    /** A new product is not approved: the shop is told the reason and can send it again. */
+    public function rejectProduct(\Illuminate\Http\Request $request, $id)
+    {
+        $this->checkAdminRole();
+        $data = $request->validate(['reason' => 'required|string|min:5|max:500'], ['reason.required' => 'Give the shop a reason, so it knows what to fix.']);
+        $error = app(\App\Services\ShopApprovalService::class)->rejectProduct(Product::findOrFail($id), auth()->user(), $data['reason']);
+
+        return $error ? redirect()->back()->with('error', $error) : redirect()->back()->with('success', 'Not approved. The shop has been told why.');
     }
 
     public function orders()

@@ -41,13 +41,14 @@ return [
     | business (the three roles together, and the shop oversight alerts).
     */
     'team_events' => [
-        'finance' => ['new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue'],
+        'finance' => ['new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue', 'bank_changed'],
         'support' => ['complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order'],
-        'catalogue' => ['product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget'],
+        'catalogue' => ['product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget', 'campaign_join'],
         'manager' => [
             'new_order', 'bank_slip', 'payment_error', 'refund_due', 'gst_due', 'booking_balance_overdue',
             'complaint', 'dispute_opened', 'return_requested', 'customer_message', 'message_reported', 'late_order',
-            'product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget',
+            'product_review', 'shop_application', 'item_request', 'shop_onboarded', 'ai_budget', 'campaign_join',
+            'bank_changed', 'shop_documents',
             'shop_cancels', 'bestseller_out', 'daily_summary',
         ],
     ],

@@ -126,7 +126,7 @@ class AdminInbox
             ],
             'products_pending' => fn () => [
                 'label' => 'Products pending review',
-                'count' => Product::where('is_active', false)->whereNull('item_request_id')->count(),
+                'count' => Product::where('is_active', false)->whereNull('approved_at')->whereNull('rejected_at')->whereNull('item_request_id')->count(),
                 'route' => 'admin.products', 'severity' => 'info',
             ],
             // A shop's edits to live products (ProductReviewService): shoppers see the approved version until then

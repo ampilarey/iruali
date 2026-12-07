@@ -77,6 +77,7 @@
                                         {{ ($product->is_active ?? false) ? 'Active' : 'Inactive' }}
                                     </span>
                                     @if($product->pendingChange)<span class="ms-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-900">Edit waiting</span>@endif
+                                    @if($product->rejected_at)<span class="ms-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-800" title="{{ $product->rejection_reason }}">Not approved: shop told</span>@endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     @if(!($product->is_active ?? false))
@@ -84,6 +85,16 @@
                                         @csrf
                                         <button type="submit" class="text-green-600 hover:text-green-900 mr-2">Approve</button>
                                     </form>
+                                    @endif
+                                    @if(! $product->is_active && $product->approved_at === null && $product->rejected_at === null && \App\Support\StaffAccess::can('admin.products.reject'))
+                                        <details class="inline-block align-top">
+                                            <summary class="mr-2 inline-flex min-h-11 cursor-pointer list-none items-center text-red-700 hover:text-red-900">Do not approve…</summary>
+                                            <form method="POST" action="{{ route('admin.products.reject', $product->id) }}" class="mt-1 flex flex-col gap-1 whitespace-normal" data-product-reject>
+                                                @csrf
+                                                <input name="reason" required minlength="5" maxlength="500" placeholder="Reason (the shop is told)" class="w-56 rounded-lg border border-gray-300 px-2 py-1 text-sm">
+                                                <button class="min-h-11 rounded-lg border border-red-200 bg-white px-3 text-sm font-medium text-red-700 hover:bg-red-50">Tell the shop</button>
+                                            </form>
+                                        </details>
                                     @endif
                                     @if($product->pendingChange)
                                         {{-- A live product the shop edited: the edit waits here, shoppers see the approved version --}}

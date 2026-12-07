@@ -47,7 +47,7 @@ class TeamActions
      */
     public static function newProductButtons(Product $product): array
     {
-        return [[['text' => 'Approve', 'data' => 'pa:'.$product->id], ['text' => 'Open', 'url' => route('admin.products')]]];
+        return [[['text' => 'Approve', 'data' => 'pa:'.$product->id], ['text' => 'Do not approve…', 'data' => 'prj:'.$product->id]], [['text' => 'Open', 'url' => route('admin.products')]]];
     }
 
     /** @return list<list<array{text: string, data?: string, url?: string}>> */
@@ -115,6 +115,9 @@ class TeamActions
         }
         // The button is for a new product only. One that was live before and is off now (the shop or an admin
         // switched it off, or the shop is suspended) is not switched back on from an old message
+        if ($product->getAttribute('rejected_at') !== null) {
+            return ['The shop was told '.$this->name($product).' is not approved. It comes back here when the shop changes it.', true, null];
+        }
         if ($product->approved_at !== null) {
             return [$this->name($product).' was approved before and is switched off now. Open it on the website.', true, null];
         }
@@ -257,7 +260,7 @@ class TeamActions
             'pc' => ($change = ProductChangeRequest::find($id)) ? self::editButtons($change) : null,
             'sa' => ($seller = User::find($id)) ? self::shopButtons($seller) : null,
             'bp' => ($order = Order::find($id)) ? self::slipButtons($order) : null,
-            default => null,
+            default => app(TeamDecisions::class)->originalButtons($kind, $id),
         };
     }
 

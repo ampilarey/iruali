@@ -52,6 +52,9 @@ class SettingsController extends Controller
                 'before' => $this->masked($before),
                 'after' => $this->masked($account->only($fields)),
             ]);
+            // The account must be checked before the next payout (numbers masked here too)
+            \App\Support\TeamAlerts::send('bank_changed', 'iruali: '.$user->shopName().' '.($before['account_number'] ? 'changed' : 'added').' its bank account: '.$account->account_name.', '.implode(' ', $this->masked($account->only(['bank', 'account_number']))).'. Check it before the next payout.',
+                route('admin.sellers'), [[['text' => 'Mark as checked…', 'data' => 'bkv:'.$user->id], ['text' => 'Open', 'url' => route('admin.sellers')]]]);
         }
 
         app(OnboardingService::class)->refresh($user->fresh());

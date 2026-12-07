@@ -369,7 +369,7 @@ class ReturnService
 
     protected function notifyRequested(ReturnRequest $request): void
     {
-        \App\Support\TeamAlerts::send('return_requested', 'iruali: return requested on '.$request->order?->order_number.($request->sellerOrder ? ' ('.$request->sellerOrder->shopName().')' : '').', '.\App\Support\Money::format($request->items_value).' of items.', route('admin.returns.show', $request)); // the refund is decided later
+        \App\Support\TeamAlerts::send('return_requested', 'iruali: return requested on '.$request->order?->order_number.($request->sellerOrder ? ' ('.$request->sellerOrder->shopName().')' : '').', '.\App\Support\Money::format($request->items_value).' of items.', route('admin.returns.show', $request), \App\Services\Telegram\TeamDecisions::returnButtons($request)); // the refund is decided later
 
         try {
             if ($seller = $request->sellerOrder?->seller) {

@@ -77,7 +77,7 @@ class StaffLockout
             if ($to = ErrorTracker::alertsTo()) {
                 Mail::to($to)->queue(new StaffAccountLocked($user->name, $user->email, (string) $ip, $until));
             }
-            TeamAlerts::send('staff_locked', 'iruali: staff account '.$user->email.' locked after '.self::ATTEMPTS.' wrong sign-in tries (IP '.$ip.').', route('admin.users'));
+            TeamAlerts::send('staff_locked', 'iruali: staff account '.$user->email.' locked after '.self::ATTEMPTS.' wrong sign-in tries (IP '.$ip.').', route('admin.users'), \App\Services\Telegram\TeamDecisions::unlockButtons($user));
         } catch (Throwable $e) {
             report($e);
         }

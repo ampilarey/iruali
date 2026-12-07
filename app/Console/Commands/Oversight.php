@@ -54,7 +54,7 @@ class Oversight extends Command
             }
             $shop = User::find($row->seller_id);
             if ($shop && ! $shop->isSmokeTest()) {
-                TeamAlerts::send('shop_cancels', 'iruali: '.$shop->shopName().' had '.$row->cancelled.' paid orders cancelled in the last 7 days.', route('admin.sellers.performance', $shop));
+                TeamAlerts::send('shop_cancels', 'iruali: '.$shop->shopName().' had '.$row->cancelled.' paid orders cancelled in the last 7 days.', route('admin.sellers.performance', $shop), \App\Services\Telegram\TeamDecisions::suspendButtons($shop));
             }
         }
     }

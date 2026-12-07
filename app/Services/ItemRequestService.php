@@ -56,7 +56,7 @@ class ItemRequestService
         }
         $request->save();
 
-        TeamAlerts::send('item_request', 'iruali: item request #'.$request->id.': '.Str::limit($request->title, 80).' (x'.$request->quantity.').', route('admin.item-requests.show', $request));
+        TeamAlerts::send('item_request', 'iruali: item request #'.$request->id.': '.Str::limit($request->title, 80).' (x'.$request->quantity.').', route('admin.item-requests.show', $request), \App\Services\Telegram\TeamDecisions::itemRequestButtons($request));
 
         return $request;
     }

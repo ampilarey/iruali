@@ -64,7 +64,7 @@ $catalogue = [
     'admin.my-alerts', 'admin.my-alerts.*', // their own Telegram for the alerts their role gets
     'admin.brands', 'admin.brands.*',
     'admin.categories', 'admin.categories.*', // departments and their sub-categories
-    'admin.products', 'admin.products.approve',
+    'admin.products', 'admin.products.approve', 'admin.products.reject',
     'admin.product-changes', 'admin.product-changes.*',
     'admin.campaigns.*',
 ];

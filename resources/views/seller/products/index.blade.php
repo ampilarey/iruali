@@ -104,6 +104,9 @@
                                     @if($product->pendingChange)
                                         <span class="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800" data-edit-waiting>{{ __('Edit waiting for review') }}</span>
                                     @endif
+                                    @if($product->rejected_at)
+                                        <span class="mt-1 block w-fit rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-800" data-product-rejected title="{{ $product->rejection_reason }}">{{ __('Not approved: change it and save') }}</span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-right text-sm whitespace-nowrap">
                                     {{-- Each action a fingertip high on a phone --}}

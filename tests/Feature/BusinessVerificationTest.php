@@ -481,4 +481,39 @@ class BusinessVerificationTest extends TestCase
 
         return $part;
     }
+
+    /** An admin who connected their own Telegram (chat 900), for the buttons under team alerts. */
+    protected function telegramAdmin(User $admin): void
+    {
+        $link = new \App\Models\TelegramLink;
+        $link->forceFill(['user_id' => $admin->id, 'scope' => \App\Models\TelegramLink::TEAM, 'chat_id' => '900', 'chat_type' => 'private', 'active' => true])->save();
+    }
+
+    public function test_documents_are_verified_or_rejected_from_telegram_only_for_the_ones_the_message_was_about(): void
+    {
+        $admin = $this->staff('admin');
+        $this->telegramAdmin($admin);
+        $buttons = app(\App\Services\Telegram\TeamDecisions::class);
+        $shop = $this->verifiedShop(SellerVerification::PENDING);
+        $verification = $shop->businessVerification;
+        $data = \App\Services\Telegram\TeamDecisions::documentButtons($verification)[0][0]['data'];
+
+        // New documents since the message: the old button refuses
+        $this->assertStringContainsString('sent new documents since this message', $buttons->press('vfa:'.$verification->id.':123:y', '900')[0]);
+        $this->assertSame(SellerVerification::PENDING, $verification->fresh()->status);
+
+        $this->assertSame($data.':y', $buttons->press($data, '900')[2][0][0]['data']);
+        [$answer, $done] = $buttons->press($data.':y', '900');
+        $this->assertTrue($done);
+        $this->assertSame(SellerVerification::APPROVED, $verification->fresh()->status);
+        $this->assertSame($admin->id, (int) $verification->fresh()->reviewed_by);
+        $this->assertStringContainsString('already approved', $buttons->press($data.':y', '900')[0]);
+
+        // Another shop's, rejected with a reason
+        $other = $this->verifiedShop(SellerVerification::PENDING, 'Reef Goods')->businessVerification;
+        $reject = \App\Services\Telegram\TeamDecisions::documentButtons($other)[0][1]['data'];
+        $buttons->press($reject.':1', '900');
+        $this->assertSame(SellerVerification::REJECTED, $other->fresh()->status);
+        $this->assertSame(\App\Services\Telegram\TeamDecisions::DOCUMENT_REASONS[1], $other->fresh()->rejection_reason);
+    }
 }

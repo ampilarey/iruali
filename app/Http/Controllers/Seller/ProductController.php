@@ -147,9 +147,6 @@ class ProductController extends Controller
         // An approved product of a shop that is not trusted: stock now, the rest waits for an admin
         if ($review->needsReview($product)) {
             $change = $review->submitForm($product, $form, $request->user());
-            if ($change) {
-                \App\Support\TeamAlerts::send('product_review', 'iruali: product change to review: '.$product->getTranslation('name', 'en', false).' ('.$product->seller?->shopName().').', route('admin.product-changes.show', $change));
-            }
 
             return redirect()->route('seller.products.index')->with('success', $change
                 ? __('Saved. Your changes are waiting for review; shoppers see the current version until an admin approves them. Stock changes are live now.')
@@ -162,6 +159,11 @@ class ProductController extends Controller
             $review->withdraw($product->pendingChange); // the form showed it and has now been saved over it
         }
         $published = $review->publishIfTrusted($product);
+        // A product iruali did not approve, changed and saved: it is sent again
+        if (! $published && $product->getAttribute('rejected_at') !== null) {
+            $product->forceFill(['rejected_at' => null, 'rejection_reason' => null])->save();
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product sent again after changes: '.$product->getTranslation('name', 'en', false).' ('.$product->seller?->shopName().'), '.\App\Support\Money::format((float) $product->price).'.', route('admin.products'), \App\Services\Telegram\TeamActions::newProductButtons($product));
+        }
 
         return redirect()->route('seller.products.index')
             ->with('success', $published ? __('Product published. It is live in the shop now.') : 'Product updated successfully.');

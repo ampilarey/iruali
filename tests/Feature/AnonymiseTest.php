@@ -110,7 +110,7 @@ class AnonymiseTest extends TestCase
         'personal_access_tokens.name', 'error_events.message', 'payout_batches.notes', 'seller_payouts.note',
         'seller_adjustments.reason', 'orders.refund_reason', 'refunds.reason', 'return_requests.reason', 'item_requests.declined_reason',
         'item_requests.quote_message', 'quote_requests.decline_reason', 'quote_requests.shop_message',
-        'product_change_requests.rejection_reason', 'seller_verifications.rejection_reason', 'wallet_transactions.note',
+        'product_change_requests.rejection_reason', 'products.rejection_reason', 'seller_verifications.rejection_reason', 'wallet_transactions.note',
         'points_transactions.note', 'bank_statement_lines.description', 'expenses.description', 'shop_discount_codes.applies_to',
         'seller_bank_accounts.bank_name_other', 'item_requests.title', 'product_reviews.title', 'banners.title',
         'categories.meta_title', 'products.meta_title', 'products.preorder_note', 'seller_payouts.invoice_details',

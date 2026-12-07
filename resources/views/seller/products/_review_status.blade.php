@@ -1,3 +1,11 @@
+{{-- A new product iruali did not approve: why, and what to do (ShopApprovalService::rejectProduct) --}}
+@if(isset($product) && $product->exists && $product->rejected_at)
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" data-product-rejected>
+        <p class="font-semibold">{{ __('iruali did not approve this product yet') }}</p>
+        <p>{{ __('Reason: :reason', ['reason' => $product->rejection_reason]) }}</p>
+        <p>{{ __('Change the product and save it: it is then sent to us again.') }}</p>
+    </div>
+@endif
 {{-- Seller product form: an edit to this live product waiting for review (with Withdraw), or how the
      last one went. Shoppers see the approved version until an admin approves an edit (ProductReviewService). --}}
 @if(! empty($pendingChange))

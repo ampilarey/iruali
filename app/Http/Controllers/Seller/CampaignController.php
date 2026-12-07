@@ -88,6 +88,10 @@ class CampaignController extends Controller
             $row->discount_percent = $discount;
             $row->save();
             $added++;
+            if ($row->approved_at === null && $added <= 5) {
+                \App\Support\TeamAlerts::send('campaign_join', 'iruali: '.$seller->shopName().' wants '.$product->getTranslation('name', 'en', false).' in '.$campaign->name.' at '.rtrim(rtrim(number_format($discount, 2, '.', ''), '0'), '.').'% off.',
+                    route('admin.campaigns.index'), \App\Services\Telegram\TeamDecisions::campaignButtons($row));
+            }
         }
 
         NotificationService::success(trans_choice(':count product submitted to the campaign. An admin will approve it shortly.|:count products submitted to the campaign. An admin will approve them shortly.', $added, ['count' => $added]));

@@ -155,4 +155,53 @@ class TelegramTeamToolsTest extends TestCase
         $this->says('/tell shops Hello everyone out there', '701');
         $this->assertTrue($this->told('701', '/tell is for staff who can open that page on the website.'));
     }
+
+    /** The panel of buttons Telegram was last given for this chat: its rows of words, [] when taken away, null when left alone. */
+    protected function panel(string $chat): ?array
+    {
+        $last = Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === $chat)->last()[0];
+        $markup = $last['reply_markup'] ?? null;
+
+        return match (true) {
+            isset($markup['keyboard']) => array_map(fn ($row) => array_column($row, 'text'), $markup['keyboard']),
+            ($markup['remove_keyboard'] ?? false) === true => [],
+            default => null,
+        };
+    }
+
+    public function test_a_persons_own_chat_has_a_panel_of_buttons_for_what_it_is_connected_as(): void
+    {
+        $this->staff('admin', '900');
+        $shop = $this->shop('Reef Goods', '500');
+        $this->link(User::factory()->create(), TelegramLink::CUSTOMER, '300');
+        $this->link($shop, TelegramLink::SHOP_GROUP, '-800', $shop, 'group');
+
+        // The team: its own buttons, two to a row, and they stay (is_persistent)
+        $this->says('/menu', '900');
+        $this->assertSame([['📊 Today', '✅ Waiting'], ['📈 Week', '🗓 Month'], ['⏰ Late orders', '📉 Low stock'], ['🧾 Order', '🔎 Customer'], ['🏪 Shop', '📣 Tell shops'], ['❓ Help']], $this->panel('900'));
+        $this->assertTrue($this->told('900', 'The buttons at the bottom of this chat'));
+        Http::assertSent(fn ($r) => (string) ($r['chat_id'] ?? '') === '900' && ($r['reply_markup']['is_persistent'] ?? false) === true && ($r['reply_markup']['resize_keyboard'] ?? false) === true);
+
+        // A button sends its words, which stand for the command
+        $this->says('⏰ Late orders', '900');
+        $this->assertTrue($this->told('900', 'No paid order is late.') || $this->told('900', 'late'));
+        $this->says('🧾 Order', '900');
+        $this->assertTrue($this->told('900', 'Send the order number'));
+
+        // A shop and a customer get theirs; the team's buttons do nothing for them
+        $this->says('/help', '500');
+        $this->assertSame([['📦 Orders', '📊 Today'], ['🔢 Stock', '⏳ Pre-orders'], ['🏖 Holiday', '❓ Help']], $this->panel('500'));
+        $this->says('📦 Orders', '500');
+        $this->assertTrue($this->told('500', 'No orders waiting. Well done.'));
+        $this->says('/help', '300');
+        $this->assertSame([['🛍 My orders', '🚚 Track order'], ['❓ Help']], $this->panel('300'));
+        $this->says('✅ Waiting', '300');
+        $this->assertFalse($this->told('300', 'waiting for you'));
+
+        // A group is left without a panel; a chat that stops loses it
+        $this->says('/help', '-800', 'group');
+        $this->assertNull($this->panel('-800'));
+        $this->says('/stop', '300');
+        $this->assertSame([], $this->panel('300'));
+    }
 }

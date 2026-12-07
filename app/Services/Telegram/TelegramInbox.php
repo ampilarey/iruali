@@ -197,6 +197,11 @@ class TelegramInbox
             }
         }
         $text = trim((string) ($message['text'] ?? ''));
+        // A button of the panel at the bottom of the chat sends its words: they stand for a command (TelegramMenu)
+        $text = TelegramMenu::command($text) ?? ($text === '/menu' ? '/help' : $text);
+        // Plain answers in a person's own chat carry that panel, so it is there and up to date
+        $say = fn (string $words) => $this->telegram->send($chatId, $words, false, [], null,
+            app(TelegramMenu::class)->rows($chatId, (string) ($chat['type'] ?? ''), TelegramLink::active()->where('chat_id', $chatId)->get()));
         // Twenty answers a minute per chat at most: a chat sending a flood gets silence, not a flood back
         if ($text !== '' && ! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
             return;
@@ -205,22 +210,22 @@ class TelegramInbox
         $repliedTo = $message['reply_to_message']['message_id'] ?? null;
         if ($repliedTo !== null && $text !== '' && ! str_starts_with($text, '/')
             && ($answer = app(TelegramReplies::class)->handle($chatId, (string) ($message['from']['id'] ?? ''), (int) $repliedTo, $text)) !== null) {
-            $this->telegram->send($chatId, $answer);
+            $say($answer);
 
             return;
         }
         if (preg_match('/^\/start(?:@\w+)?\s+([A-Za-z0-9_-]{20,64})$/', $text, $m)) {
-            $this->telegram->send($chatId, $this->connect->claim($m[1], $chat));
+            $say($this->connect->claim($m[1], $chat));
         } elseif (preg_match('/^\/stop(?:@\w+)?$/', $text)) {
             $links = TelegramLink::active()->where('chat_id', $chatId)->get();
             // In a group, only its admins or the shop's owner and managers may stop it for everyone
             if (($chat['type'] ?? '') !== 'private' && $links->isNotEmpty() && ! $this->mayStopGroup($chatId, (string) ($message['from']['id'] ?? ''), $links)) {
-                $this->telegram->send($chatId, 'Only the group\'s admins, or the shop\'s owner or a manager, can stop iruali messages here.');
+                $say('Only the group\'s admins, or the shop\'s owner or a manager, can stop iruali messages here.');
 
                 return;
             }
             $links->each->stop('stopped');
-            $this->telegram->send($chatId, $links->isEmpty()
+            $say($links->isEmpty()
                 ? 'This chat is not connected to iruali.'
                 : 'Stopped: iruali will not send messages here any more. You can connect again on iruali at any time.');
         } elseif (preg_match('/^\/waiting(?:@\w+)?$/', $text) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
@@ -230,10 +235,10 @@ class TelegramInbox
             }
         } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The team's own tools, answered only in a staff member's own chat (TeamTools)
-            $this->telegram->send($chatId, app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
+            $say(app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
         } elseif (preg_match('/^\/(myorders|track)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($customer = app(CustomerTools::class)->customer($chatId)) !== null) {
             // A customer's own orders, in the chat they connected
-            $this->telegram->send($chatId, $m[1] === 'track' ? app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')) : app(CustomerTools::class)->orders($customer));
+            $say($m[1] === 'track' ? app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')) : app(CustomerTools::class)->orders($customer));
         } elseif (preg_match('/^\/(stock|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
             && ($cards = app(ShopTools::class)->command($m[1], (string) ($m[2] ?? ''), $links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get(), (string) ($message['from']['id'] ?? $chatId))) !== null) {
             // A shop's own tools. A message that can be replied to (a product's stock) is kept in the log with what it is about
@@ -245,14 +250,14 @@ class TelegramInbox
             }
         } elseif (preg_match('/^\/(orders|mine|today|help)(?:@\w+)?$/', $text, $m)
             && ($reply = $this->actions->command($m[1] === 'mine' ? 'orders' : $m[1], TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
-            $this->telegram->send($chatId, $reply);
+            $say($reply);
         } elseif ($text !== '' && ($links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())->isNotEmpty()) {
             // A connected chat: never told to connect. A command that is not for it says so, with what it can do
             if (($chat['type'] ?? '') === 'private' || str_starts_with($text, '/')) {
-                $this->telegram->send($chatId, $this->actions->notForThisChat($text, $links));
+                $say($this->actions->notForThisChat($text, $links));
             }
         } elseif (($chat['type'] ?? '') === 'private' && $text !== '') {
-            $this->telegram->send($chatId, 'This is the iruali notifications bot. Connect it from your account on iruali ("Connect Telegram"). Send /stop to stop messages.');
+            $say('This is the iruali notifications bot. Connect it from your account on iruali ("Connect Telegram"). Send /stop to stop messages.');
         }
     }
 

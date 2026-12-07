@@ -11,7 +11,7 @@ skill before writing them: model names, parameters and the PHP SDK change often.
 
 ## What it does, in order
 
-1. **Photos.** Seller Centre → Products → "Add from photos". The shop takes or picks up to 6 photos
+1. **Photos.** Seller Centre → Products → "Add from photos". The shop takes or picks up to 9 photos (choosing again adds more) and taps the main one,
    of one product: front, back label, barcode, the box. It can add a line of its own ("the 500 g
    one", "blue only").
 2. **Read.** The photos are shrunk and sent to the reader. It answers with what is printed, and only
@@ -120,7 +120,7 @@ Not copied: the nightly automatic suggestions, the Telegram questions, Tesseract
   Photos from other shops, marketplaces or image search are never taken.
 - **Privacy.** Product photos are sent to Anthropic or Google to be read. The seller terms and the
   privacy page say so. Location data inside a photo is removed before sending and before storing.
-- **Limits.** Per shop: 30 listings a day (admin can change). Per listing: 6 photos, 8 MB each, at
+- **Limits.** Per shop: 30 listings a day (admin can change). Per listing: 9 photos (as many as a product shows), 8 MB each, at
   most 5 searches. Named throttle on the upload route.
 - **It runs in the queue**, not in the page request: reading and searching take 20 to 90 seconds.
   The shop sees "Reading your photos…" and is told by notification when the draft is ready. A failed

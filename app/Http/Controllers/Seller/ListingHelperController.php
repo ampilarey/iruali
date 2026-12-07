@@ -89,6 +89,7 @@ class ListingHelperController extends Controller
             'photos' => [$byLink ? 'nullable' : 'required', 'array', 'min:1', 'max:'.$max],
             'photos.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.ListingPhotos::MAX_KB],
             'note' => ['nullable', 'string', 'max:200'],
+            'key_photo' => ['nullable', 'integer', 'min:0', 'max:50'],
         ], [
             'photos.required' => __('Choose at least one photo of the product, or paste a link to its page.'),
             'link.url' => __('Paste the full address of the product\'s page, starting with https://'),
@@ -114,7 +115,13 @@ class ListingHelperController extends Controller
             'note' => trim((string) $request->input('note')) ?: null,
             'source_url' => $byLink ? $link : null,
         ]);
-        $paths = $hasPhotos ? $photos->store($listing, array_values((array) $request->file('photos'))) : [];
+        // The photo the shop chose as the main one goes first: the first photo is the product's main image
+        $files = $hasPhotos ? array_values((array) $request->file('photos')) : [];
+        $key = (int) $request->input('key_photo', 0);
+        if ($key > 0 && isset($files[$key])) {
+            array_unshift($files, array_splice($files, $key, 1)[0]);
+        }
+        $paths = $files !== [] ? $photos->store($listing, $files) : [];
         if ($paths === [] && ! $byLink) {
             $photos->deleteAll($listing);
             $listing->delete();

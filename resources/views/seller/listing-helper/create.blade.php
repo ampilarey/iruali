@@ -14,6 +14,22 @@
                 <label for="photos" class="block text-sm font-medium text-gray-700">{{ __('Photos of the product') }}</label>
                 <input id="photos" name="photos[]" type="file" multiple accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-sm text-gray-700 file:me-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-primary-50 file:px-4 file:py-2 file:font-semibold file:text-primary-700">
                 <p class="mt-1 text-xs text-gray-500">{{ __('Up to :count photos, 8 MB each.', ['count' => $maxPhotos]) }}</p>
+                {{-- The photos chosen, to pick the main one (shown by the script below) --}}
+                <input type="hidden" name="key_photo" value="0" data-key-photo>
+                <div class="mt-2 hidden" data-photo-previews data-max="{{ $maxPhotos }}">
+                    <p class="text-xs font-medium text-gray-700">{{ __('Tap the photo shoppers should see first (the main photo). Choose files again to add more.') }}</p>
+                    <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5" data-photo-grid></div>
+                    <p class="mt-1 hidden text-sm text-red-600" data-photos-too-many>{{ __('Up to :count photos for one product.', ['count' => $maxPhotos]) }}</p>
+                </div>
+                <template data-photo-template>
+                    <div class="relative" data-photo-cell>
+                        <button type="button" class="relative block w-full overflow-hidden rounded-lg border-2 border-gray-200 bg-white" data-photo-pick>
+                            <img alt="" class="aspect-square w-full object-cover">
+                            <span class="absolute inset-x-0 bottom-0 hidden bg-primary-600 px-1 py-0.5 text-center text-xs font-semibold text-white" data-photo-main>{{ __('Main photo') }}</span>
+                        </button>
+                        <button type="button" class="absolute end-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-lg leading-none text-gray-800 shadow" data-photo-remove aria-label="{{ __('Remove this photo') }}">&times;</button>
+                    </div>
+                </template>
                 <p class="mt-1 hidden text-xs text-gray-600" data-photos-busy role="status">{{ __('Getting your photos ready…') }}</p>
                 @error('photos')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                 @error('photos.*')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
@@ -104,6 +120,51 @@
                 if (!blob || blob.size >= file.size) { return file; } // already small: keep the original
                 return new File([blob], (file.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
             }).catch(function () { return file; });
+        }
+
+        // The chosen photos as small pictures. Choosing again adds to them (a phone's camera gives one photo at a
+        // time); a tap marks the main one (sent as its place in the list) and the cross takes a photo out
+        var previews = form.querySelector('[data-photo-previews]'), grid = form.querySelector('[data-photo-grid]');
+        var template = form.querySelector('[data-photo-template]'), keyInput = form.querySelector('[data-key-photo]');
+        var chosen = [], key = 0;
+        function same(a, b) { return a.name === b.name && a.size === b.size && a.lastModified === b.lastModified; }
+        function show() {
+            Array.prototype.forEach.call(grid.querySelectorAll('img'), function (img) { URL.revokeObjectURL(img.src); });
+            grid.textContent = '';
+            key = Math.max(0, Math.min(key, chosen.length - 1));
+            keyInput.value = key;
+            previews.classList.toggle('hidden', chosen.length === 0);
+            form.querySelector('[data-photos-too-many]').classList.toggle('hidden', chosen.length <= parseInt(previews.dataset.max, 10));
+            chosen.forEach(function (file, index) {
+                var cell = template.content.firstElementChild.cloneNode(true), pick = cell.querySelector('[data-photo-pick]');
+                cell.querySelector('img').src = URL.createObjectURL(file);
+                pick.classList.toggle('border-primary-600', index === key);
+                pick.classList.toggle('border-gray-200', index !== key);
+                pick.setAttribute('aria-pressed', index === key ? 'true' : 'false');
+                cell.querySelector('[data-photo-main]').classList.toggle('hidden', index !== key);
+                pick.addEventListener('click', function () { key = index; show(); });
+                cell.querySelector('[data-photo-remove]').addEventListener('click', function () {
+                    chosen.splice(index, 1);
+                    key = index < key ? key - 1 : (index === key ? 0 : key);
+                    sync(); show();
+                });
+                grid.appendChild(cell);
+            });
+        }
+        function sync() {
+            try {
+                var transfer = new DataTransfer();
+                chosen.forEach(function (f) { transfer.items.add(f); });
+                input.files = transfer.files;
+            } catch (e) { /* the browser keeps its own list */ }
+        }
+        if (previews && grid && template && keyInput && window.URL && URL.createObjectURL) {
+            input.addEventListener('change', function () {
+                Array.prototype.forEach.call(input.files || [], function (file) {
+                    if (!chosen.some(function (c) { return same(c, file); })) { chosen.push(file); }
+                });
+                sync(); show();
+            });
         }
 
         form.addEventListener('submit', function (event) {

@@ -162,6 +162,57 @@ class ListingHelperShopTest extends TestCase
         $this->assertTrue((bool) $product->fresh()->is_active);
     }
 
+    /** The size of a stored picture, as "width x height" */
+    protected function sizeOf(string $disk, string $path): string
+    {
+        $size = getimagesizefromstring((string) Storage::disk($disk)->get($path));
+
+        return $size[0].'x'.$size[1];
+    }
+
+    public function test_up_to_nine_photos_and_the_one_chosen_as_the_main_photo_goes_first(): void
+    {
+        $this->fake->answers = [$this->answer()];
+        $this->assertSame(9, app(AiSettings::class)->photosFor($this->shop), 'as many as a product shows');
+        $this->actingAs($this->shop)->get(route('seller.products.from-photos'))->assertOk()
+            ->assertSee('Up to 9 photos, 8 MB each.')->assertSee('data-photo-previews', false)->assertSee('name="key_photo"', false);
+
+        $files = [UploadedFile::fake()->image('a.jpg', 900, 600), UploadedFile::fake()->image('b.jpg', 500, 700), UploadedFile::fake()->image('c.jpg', 300, 300)];
+        $this->upload($files, ['key_photo' => 2])->assertSessionHasNoErrors();
+
+        $listing = AiListing::sole();
+        $this->assertSame(['300x300', '900x600', '500x700'], array_map(fn ($path) => $this->sizeOf('local', $path), $listing->photos));
+    }
+
+    public function test_the_photo_marked_main_on_the_draft_becomes_the_main_image(): void
+    {
+        $this->fake->answers = [$this->answer()];
+        $files = fn () => [UploadedFile::fake()->image('a.jpg', 900, 600), UploadedFile::fake()->image('b.jpg', 500, 700), UploadedFile::fake()->image('c.jpg', 300, 300)];
+        $save = fn (AiListing $listing, string $sku, array $photos) => $this->actingAs($this->shop)->post(route('seller.products.store'), [
+            'ai_listing' => $listing->id, 'name_en' => 'Anchor Milk Powder '.$sku, 'sku' => $sku, 'category_id' => $this->category->id,
+            'price' => 95, 'stock_quantity' => 12, 'reorder_point' => 2, 'has_variants' => 0,
+        ] + $photos)->assertSessionHasNoErrors();
+
+        $this->upload($files());
+        $first = AiListing::sole();
+        $this->actingAs($this->shop)->get(route('seller.products.create', ['ai_listing' => $first->id]))->assertOk()
+            ->assertSee('name="ai_main" value="own:0"', false)->assertSee('name="ai_main" value="own:2"', false)->assertSee('data-ai-keep', false);
+        $save($first, 'ANC-1', ['ai_photos' => [0, 1, 2], 'ai_main' => 'own:1']);
+        $product = Product::where('sku', 'ANC-1')->sole();
+        $this->assertSame('500x700', $this->sizeOf('public', $product->main_image), 'the second photo is the main image');
+        $this->assertSame(3, $product->images()->count());
+        $this->assertSame(1, $product->images()->where('is_main', true)->count());
+
+        // A photo that was not kept cannot be the main image: the first one kept is
+        $this->fake->answers = [$this->answer()];
+        $this->upload($files());
+        $second = AiListing::where('id', '!=', $first->id)->sole();
+        $save($second, 'ANC-2', ['ai_photos' => [1, 2], 'ai_main' => 'own:0']);
+        $product = Product::where('sku', 'ANC-2')->sole();
+        $this->assertSame('500x700', $this->sizeOf('public', $product->main_image));
+        $this->assertSame(2, $product->images()->count());
+    }
+
     public function test_not_a_product_and_an_unreadable_photo_fail_with_a_plain_message_and_no_draft(): void
     {
         $this->fake->answers = [

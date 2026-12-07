@@ -114,14 +114,17 @@ class ListingDrafts
      *
      * @param  list<int>  $keep  indexes into the draft's photos
      * @param  list<int>  $keepWeb  indexes into the maker's photos
+     * @param  string|null  $main  the photo to be the main image: "own:2" or "web:0"; otherwise the first one kept
      */
-    public function attach(Product $product, AiListing $listing, array $keep, bool $uploadedMain, ProductEditService $editor, array $keepWeb = [], bool $webAllowed = false): void
+    public function attach(Product $product, AiListing $listing, array $keep, bool $uploadedMain, ProductEditService $editor, array $keepWeb = [], bool $webAllowed = false, ?string $main = null): void
     {
         $paths = (array) $listing->photos;
         $public = [];
+        $mainPath = null;
         foreach ($keep as $n) {
             if (isset($paths[$n]) && ($path = $this->photos->toPublic((string) $paths[$n]))) {
                 $public[] = $path;
+                $mainPath = $main === 'own:'.$n ? $path : $mainPath;
             }
         }
         $web = array_values((array) ($listing->found['maker_photos'] ?? []));
@@ -130,10 +133,15 @@ class ListingDrafts
             foreach ($keepWeb as $n) {
                 if (isset($web[$n]) && is_string($web[$n]) && Storage::disk('public')->exists($web[$n])) {
                     $usedWeb[] = $public[] = $web[$n];
+                    $mainPath = $main === 'web:'.$n ? $web[$n] : $mainPath;
                 }
             }
         }
         ListingLookup::deletePhotos((array) $listing->found, $usedWeb);
+        // The photo the shop marked as the main one goes first (one it did not keep cannot be the main image)
+        if ($mainPath !== null) {
+            $public = array_values(array_unique(array_merge([$mainPath], $public)));
+        }
         if (! $uploadedMain && $public !== []) {
             $editor->storeImage($product, array_shift($public));
         }

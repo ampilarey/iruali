@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('Travel eSIMs').' - iruali')
+@section('share_description', __('Buy a travel eSIM before you fly and get online the moment you land. Set up in minutes, no SIM card to swap.'))
 
 @section('content')
 {{-- Phone first: a hero with the two things people come back for, the owner's featured destinations and the

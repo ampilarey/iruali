@@ -29,10 +29,11 @@ class RetryTelegramMessage implements ShouldQueue
         public bool $urgent,
         public int $attempt,
         public ?string $card = null,
+        public ?string $photo = null,
     ) {}
 
     public function handle(TelegramSender $sender): void
     {
-        $sender->retry($this->chatId, $this->linkId, $this->event, $this->text, $this->buttons, $this->urgent, $this->attempt, $this->card);
+        $sender->retry($this->chatId, $this->linkId, $this->event, $this->text, $this->buttons, $this->urgent, $this->attempt, $this->card, $this->photo);
     }
 }

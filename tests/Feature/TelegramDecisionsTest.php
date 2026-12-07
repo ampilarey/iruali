@@ -234,4 +234,40 @@ class TelegramDecisionsTest extends TestCase
         $this->assertSame(3, $alerts('Bulk item'), 'two were used above, so three more');
         $this->assertSame(1, $alerts('is changing many products'));
     }
+
+    public function test_a_product_alert_carries_its_details_and_photo_and_an_edit_what_changes(): void
+    {
+        config(['services.telegram.bot_token' => '123:abc', 'app.url' => 'https://iruali.test', 'filesystems.disks.public.url' => 'https://iruali.test/storage']);
+        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => 5]]));
+        $shop = $this->shop();
+        $food = \App\Models\Category::factory()->create(['name' => ['en' => 'Food & Groceries']]);
+        $oils = \App\Models\Category::factory()->create(['name' => ['en' => 'Oils & vinegar'], 'parent_id' => $food->id]);
+        $product = Product::factory()->create([
+            'seller_id' => $shop->id, 'is_active' => false, 'approved_at' => null, 'category_id' => $oils->id, 'brand' => 'Bragg', 'price' => 315, 'compare_price' => 350,
+            'stock_quantity' => 12, 'name' => ['en' => 'Bragg Apple Cider Vinegar 473 ml'], 'description' => ['en' => '<p>Raw and unfiltered, with the mother.</p>'],
+            'highlights' => ['Organic', 'With the mother'], 'main_image' => 'products/bragg.jpg',
+        ]);
+
+        $details = \App\Services\Telegram\TeamDetails::product($product);
+        foreach (['Category: Food & Groceries › Oils & vinegar', 'Brand: Bragg', 'Price: MVR 315.00 (was MVR 350.00)', 'Stock: 12', 'Photos: 1', 'No Dhivehi name', 'Raw and unfiltered, with the mother.', '• Organic'] as $line) {
+            $this->assertStringContainsString($line, $details);
+        }
+        $this->assertSame('https://iruali.test/storage/products/bragg.jpg', \App\Services\Telegram\TeamDetails::photo($product));
+
+        // The alert on Telegram: the details, the photo under them, and the button to the product's own page
+        \App\Support\TeamAlerts::send('product_review', 'iruali: new product to review: Bragg (Reef Goods).', route('products.show', $product), TeamActions::newProductButtons($product), null, $details, \App\Services\Telegram\TeamDetails::photo($product));
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === '900' && str_contains((string) $r['text'], 'Brand: Bragg')
+            && ($r['link_preview_options']['url'] ?? '') === 'https://iruali.test/storage/products/bragg.jpg'
+            && ($r['reply_markup']['inline_keyboard'][1][0]['url'] ?? '') === route('products.show', $product));
+
+        // An edit says what changes
+        $live = Product::factory()->create(['seller_id' => $shop->id, 'is_active' => true, 'approved_at' => now(), 'price' => 150, 'name' => ['en' => 'Reef Tee']]);
+        $change = app(\App\Services\ProductReviewService::class)->stage($live->fresh(), function (array $payload) {
+            $payload['product']['price'] = '175.00';
+
+            return $payload;
+        }, $shop);
+        $this->assertStringContainsString('• Price: 150.00 → 175.00', \App\Services\Telegram\TeamDetails::edit($change));
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/sendMessage') && str_contains((string) $r['text'], "What changes:\n• Price: 150.00 → 175.00"));
+    }
 }

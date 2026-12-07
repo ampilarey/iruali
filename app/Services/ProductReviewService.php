@@ -503,7 +503,7 @@ class ProductReviewService
         \Illuminate\Support\Facades\Cache::put($key, $sent, now()->addMinutes(10));
         $shop = $product->seller?->shopName() ?? 'shop';
         if ($sent <= 5) {
-            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit '.($pending ? 'changed, to review again: ' : 'to review: ').$product->getTranslation('name', 'en', false).' ('.$shop.').', route('admin.product-changes.show', $change), \App\Services\Telegram\TeamActions::editButtons($change));
+            \App\Support\TeamAlerts::send('product_review', 'iruali: product edit '.($pending ? 'changed, to review again: ' : 'to review: ').$product->getTranslation('name', 'en', false).' ('.$shop.').', route('admin.product-changes.show', $change), \App\Services\Telegram\TeamActions::editButtons($change), null, \App\Services\Telegram\TeamDetails::edit($change));
         } elseif ($sent === 6) {
             \App\Support\TeamAlerts::send('product_review', 'iruali: '.$shop.' is changing many products. The rest are under Changes waiting.', route('admin.product-changes'));
         }

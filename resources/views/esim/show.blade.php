@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', __('eSIM for :place', ['place' => $location->name]).' - iruali')
+@section('share_description', __('Mobile data for :place on your phone: buy the eSIM on iruali, set it up in minutes and get online when you land.', ['place' => $location->name]))
 
 @section('content')
 @php

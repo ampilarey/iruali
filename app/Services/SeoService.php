@@ -40,10 +40,10 @@ class SeoService
             'og_title' => $name,
             'og_description' => $metaDescription,
             'og_type' => 'product',
-            'og_image' => $product->main_image ? asset($product->main_image) : asset('images/og-image.png'),
+            'og_image' => $image = self::productImages($product)[0],
             'twitter_title' => $name,
             'twitter_description' => $metaDescription,
-            'twitter_image' => $product->main_image ? asset($product->main_image) : asset('images/og-image.png'),
+            'twitter_image' => $image,
             'canonical_url' => route('products.show', $product->slug),
             'schema' => self::generateProductSchema($product),
             'extra_schema' => [self::breadcrumbSchema($product)],
@@ -214,10 +214,10 @@ class SeoService
             'og_title' => $title,
             'og_description' => $description,
             'og_type' => 'profile',
-            'og_image' => $user->avatar ? asset($user->avatar) : asset('images/og-image.png'),
+            'og_image' => $image = self::publicUrl($user->shop_banner) ?? self::publicUrl($user->shop_logo) ?? self::publicUrl($user->avatar) ?? asset('images/og-image.png'),
             'twitter_title' => $title,
             'twitter_description' => $description,
-            'twitter_image' => $user->avatar ? asset($user->avatar) : asset('images/og-image.png'),
+            'twitter_image' => $image,
             'canonical_url' => request()->url(),
             'schema' => self::generateUserSchema($user),
         ];
@@ -247,6 +247,41 @@ class SeoService
     }
 
     /**
+     * A product's photos as full addresses, the main one first: the gallery, else the legacy main_image column
+     * (a path on the public disk, so it needs /storage/), else the site's picture.
+     *
+     * @return non-empty-list<string>
+     */
+    private static function productImages(Product $product): array
+    {
+        // $product->images is the legacy JSON column, so the relation is read explicitly
+        $gallery = $product->relationLoaded('images') ? $product->getRelation('images') : $product->images()->get();
+        $images = $gallery->sortByDesc('is_main')->pluck('url')->filter()->all();
+        if ($images === [] && $product->main_image) {
+            $images = [$product->main_image];
+        }
+        $images = array_values(array_filter(array_map(fn ($u) => self::publicUrl((string) $u), $images)));
+
+        return $images ?: [asset('images/og-image.png')];
+    }
+
+    /**
+     * A stored image as a full address: kept as it is when already one, from the site root when it starts with
+     * "/", else a path on the public disk (which lives under /storage/).
+     */
+    public static function publicUrl(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return match (true) {
+            $value === '' => null,
+            str_starts_with($value, 'http://'), str_starts_with($value, 'https://') => $value,
+            str_starts_with($value, '/') => asset(ltrim($value, '/')),
+            default => \Illuminate\Support\Facades\Storage::disk('public')->url($value),
+        };
+    }
+
+    /**
      * Generate JSON-LD schema for a product
      */
     private static function generateProductSchema(Product $product): array
@@ -256,14 +291,7 @@ class SeoService
         $url = route('products.show', $product->slug);
         $seller = $product->seller;
 
-        // Gallery images first, the legacy main_image column as a fallback
-        // ($product->images is the legacy JSON column, so the relation is read explicitly)
-        $gallery = $product->relationLoaded('images') ? $product->getRelation('images') : $product->images()->get();
-        $images = $gallery->sortByDesc('is_main')->pluck('url')->all();
-        if ($images === [] && $product->main_image) {
-            $images = [$product->main_image];
-        }
-        $images = array_values(array_map(fn ($u) => str_starts_with($u, 'http') ? $u : asset($u), $images)) ?: [asset('images/og-image.png')];
+        $images = self::productImages($product);
 
         $schema = [
             '@context' => 'https://schema.org',

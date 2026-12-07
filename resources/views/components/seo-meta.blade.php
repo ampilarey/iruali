@@ -13,6 +13,16 @@
         $seo['og_title'] = $seo['twitter_title'] = $pageTitle;
     }
 
+    // A page can give link previews its own picture and summary (a campaign's banner and subheadline)
+    $pageImage = \App\Services\SeoService::publicUrl(html_entity_decode(trim($__env->yieldContent('share_image')), ENT_QUOTES | ENT_HTML5));
+    if ($pageImage) {
+        $seo['og_image'] = $seo['twitter_image'] = $pageImage;
+    }
+    $pageSummary = html_entity_decode(trim(strip_tags($__env->yieldContent('share_description'))), ENT_QUOTES | ENT_HTML5);
+    if ($pageSummary !== '') {
+        $seo['description'] = $seo['og_description'] = $seo['twitter_description'] = \Illuminate\Support\Str::limit($pageSummary, 160);
+    }
+
     // Private, transactional and duplicate-content pages are not for search engines
     $noindex = trim($__env->yieldContent('robots')) === 'noindex, nofollow'
         || request()->routeIs('login', 'register', 'password.*', 'verification.*', '2fa.*', 'account*', 'profile.*', 'cart*', 'checkout*',

@@ -1,6 +1,8 @@
 @extends('layouts.app')
 
 @section('title', $campaign->headline)
+@section('share_image', (string) $campaign->banner_image)
+@section('share_description', (string) $campaign->subheadline)
 
 @section('content')
 <div class="bg-gray-50">

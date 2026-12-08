@@ -45,12 +45,15 @@ class TelegramMenu
 
     public const HELP = ['❓ Help' => '/help'];
 
+    /** For a person a shop linked in its Business tools records */
+    public const MY_PAY = ['💼 My pay' => '/mypay'];
+
     public function __construct(protected TelegramActions $actions) {}
 
     /** The command a button's words stand for; null for anything else typed. */
     public static function command(string $text): ?string
     {
-        return (self::TEAM + self::SHOP + self::BUSINESS + self::CUSTOMER + self::HELP)[trim($text)] ?? null;
+        return (self::TEAM + self::SHOP + self::BUSINESS + self::CUSTOMER + self::MY_PAY + self::HELP)[trim($text)] ?? null;
     }
 
     /**
@@ -79,6 +82,11 @@ class TelegramMenu
         }
         if ($links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER)) {
             $labels += self::CUSTOMER;
+            // Someone a shop linked in its Business tools records: their pay, shares and bills
+            $customer = $links->first(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER);
+            if ($customer !== null && $customer->user_id !== null && \App\Support\BusinessAccounts::for((int) $customer->user_id) !== []) {
+                $labels += self::MY_PAY;
+            }
         }
         if ($labels === []) {
             return [];

@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Business\Services;
+
+use App\Business\Models\Doc;
+use App\Business\Models\Party;
+use App\Business\Support\BusinessContext;
+use App\Models\User;
+use App\Support\BusinessAccounts;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * A person in a shop's books linked to their own iruali account. A worker then sees their wages and
+ * shares (My Account and Telegram /mypay); a customer without a shop of their own sees the invoices
+ * sent to them and confirms or questions each. They see only what is about them.
+ */
+class AccountLinks
+{
+    public function __construct(protected Books $books) {}
+
+    /** The link the shop sends the person (14 days); they open it signed in to their own account. */
+    public function inviteUrl(Party $party): string
+    {
+        return URL::temporarySignedRoute('business.account.link', now()->addDays(14), ['shop' => BusinessContext::requireShopId(), 'party' => $party->getKey()]);
+    }
+
+    public function link(User $user, Party $party): void
+    {
+        if ((int) $user->getKey() === BusinessContext::requireShopId()) {
+            throw new BooksException(__('That is your own shop.'));
+        }
+        Party::query()->where('user_id', $user->getKey())->whereKeyNot($party->getKey())->update(['user_id' => null]);
+        $party->forceFill(['user_id' => $user->getKey()])->save();
+    }
+
+    /**
+     * Everything about this account in every shop that linked it.
+     *
+     * @return list<array{shop: User, party: Party, balance: int, wages: int, shares: int, docs: \Illuminate\Support\Collection<int, Doc>, statement: string}>
+     */
+    public function overview(User $user): array
+    {
+        $out = [];
+        foreach (BusinessAccounts::for((int) $user->getKey()) as $row) {
+            $shop = User::query()->find($row['shop_id']);
+            if ($shop === null) {
+                continue;
+            }
+            $out[] = BusinessContext::for($shop, function () use ($shop, $row) {
+                $party = Party::query()->findOrFail($row['party_id']);
+
+                return [
+                    'shop' => $shop,
+                    'party' => $party,
+                    'balance' => $this->books->partyBalance($party),
+                    'wages' => $party->is_worker ? -$this->books->partyBalanceIn('wages_owed', $party) : 0,
+                    'shares' => $party->is_worker ? -$this->books->partyBalanceIn('shares_owed', $party) : 0,
+                    'docs' => Doc::query()->where('kind', 'sale')->where('party_id', $party->getKey())->where('status', 'posted')->latest('date')->limit(20)->get(),
+                    'statement' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(2), ['shop' => $shop->getKey(), 'party' => $party->getKey(), 'from' => now()->startOfYear()->toDateString(), 'to' => now()->toDateString()]),
+                ];
+            });
+        }
+
+        return $out;
+    }
+
+    /** The customer's own answer on an invoice sent to them. */
+    public function answer(User $user, int $shopId, int $docId, string $status, ?string $note = null): void
+    {
+        $shop = User::query()->findOrFail($shopId);
+        BusinessContext::for($shop, function () use ($user, $docId, $status, $note) {
+            $doc = Doc::query()->where('kind', 'sale')->findOrFail($docId);
+            $party = Party::query()->where('user_id', $user->getKey())->find($doc->party_id);
+            abort_if($party === null, 404);
+            $doc->forceFill(['customer_status' => $status === 'confirmed' ? 'confirmed' : 'questioned', 'customer_note' => $note !== null ? mb_substr(trim($note), 0, 500) : null])->save();
+        });
+    }
+
+    /** Telegram /mypay: a short line per shop. */
+    public function summary(User $user): string
+    {
+        $rows = $this->overview($user);
+        if ($rows === []) {
+            return 'No shop has linked you in its records yet. A shop can send you a link from its Business tools.';
+        }
+        $lines = ['Your pay and bills:'];
+        foreach ($rows as $row) {
+            $parts = [];
+            if ($row['party']->is_worker) {
+                $parts[] = 'wages owed '.\App\Support\Money::format($row['wages'] / 100);
+                $parts[] = 'shares owed '.\App\Support\Money::format($row['shares'] / 100);
+            }
+            if ($row['party']->is_customer && $row['balance'] > 0) {
+                $parts[] = 'you owe '.\App\Support\Money::format($row['balance'] / 100);
+            }
+            $lines[] = '• '.$row['shop']->shopName().': '.($parts === [] ? 'nothing owed' : implode(', ', $parts));
+        }
+        $lines[] = 'Details: '.route('account.business');
+
+        return implode("\n", $lines);
+    }
+}

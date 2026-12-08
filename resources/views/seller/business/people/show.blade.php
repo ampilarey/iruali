@@ -58,6 +58,17 @@
             <p class="px-4 pb-3 text-xs text-gray-500 sm:px-6">{{ __('The link opens this statement without signing in, for 30 days.') }}</p>
         </section>
 
+        <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-account-link>
+            <h2 class="text-base font-semibold text-gray-900">{{ __('Their own iruali account') }}</h2>
+            @if($party->user_id)
+                <p class="mt-1 text-sm text-green-700">{{ __('Linked: they see what is about them (pay, shares, bills) in their iruali account and on Telegram.') }}</p>
+            @else
+                <p class="mt-1 text-sm text-gray-600">{{ __('Send them a link: signed in to their own iruali account, they see their pay and shares, or the bills you send them, and can confirm them.') }}</p>
+                @if(session('account_link'))<p class="mt-2 break-all rounded bg-gray-50 p-2 text-sm" dir="ltr" data-account-link-url>{{ session('account_link') }}</p>@endif
+                <form method="POST" action="{{ route('seller.business.people.account-link', $party) }}" class="mt-2">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Make the link') }}</button></form>
+            @endif
+        </section>
+
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-opening>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Opening balance') }}</h2>
             <p class="mt-1 text-sm text-gray-600">{{ __('What was owed before you started Business tools.') }}</p>

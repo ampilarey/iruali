@@ -23,6 +23,7 @@
             </div>
             @if($doc->status === 'void')<p class="mt-2 text-sm text-gray-600">{{ __('Voided :date: :reason', ['date' => $doc->voided_at?->format('j M Y'), 'reason' => $doc->void_reason]) }}</p>@endif
             @if($doc->note)<p class="mt-2 text-sm text-gray-600">{{ $doc->note }}</p>@endif
+            @if($doc->customer_status)<p class="mt-2 text-sm {{ $doc->customer_status === 'confirmed' ? 'text-green-700' : 'text-red-700' }}" data-customer-answer>{{ $doc->customer_status === 'confirmed' ? __('The customer confirmed it.') : __('The customer questioned it: :note', ['note' => $doc->customer_note]) }}</p>@endif
         </section>
 
         <section class="rounded-lg bg-white shadow">

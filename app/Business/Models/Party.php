@@ -26,6 +26,12 @@ class Party extends BusinessModel
         'reminded_at' => 'datetime',
     ];
 
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\User, $this> the person's own iruali account, when linked */
+    public function account(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\User::class, 'user_id');
+    }
+
     /** @return HasMany<EntryLine, $this> */
     public function lines(): HasMany
     {

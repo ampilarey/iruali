@@ -162,6 +162,15 @@ class PeopleController extends BusinessController
         });
     }
 
+    /** A link for the person to see what is about them in their own iruali account (their pay, their bills). */
+    public function accountLink(int $party, \App\Business\Services\AccountLinks $links): RedirectResponse
+    {
+        $this->settings();
+        $person = Party::query()->findOrFail($party);
+
+        return back()->with('account_link', $links->inviteUrl($person))->with('success', __('Send :name this link. They open it signed in to their own iruali account.', ['name' => $person->name]));
+    }
+
     /** @return array{0: Carbon, 1: Carbon} the statement's days: this year so far unless chosen */
     protected function period(Request $request): array
     {

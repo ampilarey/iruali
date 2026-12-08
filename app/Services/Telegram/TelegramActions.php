@@ -179,6 +179,7 @@ class TelegramActions
         if ($customer) {
             $lines[] = 'Your order and delivery updates come here, and price drops and back-in-stock news for your wishlist.';
             $lines[] = '/myorders - your latest orders · /track ORD-AB12 - where one order is';
+            $lines[] = '/mypay - your pay, shares and bills with shops that linked you in their records';
         }
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';

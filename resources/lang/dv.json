@@ -4300,5 +4300,22 @@
     "On Telegram": "ޓެލެގްރާމުގައި",
     "Use the buttons in your shop's Telegram chat: Bought, Sold, Paid a supplier, Got paid, Expense and Count. Each asks one thing at a time and saves only when you press Confirm.": "ފިހާރައިގެ ޓެލެގްރާމް ޗެޓުގެ ބަޓަންތައް ބޭނުންކުރައްވާ: ގަތް، ވިއްކި، ސަޕްލަޔަރަށް ދެއްކި، ފައިސާ ލިބުނު، ޚަރަދު އަދި ގުނުން. ކޮންމެ ބަޓަނަކުން އެއްފަހަރު އެއް ސުވާލު ކުރާނެ، އަދި ރައްކާވާނީ ކޮންފަރމް އަށް ފިއްތެވީމާ އެކަނި.",
     "Your records": "ތިބާގެ ރެކޯޑްތައް",
-    "Your records are yours. Download everything at any time from the Books page, even when a feature is read-only.": "ތިބާގެ ރެކޯޑްތަކަކީ ތިބާގެ އެއްޗެއް. ފޮތުގެ ޞަފްޙާއިން ކޮންމެ ވަގުތެއްގައިވެސް ހުރިހާ އެއްޗެއް ޑައުންލޯޑު ކުރެވޭނެ، ފީޗަރެއް ރީޑް އޮންލީ ވެފައި އޮތަސް."
+    "Your records are yours. Download everything at any time from the Books page, even when a feature is read-only.": "ތިބާގެ ރެކޯޑްތަކަކީ ތިބާގެ އެއްޗެއް. ފޮތުގެ ޞަފްޙާއިން ކޮންމެ ވަގުތެއްގައިވެސް ހުރިހާ އެއްޗެއް ޑައުންލޯޑު ކުރެވޭނެ، ފީޗަރެއް ރީޑް އޮންލީ ވެފައި އޮތަސް.",
+    "Link to :shop": ":shop އާ ގުޅުން",
+    ":shop keeps you in its records as :name": ":shop ގެ ރެކޯޑުތަކުގައި ތިބާ ލިޔެވިފައިވަނީ :name ގެ ނަމުގައި",
+    "Link your iruali account to see what is about you: your pay and shares, or the bills the shop sends you. The shop sees nothing more of your account.": "ތިބާއާ ބެހޭ އެއްޗެހި ބެލުމަށް ތިބާގެ އިރުއަލީ އެކައުންޓް ގުޅުއްވާ: ތިބާގެ މުސާރައާއި ބައި، ނުވަތަ ފިހާރައިން ފޮނުވާ ބިލްތައް. ފިހާރައަށް ތިބާގެ އެކައުންޓުގެ އިތުރު އެއްވެސް އެއްޗެއް ނުފެނޭނެ.",
+    "Link my account": "އަހަރެންގެ އެކައުންޓް ގުޅާ",
+    "Business with shops": "ފިހާރަތަކާއެކު ވިޔަފާރި",
+    "Wages owed to you: :wages · shares owed to you: :shares": "ތިބާއަށް ލިބެންޖެހޭ މުސާރަ: :wages · ތިބާއަށް ލިބެންޖެހޭ ބައި: :shares",
+    ":amount to pay": ":amount ދައްކަން ބާކީ",
+    "Confirmed": "ކަށަވަރުކުރެވިއްޖެ",
+    "Questioned": "ސުވާލު އުފައްދާފައި",
+    "Not answered": "ޖަވާބު ނުދީ",
+    "It is right": "ރަނގަޅު",
+    "What is wrong": "ކޮންކަމެއް ރަނގަޅު ނޫނީ",
+    "Question it": "ސުވާލު ކުރައްވާ",
+    "No shop has linked you in its records yet. A shop you work for or buy from can send you a link.": "އަދި އެއްވެސް ފިހާރައެއް އޭގެ ރެކޯޑުތަކުގައި ތިބާ ގުޅާފައެއް ނުވޭ. ތިބާ މަސައްކަތްކުރާ ނުވަތަ ގަންނަ ފިހާރައަކުން ލިންކެއް ފޮނުވިދާނެ.",
+    "Linked: :shop can now show you what is about you.": "ގުޅިއްޖެ: :shop އަށް މިހާރު ތިބާއާ ބެހޭ އެއްޗެހި ދައްކާލެވޭނެ.",
+    "Thank you: the shop sees it is confirmed.": "ޝުކުރިއްޔާ: ކަށަވަރުކުރި ކަން ފިހާރައަށް ފެނޭނެ.",
+    "The shop sees your question.": "ތިބާގެ ސުވާލު ފިހާރައަށް ފެނޭނެ."
 }

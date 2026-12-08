@@ -44,6 +44,7 @@ Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/bu
     Route::post('/people/{party}/opening', [PeopleController::class, 'opening'])->name('people.opening')->whereNumber('party');
     Route::post('/people/{party}/opening/{entry}/undo', [PeopleController::class, 'undoOpening'])->name('people.opening.undo')->whereNumber('party')->whereNumber('entry');
     Route::get('/people/{party}/statement', [PeopleController::class, 'statement'])->name('people.statement')->whereNumber('party');
+    Route::post('/people/{party}/account-link', [PeopleController::class, 'accountLink'])->name('people.account-link')->whereNumber('party');
 
     Route::get('/books', [BooksController::class, 'index'])->name('books');
     Route::post('/books/accounts', [BooksController::class, 'storeAccount'])->name('books.accounts.store');
@@ -164,6 +165,17 @@ Route::get('/business/trips/{shop}/{trip}', [TripsController::class, 'shared'])-
 // An invoice opened by its signed link (no sign-in; the link names the shop)
 Route::get('/business/invoices/{shop}/{doc}', [SellingController::class, 'shared'])->name('business.invoice.shared')
     ->whereNumber('shop')->whereNumber('doc')->middleware(['signed', 'throttle:60,1,business.invoice.shared']);
+
+// My Account → Business with shops: a person a shop linked to this account (a worker's pay, a customer's bills)
+Route::middleware('auth')->group(function () {
+    Route::get('/account/business', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'index'])->name('account.business');
+    Route::post('/account/business/{shop}/invoices/{doc}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'answer'])->name('account.business.answer')
+        ->whereNumber('shop')->whereNumber('doc')->middleware('throttle:30,60,account.business.answer');
+    Route::get('/account/business/link/{shop}/{party}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'show'])->name('business.account.link')
+        ->whereNumber('shop')->whereNumber('party')->middleware(['signed', 'throttle:30,1,business.account.link']);
+    Route::post('/account/business/link/{shop}/{party}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'accept'])->name('business.account.link.accept')
+        ->whereNumber('shop')->whereNumber('party')->middleware(['signed', 'throttle:10,1,business.account.link.accept']);
+});
 
 // A person's statement shared by its signed link (no sign-in; the link names the shop)
 Route::get('/business/statements/{shop}/{party}', [PeopleController::class, 'shared'])->name('business.statement.shared')

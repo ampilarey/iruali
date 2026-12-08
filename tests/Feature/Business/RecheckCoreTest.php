@@ -252,7 +252,7 @@ class RecheckCoreTest extends TestCase
         $this->actingAs($this->shop)->put(route('seller.business.counts.update', $count->id), ['counted' => [$line->id => '28'], 'review' => '1'])
             ->assertRedirect()->assertSessionHas('moved');
         $page = $this->actingAs($this->shop)->get(route('seller.business.counts.show', ['count' => $count->id, 'review' => 1]))->assertOk();
-        $page->assertSee('+3', false); // books now say 25, counted 28
+        $page->assertSee('data-difference="3000"', false); // books now say 25, counted 28
 
         $this->actingAs($this->shop)->post(route('seller.business.counts.post', $count->id))->assertSessionHasNoErrors();
         BusinessContext::set($this->shop);
@@ -313,5 +313,100 @@ class RecheckCoreTest extends TestCase
         BusinessContext::set($this->shop);
         $this->assertSame(0, Doc::query()->count());
         $this->assertBooksRight();
+    }
+
+    public function test_opening_stock_adjustments_and_waste_can_be_undone_once(): void
+    {
+        $stock = app(StockService::class);
+        $stock->opening($this->tuna, 10000, 20000, today()); // 10 kg at 20.00
+        $stock->waste($this->tuna, 2000, 'Spoilt', today());
+        $waste = \App\Business\Models\StockMove::query()->where('kind', 'waste')->firstOrFail();
+
+        $this->actingAs($this->shop)->post(route('seller.business.items.undo', $waste->id))->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame(['qty' => 10000, 'value' => 2000], array_slice($this->level(), 0, 2));
+        $this->assertSame(0, $this->books->balance('stock_change'));
+
+        $this->actingAs($this->shop)->post(route('seller.business.items.undo', $waste->id))->assertSessionHasErrors('stock');
+        BusinessContext::set($this->shop);
+
+        $opening = \App\Business\Models\StockMove::query()->where('kind', 'opening')->firstOrFail();
+        $stock->undoMove($opening);
+        $this->assertSame(['qty' => 0, 'value' => 0], array_slice($this->level(), 0, 2));
+        $this->assertSame(0, $this->books->balance('owner'));
+        $this->actingAs($this->shop)->get(route('seller.business.items.show', $this->tuna->id))->assertOk()->assertSee('Undone')->assertSee('data-opening-stock', false);
+        BusinessContext::set($this->shop);
+        $this->assertBooksRight();
+    }
+
+    public function test_opening_stock_is_entered_once(): void
+    {
+        $stock = app(StockService::class);
+        $stock->opening($this->tuna, 10000, 20000, today());
+
+        $this->actingAs($this->shop)->post(route('seller.business.items.opening', $this->tuna->id), ['quantity' => '10', 'unit_cost' => '20', 'date' => today()->toDateString()])
+            ->assertSessionHasErrors('stock');
+        BusinessContext::set($this->shop);
+        $this->assertSame(10000, $this->level()['qty']);
+        $this->assertBooksRight();
+    }
+
+    public function test_a_posted_count_can_be_undone(): void
+    {
+        $stock = app(StockService::class);
+        $stock->opening($this->tuna, 30000, 20000, today());
+        $count = $stock->startCount(today());
+        $count->lines()->where('item_id', $this->tuna->id)->update(['counted' => '27.000']);
+        $stock->postCount($count);
+        $this->assertSame(27000, $this->level()['qty']);
+
+        $this->actingAs($this->shop)->post(route('seller.business.counts.undo', $count->id))->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame(['qty' => 30000, 'value' => 6000], array_slice($this->level(), 0, 2));
+        $this->assertSame('void', $count->fresh()->status);
+        $this->assertSame(0, $this->books->balance('stock_change'));
+        $this->assertBooksRight();
+    }
+
+    public function test_an_item_with_no_stock_can_be_archived_and_brought_back(): void
+    {
+        $this->actingAs($this->shop)->post(route('seller.business.items.archive', $this->tuna->id))->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertTrue((bool) Item::query()->findOrFail($this->tuna->id)->archived);
+        $count = app(StockService::class)->startCount(today());
+        $this->assertSame(0, $count->lines()->where('item_id', $this->tuna->id)->count(), 'An archived item is not in a new count');
+
+        $this->actingAs($this->shop)->post(route('seller.business.items.archive', $this->tuna->id));
+        BusinessContext::set($this->shop);
+        $this->assertFalse((bool) Item::query()->findOrFail($this->tuna->id)->archived);
+
+        app(StockService::class)->opening($this->tuna, 1000, 100, today());
+        $this->actingAs($this->shop)->post(route('seller.business.items.archive', $this->tuna->id))->assertSessionHasErrors('stock');
+    }
+
+    public function test_stock_back_from_below_zero_is_valued_at_what_came_in(): void
+    {
+        $this->actingAs($this->shop)->post(route('seller.business.items.below-zero'), ['allow' => '1'])->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertTrue((bool) Setting::current()->allow_negative_stock);
+        $stock = app(StockService::class);
+
+        // 2 kg at 5.00, 5 kg out, 3 kg in at 6.00: nothing left, and no value left either
+        $stock->opening($this->tuna, 2000, 50000, today());
+        $stock->waste($this->tuna, 5000, 'Sold off the books', today());
+        $this->docs->purchase($this->supplier, today(), [['item_id' => $this->tuna->id, 'quantity' => 3000, 'unit_price' => 600, 'gst' => false]]);
+        $this->assertSame(['qty' => 0, 'value' => 0], array_slice($this->level(), 0, 2));
+
+        // 1 kg at 10.00, 10 kg out, 11 kg in at 0.50: 2 kg worth 1.00, never below zero
+        $stock->adjust($this->tuna, 1000, 'Found', today(), 100000);
+        $stock->waste($this->tuna, 10000, 'Sold off the books', today());
+        $this->docs->purchase($this->supplier, today(), [['item_id' => $this->tuna->id, 'quantity' => 11000, 'unit_price' => 50, 'gst' => false]]);
+        $this->assertSame(['qty' => 2000, 'value' => 100, 'avg' => 5000], $this->level());
+        $this->assertBooksRight();
+    }
+
+    public function test_only_the_owner_chooses_whether_stock_may_go_below_zero(): void
+    {
+        $this->asShopStaff($this->shop, 'storekeeper')->post(route('seller.business.items.below-zero'), ['allow' => '1'])->assertForbidden();
     }
 }

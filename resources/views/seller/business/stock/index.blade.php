@@ -21,6 +21,14 @@
             </div>
         </section>
 
+        @if(auth()->id() === \App\Business\Support\BusinessContext::shopId())
+            <form method="POST" action="{{ route('seller.business.items.below-zero') }}" class="rounded-lg bg-white p-4 text-sm shadow sm:p-6" data-below-zero>
+                @csrf
+                <label class="flex min-h-11 items-start gap-2"><input type="checkbox" name="allow" value="1" @checked($settings->allow_negative_stock) class="mt-0.5 h-5 w-5 rounded border-gray-300" onchange="this.form.submit()"> <span>{{ __('Let stock go below zero (you sell before you enter what you bought). When it comes back above zero, its value is corrected.') }}</span></label>
+                <noscript><button type="submit" class="mt-2 min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Save') }}</button></noscript>
+            </form>
+        @endif
+
         <form method="GET" class="flex flex-wrap gap-2" role="search">
             <label for="stock-q" class="sr-only">{{ __('Search') }}</label>
             <input id="stock-q" name="q" value="{{ $search }}" placeholder="{{ __('Item name or code') }}" class="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-sm">

@@ -62,8 +62,11 @@ class StockLedger
             throw new BooksException('A cost cannot be below zero.');
         }
         $day = Carbon::parse($date)->startOfDay();
+        if ($key !== null && ($done = StockMove::query()->where('key', $key)->first()) !== null) {
+            return $done; // already moved (a replayed job): once only, even on a closed day
+        }
         if ($this->books->isClosed($day)) {
-            throw new BooksException('The books are closed through '.Setting::current()?->closed_through?->format('j M Y').': no stock can move on or before that day.');
+            throw new BooksException(__('The books are closed through :date: no stock can move on or before that day.', ['date' => (string) Setting::current()?->closed_through?->format('j M Y')]));
         }
 
         $move = DB::transaction(function () use ($item, $quantity, $kind, $day, $unitCost, $key, $reason, $sourceType, $sourceId, $location, $by, $value) {
@@ -122,6 +125,14 @@ class StockLedger
 
             $newQty = $totalQty + $quantity;
             $newValue = $totalValue + $value;
+            // Below zero allowed: stock coming back from below zero fills the gap at what came in, so the
+            // item is never left with value but no stock or worth less than nothing; what the gap had
+            // been valued at differs, and that difference is a stock gain or loss (a 'revalue' move)
+            $revalue = 0;
+            if ($quantity > 0 && $totalQty < 0) {
+                $revalue = self::value($newQty, $cost) - $newValue;
+                $newValue += $revalue;
+            }
             $newAverage = $newQty > 0 ? Num::divideRounded($newValue * 100000, $newQty) : ($quantity > 0 ? $cost : $average);
             $locked->forceFill([
                 'stock_qty' => Num::toDecimal($newQty, Num::QUANTITY),
@@ -130,7 +141,7 @@ class StockLedger
             ])->save();
             $level->forceFill(['quantity' => Num::toDecimal($here + $quantity, Num::QUANTITY)])->save();
 
-            return StockMove::query()->create([
+            $made = StockMove::query()->create([
                 'item_id' => $locked->getKey(),
                 'location_id' => $place->getKey(),
                 'date' => $day->toDateString(),
@@ -145,6 +156,11 @@ class StockLedger
                 'key' => $key,
                 'created_by' => $by?->getKey() ?? auth()->id(),
             ]);
+            if ($revalue !== 0) {
+                $this->revalue($made, $revalue, $by);
+            }
+
+            return $made;
         });
 
         $shop = BusinessContext::requireShopId();
@@ -159,6 +175,19 @@ class StockLedger
         }
 
         return $move;
+    }
+
+    /** A value-only move (no quantity) after stock came back from below zero, and its book entry. */
+    protected function revalue(StockMove $move, int $laari, ?User $by): void
+    {
+        StockMove::query()->create([
+            'item_id' => $move->item_id, 'location_id' => $move->location_id, 'date' => $move->date, 'kind' => 'revalue',
+            'quantity' => '0.000', 'unit_cost' => '0.0000', 'value' => Num::toDecimal($laari, Num::MONEY), 'balance_after' => $move->balance_after,
+            'reason' => __('Value corrected after stock below zero'), 'source_type' => 'stock_move', 'source_id' => $move->getKey(), 'created_by' => $by?->getKey() ?? auth()->id(),
+        ]);
+        $this->books->post($move->date, __('Value corrected after stock below zero'), $laari > 0
+            ? [['account' => 'stock', 'debit' => $laari], ['account' => 'stock_change', 'credit' => $laari]]
+            : [['account' => 'stock_change', 'debit' => -$laari], ['account' => 'stock', 'credit' => -$laari]], 'stock_move', $move->getKey(), $by);
     }
 
     /** What a quantity costs at a unit cost: thousandths × ten-thousandths → laari. */
@@ -179,7 +208,10 @@ class StockLedger
         $place = $settings?->default_location_id ? Location::query()->find($settings->default_location_id) : null;
         $place ??= Location::query()->where('archived', false)->orderBy('id')->first();
         if ($place === null) {
-            $place = Location::query()->create(['name' => 'Main store']);
+            // Two first moves at once: the settings row is the lock, and the second finds the first's place
+            $lock = Setting::query()->lockForUpdate()->first();
+            $place = Location::query()->where('archived', false)->orderBy('id')->first() ?? Location::query()->create(['name' => 'Main store']);
+            $settings = $lock ?? $settings;
         }
         if ($settings !== null && $settings->default_location_id !== $place->getKey()) {
             $settings->forceFill(['default_location_id' => $place->getKey()])->save();
@@ -197,8 +229,10 @@ class StockLedger
                 return;
             }
             if ($fresh->isLow() && $fresh->low_alerted_at === null) {
-                $fresh->forceFill(['low_alerted_at' => now()])->save();
-                User::query()->find(BusinessContext::requireShopId())?->notify(new BusinessLowStock($fresh));
+                // Claimed in one statement: two moves committing together send it once
+                if (Item::query()->whereKey($fresh->getKey())->whereNull('low_alerted_at')->update(['low_alerted_at' => now()]) === 1) {
+                    User::query()->find(BusinessContext::requireShopId())?->notify(new BusinessLowStock($fresh));
+                }
             } elseif (! $fresh->isLow() && $fresh->low_alerted_at !== null) {
                 $fresh->forceFill(['low_alerted_at' => null])->save();
             }

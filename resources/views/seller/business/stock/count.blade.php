@@ -6,7 +6,7 @@
 @section('content')
 @php
     $qty = fn ($value) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $value, 3), 3);
-    $review = request()->boolean('review') || $count->status === 'posted';
+    $review = request()->boolean('review') || in_array($count->status, ['posted', 'void'], true);
     $draft = $count->status === 'draft';
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
@@ -14,7 +14,7 @@
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
         @error('count')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror
-        <p class="text-sm text-gray-600">{{ $draft ? ($review ? __('Check the differences, then post them. Items left empty are not changed.') : __('Enter what you count. Leave an item empty to leave it as it is.')) : __('Posted :date.', ['date' => $count->posted_at?->format('j M Y H:i')]) }}</p>
+        <p class="text-sm text-gray-600">{{ $draft ? ($review ? __('Check the differences, then post them. Items left empty are not changed.') : __('Enter what you count. Leave an item empty to leave it as it is.')) : ($count->status === 'void' ? __('Posted :date, then undone.', ['date' => $count->posted_at?->format('j M Y H:i')]) : __('Posted :date.', ['date' => $count->posted_at?->format('j M Y H:i')])) }}</p>
 
         <form method="POST" action="{{ route('seller.business.counts.update', $count) }}" class="rounded-lg bg-white shadow" data-count-form>
             @csrf @method('PUT')
@@ -33,7 +33,7 @@
                 </tr></thead>
                 <tbody class="divide-y divide-gray-100">
                     @foreach($lines as $line)
-                        @php $difference = $line->counted !== null ? (float) $line->counted - (float) $line->expected : null; @endphp
+                        @php $difference = $line->counted !== null ? \App\Business\Support\Num::toInt((string) $line->counted, 3) - \App\Business\Support\Num::toInt((string) $line->expected, 3) : null; @endphp
                         <tr data-count-line="{{ $line->item_id }}">
                             <td class="px-4 py-2">{{ $line->item?->label() }} <span class="text-xs text-gray-500">{{ $line->item?->unit }}</span></td>
                             <td class="px-4 py-2 text-end">{{ $qty($line->expected) }}</td>
@@ -45,7 +45,7 @@
                                     {{ $line->counted !== null ? $qty($line->counted) : '—' }}
                                 @endif
                             </td>
-                            @if($review)<td class="px-4 py-2 text-end {{ ($difference ?? 0) < 0 ? 'text-red-700' : (($difference ?? 0) > 0 ? 'text-green-700' : 'text-gray-500') }}">{{ $difference === null ? '—' : (($difference > 0 ? '+' : '').($qty(number_format($difference, 3, '.', '')))) }}</td>@endif
+                            @if($review)<td class="px-4 py-2 text-end {{ ($difference ?? 0) < 0 ? 'text-red-700' : (($difference ?? 0) > 0 ? 'text-green-700' : 'text-gray-500') }}"><span data-difference="{{ $difference }}">{{ $difference === null ? '—' : (($difference > 0 ? '+' : '').\App\Business\Support\Num::plain($difference, 3)) }}</span></td>@endif
                         </tr>
                     @endforeach
                 </tbody>
@@ -64,6 +64,11 @@
                     <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700" onclick="return confirm(@js(__('Post the count? Your stock is set to what you counted.')))">{{ __('Post the count') }}</button>
                 </form>
             </div>
+        @endif
+        @if($count->status === 'posted')
+            <form method="POST" action="{{ route('seller.business.counts.undo', $count) }}" data-undo-count>@csrf
+                <button type="submit" class="min-h-11 rounded-lg border border-red-200 px-4 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this count? Every difference it posted goes back.')))">{{ __('Undo this count') }}</button>
+            </form>
         @endif
     </div>
 </div>

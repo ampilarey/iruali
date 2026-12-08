@@ -219,7 +219,7 @@ class StockTest extends TestCase
         $line = $count->lines->first();
         $this->actingAs($this->shop)->put(route('seller.business.counts.update', $count->getKey()), ['counted' => [$line->getKey() => '25'], 'review' => 1])
             ->assertRedirect(route('seller.business.counts.show', ['count' => $count->getKey(), 'review' => 1]));
-        $this->actingAs($this->shop)->get(route('seller.business.counts.show', ['count' => $count->getKey(), 'review' => 1]))->assertOk()->assertSee('-3');
+        $this->actingAs($this->shop)->get(route('seller.business.counts.show', ['count' => $count->getKey(), 'review' => 1]))->assertOk()->assertSee('data-difference="-3000"', false);
         $this->actingAs($this->shop)->post(route('seller.business.counts.post', $count->getKey()))->assertSessionHasNoErrors();
         $this->actingAs($this->shop)->post(route('seller.business.counts.post', $count->getKey()))->assertSessionHasErrors('count');
         $this->assertSame(25000, BusinessContext::for($this->shop, fn () => Num::toInt((string) $ice->refresh()->stock_qty, Num::QUANTITY)));

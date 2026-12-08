@@ -38,8 +38,8 @@ final class Num
             return $value * 10 ** $scale;
         }
         $text = is_float($value) ? self::floatText($value) : str_replace([',', ' '], '', trim($value));
-        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d{1,3})$/', $text, $e) && ($e[2] !== '' || ($e[3] ?? '') !== '')) {
-            $text = $e[1].self::shift($e[2], $e[3] ?? '', (int) $e[4]);
+        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d{1,3})$/', $text, $e) && $e[2].$e[3] !== '') {
+            $text = $e[1].self::shift($e[2], $e[3], (int) $e[4]);
         }
         if (! preg_match('/^([+-]?)(\d*)(?:\.(\d*))?$/', $text, $m) || ($m[2] === '' && ($m[3] ?? '') === '')) {
             throw new InvalidArgumentException("Not a number: '{$value}'");

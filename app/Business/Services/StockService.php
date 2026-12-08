@@ -2,11 +2,13 @@
 
 namespace App\Business\Services;
 
+use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\Location;
 use App\Business\Models\StockCount;
 use App\Business\Models\StockCountLine;
 use App\Business\Models\StockLevel;
+use App\Business\Models\StockMove;
 use App\Business\Support\Num;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -29,6 +31,11 @@ class StockService
             throw new BooksException('Opening stock needs a quantity above zero.');
         }
         DB::transaction(function () use ($item, $quantity, $unitCost, $date, $by) {
+            // Once per item (a double tap posts it once); undone, it can be entered again
+            Item::query()->whereKey($item->getKey())->lockForUpdate()->first();
+            if (self::hasOpening((int) $item->getKey())) {
+                throw new BooksException(__('The opening stock of :item is already in. Undo it on the item\'s page to enter it again.', ['item' => $item->name]));
+            }
             $move = $this->ledger->move($item, $quantity, 'opening', $date, $unitCost, null, __('Opening stock'), 'item', $item->getKey(), null, $by);
             $value = Num::toInt((string) $move->value, Num::MONEY);
             if ($value > 0) {
@@ -50,6 +57,79 @@ class StockService
             $move = $this->ledger->move($item, $quantity, $kind, $date, $quantity > 0 ? $unitCost : null, null, $reason, 'item', $item->getKey(), null, $by);
             $this->postDifference(Num::toInt((string) $move->value, Num::MONEY), $date, ($kind === 'waste' ? __('Waste') : __('Stock adjusted')).': '.$item->name.' ('.$reason.')', 'stock_move', $move->getKey(), $by);
         });
+    }
+
+    /** The stock-page moves that can be undone one by one (a count is undone as a whole). */
+    public const UNDOABLE = ['opening', 'adjust', 'waste'];
+
+    /** Whether an item's opening stock is in (and not undone). */
+    public static function hasOpening(int $itemId): bool
+    {
+        return StockMove::query()->where('item_id', $itemId)->where('kind', 'opening')->where(fn ($q) => $q->whereNull('key')->orWhere('key', 'not like', 'undo:%'))
+            ->get()->contains(fn (StockMove $move) => ! self::undone($move));
+    }
+
+    public static function undone(StockMove $move): bool
+    {
+        return StockMove::query()->where('key', 'undo:move:'.$move->getKey())->exists();
+    }
+
+    /**
+     * Undo opening stock, an adjustment or waste: the opposite move at the exact value, and its entry
+     * reversed (posted means fixed: never edited or deleted). Once only; not on a closed day.
+     */
+    public function undoMove(StockMove $move, ?User $by = null): void
+    {
+        if (! in_array($move->kind, self::UNDOABLE, true)) {
+            throw new BooksException(__('Only opening stock, an adjustment or waste is undone here.'));
+        }
+        DB::transaction(function () use ($move, $by) {
+            Item::query()->whereKey($move->item_id)->lockForUpdate()->first();
+            if (self::undone($move)) {
+                throw new BooksException(__('This has already been undone.'));
+            }
+            $this->reverse($move, 'undo:move:'.$move->getKey(), __('Undone: :reason', ['reason' => (string) ($move->reason ?? $move->kind)]), $by);
+        });
+    }
+
+    /** Undo a posted count as a whole: every difference it posted is reversed. */
+    public function undoCount(StockCount $count, ?User $by = null): void
+    {
+        DB::transaction(function () use ($count, $by) {
+            $locked = StockCount::query()->whereKey($count->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== 'posted') {
+                throw new BooksException(__('Only a posted count can be undone.'));
+            }
+            foreach (StockMove::query()->where('source_type', 'stock_count')->where('source_id', $locked->getKey())->where('kind', 'count')->get() as $move) {
+                $this->reverse($move, 'undo:move:'.$move->getKey(), __('Stock count undone'), $by, false);
+            }
+            if ($locked->entry_id !== null && ($entry = Entry::query()->find($locked->entry_id)) !== null) {
+                $this->books->reverse($entry, __('Stock count undone'), $by);
+            }
+            $locked->forceFill(['status' => 'void'])->save();
+        });
+    }
+
+    /**
+     * The opposite of a move at its exact value. Taking stock back out at what it came in at could
+     * leave value with no stock, or stock worth less than nothing, when some has gone out since at
+     * another average: then it goes out at its share and the difference is a stock gain or loss.
+     */
+    protected function reverse(StockMove $move, string $key, string $reason, ?User $by, bool $withEntries = true): void
+    {
+        $item = Item::query()->findOrFail($move->item_id);
+        $quantity = Num::toInt((string) $move->quantity, Num::QUANTITY);
+        $value = abs(Num::toInt((string) $move->value, Num::MONEY));
+        $back = $this->ledger->move($item, -$quantity, $move->kind, $move->date, null, $key, $reason, 'stock_move', $move->getKey(), \App\Business\Models\Location::query()->find($move->location_id), $by, $value);
+        if ($withEntries) {
+            foreach (Entry::query()->where('source_type', 'stock_move')->where('source_id', $move->getKey())->whereNull('reversed_by_id')->whereNull('reverses_id')->get() as $entry) {
+                $this->books->reverse($entry, $reason, $by);
+            }
+        }
+        $short = $quantity > 0 ? $value - abs(Num::toInt((string) $back->value, Num::MONEY)) : 0;
+        if ($short !== 0) {
+            $this->postDifference($short, $move->date, __('Stock difference on undoing'), 'stock_move', $back->getKey(), $by);
+        }
     }
 
     /** Thrown away or spoiled: always out, always a loss. */

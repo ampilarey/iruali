@@ -62,6 +62,9 @@ Route::middleware(['auth', 'role:seller', 'business:stock'])->prefix('seller/bus
     Route::put('/stock/{item}', [StockController::class, 'update'])->name('items.update')->whereNumber('item');
     Route::post('/stock/{item}/opening', [StockController::class, 'opening'])->name('items.opening')->whereNumber('item');
     Route::post('/stock/{item}/adjust', [StockController::class, 'adjust'])->name('items.adjust')->whereNumber('item');
+    Route::post('/stock/{item}/archive', [StockController::class, 'archive'])->name('items.archive')->whereNumber('item');
+    Route::post('/stock/moves/{move}/undo', [StockController::class, 'undoMove'])->name('items.undo')->whereNumber('move');
+    Route::post('/stock/below-zero', [StockController::class, 'belowZero'])->name('items.below-zero');
     Route::post('/stock/units', [StockController::class, 'storeUnit'])->name('units.store');
     Route::post('/stock/{item}/listings', [StockController::class, 'link'])->name('items.listings.store')->whereNumber('item');
     Route::post('/stock/{item}/listings/{listing}/unlink', [StockController::class, 'unlink'])->name('items.listings.destroy')->whereNumber('item')->whereNumber('listing');
@@ -70,6 +73,7 @@ Route::middleware(['auth', 'role:seller', 'business:stock'])->prefix('seller/bus
     Route::get('/stock-counts/{count}', [StockController::class, 'showCount'])->name('counts.show')->whereNumber('count');
     Route::put('/stock-counts/{count}', [StockController::class, 'saveCount'])->name('counts.update')->whereNumber('count');
     Route::post('/stock-counts/{count}/post', [StockController::class, 'postCount'])->name('counts.post')->whereNumber('count');
+    Route::post('/stock-counts/{count}/undo', [StockController::class, 'undoCount'])->name('counts.undo')->whereNumber('count');
 });
 
 // Part 4: buying

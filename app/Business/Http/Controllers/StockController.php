@@ -55,7 +55,8 @@ class StockController extends BusinessController
         return view('seller.business.stock.show', [
             'item' => $row,
             'moves' => StockMove::query()->where('item_id', $row->getKey())->orderByDesc('date')->orderByDesc('id')->paginate(30),
-            'hasOpening' => StockMove::query()->where('item_id', $row->getKey())->where('kind', 'opening')->exists(),
+            'hasOpening' => StockService::hasOpening((int) $row->getKey()),
+            'undone' => StockMove::query()->where('item_id', $row->getKey())->where('key', 'like', 'undo:move:%')->pluck('key')->map(fn (string $key) => (int) substr($key, 10))->all(),
             'listings' => \App\Business\Models\ItemListing::query()->with(['product', 'variant'])->where('item_id', $row->getKey())->get(),
             'products' => \App\Models\Product::query()->where('seller_id', $this->shop()->id)->with('variants')->orderBy('id', 'desc')->limit(200)->get(),
         ]);
@@ -216,6 +217,45 @@ class StockController extends BusinessController
         }
 
         return redirect()->route('seller.business.counts.show', $row)->with('success', trans_choice('Count posted: :count item changed.|Count posted: :count items changed.', $changed, ['count' => $changed]));
+    }
+
+    /** Archive an item no longer used (off the list and out of new counts), or bring it back. */
+    public function archive(int $item): RedirectResponse
+    {
+        $this->settings();
+        $row = Item::query()->findOrFail($item);
+        if (! $row->archived && Num::toInt((string) $row->stock_qty, Num::QUANTITY) !== 0) {
+            return back()->withErrors(['stock' => __('Only an item with no stock can be archived.')]);
+        }
+        $row->forceFill(['archived' => ! $row->archived])->save();
+
+        return back()->with('success', $row->archived ? __('Archived.') : __('Back on the list.'));
+    }
+
+    public function undoMove(Request $request, int $move, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $row = StockMove::query()->findOrFail($move);
+
+        return $this->done(fn () => $stock->undoMove($row, $request->user()), __('Undone.'));
+    }
+
+    public function undoCount(Request $request, int $count, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $row = StockCount::query()->findOrFail($count);
+
+        return $this->done(fn () => $stock->undoCount($row, $request->user()), __('The count is undone.'));
+    }
+
+    /** The owner's choice: may stock go below zero (sold before it is entered as bought)? */
+    public function belowZero(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->is($this->shop()), 403);
+        $settings = $this->settings();
+        $settings->forceFill(['allow_negative_stock' => $request->boolean('allow')])->save();
+
+        return back()->with('success', __('Saved.'));
     }
 
     protected function done(\Closure $action, string $message): RedirectResponse

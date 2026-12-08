@@ -8,7 +8,7 @@
     $qty = fn ($value) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $value, 3), 3);
     $money = fn ($value) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $value, 2) / 100);
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
-    $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a trip')];
+    $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a trip'), 'revalue' => __('Value corrected')];
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => $item->label()])
@@ -22,7 +22,10 @@
                 <div class="rounded-lg bg-gray-50 p-3"><dt class="text-xs text-gray-500">{{ __('Value') }}</dt><dd class="text-lg font-bold text-gray-900">{{ $money($item->stock_value) }}</dd></div>
                 <div class="rounded-lg bg-gray-50 p-3"><dt class="text-xs text-gray-500">{{ __('Average cost') }}</dt><dd class="text-lg font-bold text-gray-900">{{ \App\Support\Money::format((float) $item->avg_cost) }}</dd><dd class="text-xs text-gray-500">{{ __('per :unit', ['unit' => $item->unit]) }}</dd></div>
             </dl>
-            <a href="{{ route('seller.business.items.edit', $item) }}" class="mt-3 inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>
+            <div class="mt-3 flex flex-wrap gap-2">
+                <a href="{{ route('seller.business.items.edit', $item) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>
+                <form method="POST" action="{{ route('seller.business.items.archive', $item) }}">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700" data-archive>{{ $item->archived ? __('Put back on the list') : __('Archive (no longer used)') }}</button></form>
+            </div>
         </section>
 
         @if($item->tracks_stock)
@@ -103,7 +106,15 @@
                             <td class="px-4 py-2">{{ $kinds[$move->kind] ?? $move->kind }}@if($move->reason)<span class="block text-xs text-gray-500">{{ $move->reason }}</span>@endif</td>
                             <td class="px-4 py-2 text-end {{ (float) $move->quantity < 0 ? 'text-red-700' : 'text-green-700' }}">{{ (float) $move->quantity > 0 ? '+' : '' }}{{ $qty($move->quantity) }}</td>
                             <td class="px-4 py-2 text-end">{{ $money($move->value) }}</td>
-                            <td class="px-4 py-2 text-end">{{ $qty($move->balance_after) }}</td>
+                            <td class="px-4 py-2 text-end">{{ $qty($move->balance_after) }}
+                                @if(in_array($move->kind, \App\Business\Services\StockService::UNDOABLE, true) && ! str_starts_with((string) $move->key, 'undo:'))
+                                    @if(in_array($move->id, $undone, true))
+                                        <span class="block text-xs text-gray-500">{{ __('Undone') }}</span>
+                                    @else
+                                        <form method="POST" action="{{ route('seller.business.items.undo', $move->id) }}" class="inline" data-undo-move="{{ $move->id }}">@csrf<button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this? The stock and the books go back.')))">{{ __('Undo') }}</button></form>
+                                    @endif
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="px-4 py-3 text-gray-500">{{ __('No stock has moved yet.') }}</td></tr>

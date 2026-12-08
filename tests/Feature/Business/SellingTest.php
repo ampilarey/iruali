@@ -65,7 +65,7 @@ class SellingTest extends TestCase
         $this->tuna = Item::query()->create(['name' => 'Yellowfin tuna', 'unit' => 'kg', 'kind' => 'goods', 'sale_price' => '95.00']);
         // 100 kg at 40.00, then 100 kg at 60.00: an average of 50.00
         app(StockService::class)->opening($this->tuna, 100000, 400000, today());
-        app(StockService::class)->opening($this->tuna, 100000, 600000, today());
+        app(StockService::class)->adjust($this->tuna, 100000, 'Second lot', today(), 600000); // opening stock goes in once
     }
 
     protected function tearDown(): void
@@ -129,7 +129,7 @@ class SellingTest extends TestCase
     {
         $doc = $this->sell();
         // A purchase after the sale changes the average; the void still brings back 1,000.00
-        app(StockService::class)->opening($this->tuna, 20000, 1000000, today());
+        app(StockService::class)->adjust($this->tuna, 20000, 'Found', today(), 1000000);
         $this->docs->void($doc, 'Customer cancelled');
         $this->assertSame(220000, Num::toInt((string) $this->tuna->refresh()->stock_qty, Num::QUANTITY));
         $this->assertSame(400000 + 600000 + 200000, Num::toInt((string) $this->tuna->stock_value, Num::MONEY));

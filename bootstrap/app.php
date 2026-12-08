@@ -63,6 +63,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Count every reported exception in error_events and alert on payment errors (app/Support/ErrorTracker.php)
         $exceptions->report(fn (\Throwable $e) => \App\Support\ErrorTracker::record($e));
+        // Business tools: anything the books refuse that a page did not catch (a number too large, say)
+        // goes back to the form with its message instead of an error page
+        $exceptions->render(function (\App\Business\Services\BooksException $e, \Illuminate\Http\Request $request) {
+            return $request->is('seller/business/*') && ! $request->expectsJson() && ! $request->isMethod('GET')
+                ? back()->withInput()->withErrors(['books' => $e->getMessage()])
+                : null;
+        });
         // Error pages (404, 403, 500...) in the visitor's language, also where no route matched; null = render as usual
         $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
             \App\Http\Middleware\SetLocale::forErrorPage($request);

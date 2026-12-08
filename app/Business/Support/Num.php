@@ -2,6 +2,7 @@
 
 namespace App\Business\Support;
 
+use App\Business\Services\BooksException;
 use InvalidArgumentException;
 
 /**
@@ -18,11 +19,15 @@ final class Num
 
     public const COST = 4;
 
+    /** The largest money value a decimal(14,2) column holds, in laari. */
+    public const MAX_MONEY = 99_999_999_999_999;
+
     /**
      * A decimal value as a whole number of its smallest unit: toInt('12.345', 3) is 12345,
      * toInt('-0.5', 2) is -50. More decimals than $scale are rounded half away from zero. A float is
      * accepted (and read through its shortest exact text), but text from the database or a form is
-     * what this is for.
+     * what this is for. Exponent text ('1e2', which a number field and Laravel's "numeric" rule
+     * accept) is read exactly; a number too large for its column is refused (BooksException).
      */
     public static function toInt(string|int|float|null $value, int $scale): int
     {
@@ -33,10 +38,16 @@ final class Num
             return $value * 10 ** $scale;
         }
         $text = is_float($value) ? self::floatText($value) : str_replace([',', ' '], '', trim($value));
+        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?[eE]([+-]?\d{1,3})$/', $text, $e) && ($e[2] !== '' || ($e[3] ?? '') !== '')) {
+            $text = $e[1].self::shift($e[2], $e[3] ?? '', (int) $e[4]);
+        }
         if (! preg_match('/^([+-]?)(\d*)(?:\.(\d*))?$/', $text, $m) || ($m[2] === '' && ($m[3] ?? '') === '')) {
             throw new InvalidArgumentException("Not a number: '{$value}'");
         }
-        $whole = $m[2] === '' ? '0' : $m[2];
+        $whole = ltrim($m[2], '0') === '' ? '0' : ltrim($m[2], '0');
+        if (strlen($whole) + $scale > 17) {
+            throw new BooksException(__('That number is too large.'));
+        }
         $fraction = $m[3] ?? '';
         $kept = str_pad(substr($fraction, 0, $scale), $scale, '0');
         $int = (int) ($whole.$kept);
@@ -46,6 +57,31 @@ final class Num
         }
 
         return $m[1] === '-' ? -$int : $int;
+    }
+
+    /** Digits with the decimal point moved $by places (to the right when above zero): shift('1', '5', 2) is '150'. */
+    private static function shift(string $whole, string $fraction, int $by): string
+    {
+        $digits = $whole.$fraction;
+        $point = strlen($whole) + $by;
+        if ($point <= 0) {
+            return '0.'.str_repeat('0', -$point).$digits;
+        }
+        if ($point >= strlen($digits)) {
+            return $digits.str_repeat('0', min($point - strlen($digits), 30));
+        }
+
+        return substr($digits, 0, $point).'.'.substr($digits, $point);
+    }
+
+    /** $a × $b, refused when it does not fit an integer (BooksException), instead of turning into a float. */
+    public static function multiply(int $a, int $b): int
+    {
+        if ($a !== 0 && abs($b) > intdiv(PHP_INT_MAX, abs($a))) {
+            throw new BooksException(__('That number is too large.'));
+        }
+
+        return $a * $b;
     }
 
     /** A whole number of the smallest unit back as decimal text: toDecimal(12345, 3) is '12.345'. */
@@ -71,7 +107,12 @@ final class Num
      */
     public static function lineTotal(int $priceLaari, int $quantityMilli): int
     {
-        return self::divideRounded($priceLaari * $quantityMilli, 1000);
+        $total = self::divideRounded(self::multiply($priceLaari, $quantityMilli), 1000);
+        if (abs($total) > self::MAX_MONEY) {
+            throw new BooksException(__('That number is too large.'));
+        }
+
+        return $total;
     }
 
     /** $numerator / $denominator rounded half away from zero, in integers. */

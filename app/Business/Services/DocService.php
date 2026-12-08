@@ -341,6 +341,9 @@ class DocService
         if ($out === []) {
             throw new BooksException(__('Add at least one line.'));
         }
+        if ($subtotal + $gst > Num::MAX_MONEY) {
+            throw new BooksException(__('That number is too large.'));
+        }
         if ($subtotal + $gst <= 0) {
             throw new BooksException(__('The total must be above zero.'));
         }

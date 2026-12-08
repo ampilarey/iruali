@@ -164,7 +164,12 @@ class StockLedger
     /** What a quantity costs at a unit cost: thousandths × ten-thousandths → laari. */
     public static function value(int $quantity, int $unitCost): int
     {
-        return Num::divideRounded($quantity * $unitCost, 100000);
+        $value = Num::divideRounded(Num::multiply($quantity, $unitCost), 100000);
+        if (abs($value) > Num::MAX_MONEY) {
+            throw new BooksException(__('That number is too large.'));
+        }
+
+        return $value;
     }
 
     /** The shop's place for stock: its first one, made ("Main store") when it has none. */

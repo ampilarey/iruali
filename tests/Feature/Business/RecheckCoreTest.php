@@ -291,4 +291,27 @@ class RecheckCoreTest extends TestCase
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Aminath%')->exists());
     }
+
+    public function test_numbers_in_exponent_form_or_too_large_give_a_form_error_not_a_server_error(): void
+    {
+        app(StockService::class)->opening($this->tuna, 10000, 10000, today());
+
+        $this->actingAs($this->shop)->post(route('seller.business.items.adjust', $this->tuna->id), ['direction' => 'remove', 'quantity' => '1e0', 'reason' => 'Spoilt', 'date' => today()->toDateString()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame(9000, $this->level()['qty'], '1e0 is read as 1');
+
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.store'), [
+            'party_id' => $this->supplier->id, 'date' => today()->toDateString(),
+            'lines' => [['description' => 'Everything', 'quantity' => '99999999', 'unit_price' => '99999999']],
+        ])->assertRedirect()->assertSessionHasErrors();
+        BusinessContext::set($this->shop);
+
+        $big = Item::query()->create(['name' => 'Gold', 'unit' => 'kg', 'kind' => 'stock']);
+        $this->actingAs($this->shop)->post(route('seller.business.items.opening', $big->id), ['quantity' => '1000000', 'unit_cost' => '20000000', 'date' => today()->toDateString()])
+            ->assertRedirect()->assertSessionHasErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame(0, Doc::query()->count());
+        $this->assertBooksRight();
+    }
 }

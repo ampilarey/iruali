@@ -194,17 +194,20 @@ class Books
 
     /**
      * A person's statement between two days: the balance brought forward, each line with the balance
-     * after it, and the balance at the end, all in laari.
+     * after it, and the balance at the end, all in laari. With $accounts (keys, e.g. ['payable']), only
+     * the person's lines in those accounts: what a staff role may see of them.
      *
+     * @param  list<string>  $accounts
      * @return array{opening: int, rows: list<array{date: Carbon, description: string, debit: int, credit: int, balance: int}>, closing: int}
      */
-    public function statement(Party $party, CarbonInterface|string $from, CarbonInterface|string $to): array
+    public function statement(Party $party, CarbonInterface|string $from, CarbonInterface|string $to, array $accounts = []): array
     {
         $fromDay = Carbon::parse($from)->startOfDay();
         $toDay = Carbon::parse($to)->startOfDay();
-        $balance = $opening = $this->partyBalance($party, $fromDay->copy()->subDay());
+        $ids = array_map(fn (string $key) => $this->account($key)->getKey(), $accounts);
+        $balance = $opening = $this->sum(EntryLine::query()->where('party_id', $party->getKey())->when($ids !== [], fn ($q) => $q->whereIn('account_id', $ids)), null, $fromDay->copy()->subDay());
 
-        $lines = EntryLine::query()->where('party_id', $party->getKey())
+        $lines = EntryLine::query()->where('party_id', $party->getKey())->when($ids !== [], fn ($q) => $q->whereIn('biz_entry_lines.account_id', $ids))
             ->join('biz_entries', 'biz_entries.id', '=', 'biz_entry_lines.entry_id')
             // whereDate: compares the day alone, whatever the database stores with it
             ->whereDate('biz_entries.date', '>=', $fromDay->toDateString())->whereDate('biz_entries.date', '<=', $toDay->toDateString())

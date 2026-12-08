@@ -118,6 +118,8 @@ class StockController extends BusinessController
     public function opening(Request $request, int $item, StockService $stock): RedirectResponse
     {
         $this->settings();
+        // Opening stock is booked against the owner's money: the owner's or a manager's (part 11)
+        abort_unless(PeopleController::maySetOpenings(), 403);
         $row = Item::query()->findOrFail($item);
         $data = $request->validate([
             'quantity' => ['required', 'numeric', 'gt:0', 'max:99999999'],

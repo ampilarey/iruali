@@ -21,8 +21,11 @@
                 <legend class="block text-sm font-medium text-gray-700">{{ __('This is a') }}</legend>
                 <div class="mt-1 flex flex-wrap gap-2">
                     @foreach(['is_supplier' => __('Supplier'), 'is_customer' => __('Customer'), 'is_worker' => __('Worker')] as $flag => $label)
+                        {{-- A buyer adds suppliers and sales add customers (always ticked); neither adds a worker --}}
+                        @continue(($only ?? null) !== null && $flag === 'is_worker')
+                        @php $fixed = ($only ?? null) !== null && $flag === 'is_'.$only; @endphp
                         <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3">
-                            <input type="checkbox" name="{{ $flag }}" value="1" @checked(old($flag, $party->getAttribute($flag))) class="h-5 w-5 rounded border-gray-300 text-primary-600">
+                            <input type="checkbox" name="{{ $flag }}" value="1" @checked($fixed || old($flag, $party->getAttribute($flag))) @disabled($fixed) class="h-5 w-5 rounded border-gray-300 text-primary-600">
                             <span class="text-sm">{{ $label }}</span>
                         </label>
                     @endforeach

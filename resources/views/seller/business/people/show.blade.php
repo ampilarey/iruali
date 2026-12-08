@@ -32,10 +32,17 @@
                 </div>
             </div>
             <div class="mt-3 flex flex-wrap gap-2">
-                <a href="{{ route('seller.business.people.edit', $party) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>
-                <form method="POST" action="{{ route('seller.business.people.archive', $party) }}">@csrf
-                    <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ $party->archived ? __('Bring back') : __('Archive') }}</button>
-                </form>
+                @if(\App\Support\CurrentShop::can('seller.business.people.edit'))
+                    <a href="{{ route('seller.business.people.edit', $party) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>
+                @endif
+                @if(\App\Support\CurrentShop::can('seller.business.people.archive'))
+                    <form method="POST" action="{{ route('seller.business.people.archive', $party) }}">@csrf
+                        <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ $party->archived ? __('Bring back') : __('Archive') }}</button>
+                    </form>
+                @endif
+                @if($only === null && \App\Support\CurrentShop::can('seller.business.workers.show') && \App\Business\Billing\BusinessAccess::readable(\App\Support\CurrentShop::get(), 'staff') && $party->is_worker)
+                    <a href="{{ route('seller.business.workers.show', $party) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Pay and statement') }}</a>
+                @endif
             </div>
             @if($party->notes)<p class="mt-3 whitespace-pre-line text-sm text-gray-700">{{ $party->notes }}</p>@endif
         </section>
@@ -58,6 +65,7 @@
             <p class="px-4 pb-3 text-xs text-gray-500 sm:px-6">{{ __('The link opens this statement without signing in, for 30 days.') }}</p>
         </section>
 
+        @if(\App\Support\CurrentShop::can('seller.business.people.account-link'))
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-account-link>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Their own iruali account') }}</h2>
             @if($party->user_id)
@@ -68,7 +76,11 @@
                 <form method="POST" action="{{ route('seller.business.people.account-link', $party) }}" class="mt-2">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Make the link') }}</button></form>
             @endif
         </section>
+        @endif
 
+        {{-- Opening balances are booked against the owner's money: entered and undone by the owner or a manager --}}
+        @php $canOpen = \App\Business\Http\Controllers\PeopleController::maySetOpenings(); @endphp
+        @if($only === null)
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-opening>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Opening balance') }}</h2>
             <p class="mt-1 text-sm text-gray-600">{{ __('What was owed before you started Business tools.') }}</p>
@@ -76,13 +88,14 @@
                 @php $line = $opening->lines->first(fn ($l) => $l->party_id === $party->id); $owes = $line && (float) $line->debit > 0; $amount = $line ? \App\Business\Support\Num::toInt((string) ($owes ? $line->debit : $line->credit), 2) : 0; @endphp
                 <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm" data-opening-entry="{{ $opening->id }}">
                     <span>{{ $opening->date->format('j M Y') }}: {{ $owes ? __('they owed you :amount', ['amount' => $money($amount)]) : __('you owed them :amount', ['amount' => $money($amount)]) }}@if($opening->reversed_by_id) · {{ __('undone') }}@endif</span>
-                    @unless($opening->reversed_by_id)
+                    @if(! $opening->reversed_by_id && $canOpen)
                         <form method="POST" action="{{ route('seller.business.people.opening.undo', [$party, $opening->id]) }}">@csrf
                             <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">{{ __('Undo') }}</button>
                         </form>
-                    @endunless
+                    @endif
                 </div>
             @endforeach
+            @if($canOpen)
             <form method="POST" action="{{ route('seller.business.people.opening', $party) }}" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 @csrf
                 <div><label for="direction" class="block text-sm font-medium text-gray-700">{{ __('Who owed whom') }}</label>
@@ -97,7 +110,9 @@
                 @error('amount')<p class="text-sm text-red-600 sm:col-span-3">{{ $message }}</p>@enderror
                 <div class="sm:col-span-3"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save opening balance') }}</button></div>
             </form>
+            @endif
         </section>
+        @endif
     </div>
 </div>
 <script @nonce>

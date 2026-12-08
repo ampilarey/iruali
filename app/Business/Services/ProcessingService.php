@@ -14,13 +14,15 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Processing (docs/BUSINESS_TOOLS_BUILD.md, part 9): a batch issues its inputs and receives its outputs
- * in one transaction. The cost of what went in is spread over what came out by weight, or by a share
- * set per output, to the laari (largest remainder); waste carries no cost. The stock's value does not
- * change, so no book entry is needed. A void puts both sides back at the values they moved at.
+ * in one transaction. The cost of what went in (the value its stock moves took out, with their sign) is
+ * spread over what came out by weight, or by a share set per output, to the laari (largest remainder);
+ * waste carries no cost. "By weight" adds quantities, so it needs the outputs in one unit. The stock's
+ * value does not change, so no book entry is needed. A void takes the outputs back out first, then puts
+ * the inputs back, each at exactly the value it moved at.
  */
 class ProcessingService
 {
-    public function __construct(protected StockLedger $ledger) {}
+    public function __construct(protected StockLedger $ledger, protected Books $books) {}
 
     /**
      * @param  list<array{item: Item, quantity: int}>  $inputs  quantities in thousandths
@@ -38,11 +40,17 @@ class ProcessingService
             }
         }
         $method = $method === 'share' ? 'share' : 'weight';
+        if ($method === 'weight' && count(array_unique(array_map(fn (array $o) => (string) $o['item']->unit, $outputs))) > 1) {
+            throw new BooksException(__('What came out is in different units, so it cannot be weighed together: spread the cost by share instead.'));
+        }
         $weights = array_map(fn (array $o) => $method === 'share' ? Num::toInt((string) ($o['share'] ?? '0'), Num::MONEY) : $o['quantity'], $outputs);
         if (array_sum($weights) <= 0 || min($weights) < 0) {
             throw new BooksException(__('Give each output a share of the cost (the shares cannot all be zero).'));
         }
         $day = Carbon::parse($date)->startOfDay();
+        if ($this->books->isClosed($day)) {
+            throw new BooksException(__('The books are closed for that day: nothing can be entered on or before it.'));
+        }
 
         return DB::transaction(function () use ($day, $inputs, $outputs, $waste, $method, $note, $by, $weights) {
             $batch = Batch::query()->create(['date' => $day->toDateString(), 'method' => $method, 'note' => $note !== null ? mb_substr($note, 0, 300) : null, 'created_by' => $by?->getKey() ?? auth()->id()]);
@@ -50,14 +58,20 @@ class ProcessingService
             foreach ($inputs as $line) {
                 $row = $batch->lines()->create(['direction' => 'in', 'item_id' => $line['item']->getKey(), 'quantity' => Num::toDecimal($line['quantity'], Num::QUANTITY)]);
                 $move = $this->ledger->move($line['item'], -$line['quantity'], 'process_out', $day, null, 'batch:'.$batch->getKey().':'.$row->getKey(), __('Batch #:id', ['id' => $batch->getKey()]), 'batch', $batch->getKey(), null, $by);
-                $this->keep($row, $move);
-                $value += abs(Num::toInt((string) $move->value, Num::MONEY));
+                // What it took out of the stock's value. Below zero only when the item's stock is worth less
+                // than nothing (stock below zero received again at a lower cost): that would make value from nothing
+                $taken = -Num::toInt((string) $move->value, Num::MONEY);
+                if ($taken < 0) {
+                    throw new BooksException(__('The stock of :item is worth less than nothing, so it cannot be processed. Count it or correct its cost first.', ['item' => $line['item']->name]));
+                }
+                $this->keep($row, $move, $taken);
+                $value += $taken;
             }
             $parts = Num::split($value, $weights);
             foreach ($outputs as $i => $line) {
                 $row = $batch->lines()->create(['direction' => 'out', 'item_id' => $line['item']->getKey(), 'quantity' => Num::toDecimal($line['quantity'], Num::QUANTITY), 'share' => $method === 'share' ? ($line['share'] ?? null) : null]);
                 $move = $this->ledger->move($line['item'], $line['quantity'], 'process_in', $day, null, 'batch:'.$batch->getKey().':'.$row->getKey(), __('Batch #:id', ['id' => $batch->getKey()]), 'batch', $batch->getKey(), null, $by, $parts[$i]);
-                $this->keep($row, $move);
+                $this->keep($row, $move, Num::toInt((string) $move->value, Num::MONEY));
             }
             foreach ($waste as $line) {
                 if ($line['quantity'] > 0) {
@@ -69,7 +83,7 @@ class ProcessingService
         });
     }
 
-    /** Undo a batch: the outputs go back out and the inputs come back, each at the value it moved at. */
+    /** Undo a batch: the outputs go back out first, then the inputs come back, each at exactly the value it moved at. */
     public function void(Batch $batch, ?User $by = null): void
     {
         DB::transaction(function () use ($batch, $by) {
@@ -77,30 +91,47 @@ class ProcessingService
             if ($locked === null || $locked->status !== 'posted') {
                 throw new BooksException(__('This batch has already been undone.'));
             }
-            foreach ($locked->lines()->whereNotNull('stock_move_id')->orderByRaw("direction = 'in'")->get() as $line) {
+            if ($this->books->isClosed($locked->date)) {
+                throw new BooksException(__('The books are closed for that day: it cannot be undone.'));
+            }
+            $lines = $locked->lines()->reorder()->whereNotNull('stock_move_id')->orderByRaw("CASE WHEN direction = 'out' THEN 0 ELSE 1 END")->orderBy('id')->get();
+            foreach ($lines as $line) {
                 $move = StockMove::query()->find($line->stock_move_id);
                 $item = Item::query()->find($line->item_id);
                 if ($move === null || $item === null) {
                     continue;
                 }
-                $this->ledger->move($item, -Num::toInt((string) $move->quantity, Num::QUANTITY), $move->kind, $locked->date, null, 'void:batch:'.$locked->getKey().':'.$line->getKey(), __('Batch #:id undone', ['id' => $locked->getKey()]), 'batch', $locked->getKey(), null, $by, abs(Num::toInt((string) $move->value, Num::MONEY)));
+                // The opposite move at the same value: an output (in at v) goes out at v; an input (out at -v) comes back at v
+                $quantity = Num::toInt((string) $move->quantity, Num::QUANTITY);
+                $exact = $quantity > 0 ? Num::toInt((string) $move->value, Num::MONEY) : -Num::toInt((string) $move->value, Num::MONEY);
+                if ($exact < 0) {
+                    throw new BooksException(__('This batch cannot be undone exactly. Correct the stock with a count instead.'));
+                }
+                $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:batch:'.$locked->getKey().':'.$line->getKey(), __('Batch #:id undone', ['id' => $locked->getKey()]), 'batch', $locked->getKey(), null, $by, $exact);
             }
             $locked->forceFill(['status' => 'void', 'voided_at' => now()])->save();
         });
     }
 
-    /** Weight out over weight in, as a percentage with one decimal (null when nothing went in). */
+    /**
+     * Weight out over weight in, as a percentage with one decimal: only when everything in and out is in
+     * one unit (kg and g never add up); null otherwise or when nothing went in.
+     */
     public static function yield(Batch $batch): ?float
     {
+        $lines = $batch->lines->whereIn('direction', ['in', 'out']);
+        if ($lines->map(fn (BatchLine $l) => (string) $l->item?->unit)->unique()->count() !== 1) {
+            return null;
+        }
         $in = $batch->lines->where('direction', 'in')->sum(fn (BatchLine $l) => Num::toInt((string) $l->quantity, Num::QUANTITY));
         $out = $batch->lines->where('direction', 'out')->sum(fn (BatchLine $l) => Num::toInt((string) $l->quantity, Num::QUANTITY));
 
         return $in > 0 ? round($out * 100 / $in, 1) : null;
     }
 
-    protected function keep(BatchLine $row, StockMove $move): void
+    /** The line keeps its stock move and the value it carried (zero or more: taken out, or received). */
+    protected function keep(BatchLine $row, StockMove $move, int $value): void
     {
-        $value = abs(Num::toInt((string) $move->value, Num::MONEY));
         $quantity = abs(Num::toInt((string) $move->quantity, Num::QUANTITY));
         $row->forceFill(['stock_move_id' => $move->getKey(), 'value' => Num::toDecimal($value, Num::MONEY), 'unit_cost' => Num::toDecimal($quantity > 0 ? Num::divideRounded($value * 100000, $quantity) : 0, Num::COST)])->save();
     }

@@ -320,7 +320,9 @@ class WorkersAndRolesTest extends TestCase
         $entryUndo = route('seller.business.workers.entries.undo', [$this->worker->id, $entry->id]);
         $paymentUndo = route('seller.business.workers.payments.void', [$this->worker->id, $payment->id]);
 
-        $this->actingAs($this->shop)->get(route('seller.business.workers.index'))->assertOk()->assertSee(route('seller.business.workers.show', $this->worker->id));
+        // The wages and pay forms let the date be chosen (it was a hidden "today")
+        $this->actingAs($this->shop)->get(route('seller.business.workers.index'))->assertOk()->assertSee(route('seller.business.workers.show', $this->worker->id))
+            ->assertSee('name="date" type="date"', false)->assertDontSee('type="hidden" name="date"', false);
         $this->actingAs($this->shop)->get(route('seller.business.workers.show', $this->worker->id))->assertOk()
             ->assertSee('Wages: Hassan (February)')->assertSee('action="'.$entryUndo.'"', false)->assertSee('action="'.$paymentUndo.'"', false);
 

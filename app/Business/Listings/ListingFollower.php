@@ -44,6 +44,32 @@ class ListingFollower
         }
     }
 
+    /** Stock that arrived went to a waiting pre-order line: the item follows for those units. */
+    public static function preorderAllocated(OrderItem $item, int $quantity): void
+    {
+        try {
+            if ($quantity > 0) {
+                self::queue($item, 'out', $quantity, 'order-item:'.$item->id.':pre:'.(int) $item->preorder_allocated_quantity);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** A payout was paid: what iruali owed the shop for its online sales of linked listings is cleared. */
+    public static function payoutPaid(\App\Models\SellerPayout $payout): void
+    {
+        try {
+            $shop = $payout->seller;
+            if ($shop !== null && BusinessAccess::on($shop, 'stock')
+                && BusinessContext::for($shop, fn () => ItemListing::query()->exists())) {
+                \App\Business\Jobs\ClearOnlineSales::dispatch((int) $payout->id)->afterCommit();
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     protected static function queue(OrderItem $item, string $direction, int $quantity, string $key): void
     {
         $shop = $item->product?->seller;

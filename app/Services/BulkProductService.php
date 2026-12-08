@@ -123,8 +123,15 @@ class BulkProductService
 
     protected function setStock(Product $product, int $stock): void
     {
+        // A listing that follows a Business tools stock item is set only there (part 10)
+        if (StockEdits::linked((int) $product->id)) {
+            return;
+        }
         if ($product->has_variants) {
             foreach ($product->variants()->where('is_active', true)->get() as $variant) {
+                if (StockEdits::linked((int) $product->id, (int) $variant->id)) {
+                    continue;
+                }
                 $variant->update(['stock_quantity' => $stock]);
             }
             $product->syncStockFromVariants();

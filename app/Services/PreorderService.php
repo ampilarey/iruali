@@ -706,6 +706,8 @@ class PreorderService
                     $touchedOrders[(int) $item->order_id] = true;
                 }
                 $item->save();
+                // A linked listing's Business tools item follows these units (queued, after commit; never stops this)
+                \App\Business\Listings\ListingFollower::preorderAllocated($item, $give);
             }
 
             // A part with nothing left waiting follows the normal flow (it can be sent now)

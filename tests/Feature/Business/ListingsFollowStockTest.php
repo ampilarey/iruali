@@ -103,7 +103,8 @@ class ListingsFollowStockTest extends TestCase
         $this->assertSame(3, $this->pack->fresh()->stock_quantity);
         BusinessContext::for($this->shop, function () {
             $iruali = Party::query()->where('name', 'iruali (online sales)')->firstOrFail();
-            $this->assertSame(24000, app(Books::class)->partyBalance($iruali)); // 2 × 120.00, owed by iruali until the payout
+            // 2 × 120.00 less iruali's commission, owed by iruali until the payout; the commission is the shop's expense
+            $this->assertSame(24000 - app(Books::class)->balance('expense.iruali'), app(Books::class)->partyBalance($iruali));
             $this->assertSame(16000, app(Books::class)->balance('cogs')); // 4 kg at 40.00
             $this->assertSame([], app(BooksCheck::class)->problems());
         });
@@ -192,5 +193,46 @@ class ListingsFollowStockTest extends TestCase
         $this->assertSame(7, $stranger->fresh()->stock_quantity);
         $this->artisan('business:listings-check')->assertSuccessful();
         $this->actingAs($this->shop)->get(route('seller.stock'))->assertOk()->assertSee('data-follows-item', false)->assertSee('Set by Business tools stock');
+    }
+
+    public function test_commission_is_an_expense_and_a_paid_payout_clears_what_iruali_owes(): void
+    {
+        $this->shop->forceFill(['commission_rate' => 10])->save();
+        $order = $this->order(1);
+        $part = \App\Models\SellerOrder::query()->where('order_id', $order->id)->sole();
+        $commission = Num::toInt((string) $part->commission_amount, Num::MONEY);
+        $this->assertGreaterThan(0, $commission);
+        $iruali = BusinessContext::for($this->shop, fn () => Party::query()->where('name', 'iruali (online sales)')->firstOrFail());
+        BusinessContext::for($this->shop, function () use ($iruali, $commission) {
+            $this->assertSame($commission, app(Books::class)->balance('expense.iruali'));
+            $this->assertSame(12000 - $commission, app(Books::class)->partyBalance($iruali));
+        });
+
+        $payout = \App\Models\SellerPayout::create(['seller_id' => $this->shop->id, 'amount' => 100, 'status' => 'paid', 'paid_at' => now()]);
+        $part->forceFill(['payout_id' => $payout->id])->save();
+        \App\Business\Listings\ListingFollower::payoutPaid($payout);
+        \App\Business\Listings\ListingFollower::payoutPaid($payout); // once only
+        BusinessContext::for($this->shop, function () use ($iruali) {
+            $this->assertSame(0, app(Books::class)->partyBalance($iruali));
+            $this->assertSame(1, \App\Business\Models\Payment::query()->where('reference', 'like', 'Payout #%')->count());
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_pre_order_stock_follows_and_bulk_edit_and_csv_leave_a_linked_listing_alone(): void
+    {
+        $order = $this->order(1);
+        $line = $order->items()->firstOrFail();
+        $line->forceFill(['is_preorder' => true, 'preorder_allocated_quantity' => 1])->save();
+        \App\Business\Listings\ListingFollower::preorderAllocated($line, 1);
+        $this->assertSame(10001 - 4000, $this->level()); // 2 kg at checkout, 2 kg for the pre-order units
+        // Back for all of it: at the cost it left at
+        \App\Business\Listings\ListingFollower::putBack($line, 2, 'cancel');
+        $this->assertSame(10001, $this->level());
+        BusinessContext::for($this->shop, fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
+
+        $before = $this->pack->fresh()->stock_quantity;
+        app(\App\Services\BulkProductService::class)->apply(collect([$this->pack->fresh()]), 'stock_set', 99);
+        $this->assertSame($before, $this->pack->fresh()->stock_quantity);
     }
 }

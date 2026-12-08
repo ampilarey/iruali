@@ -61,19 +61,30 @@ class FollowListingStock implements ShouldQueue
                         $lines[] = ['account' => 'cogs', 'debit' => $cost];
                         $lines[] = ['account' => 'stock', 'credit' => $cost];
                     }
+                    // iruali's commission on the line (its share of the shop part's commission) is the shop's expense
+                    $commission = $this->commission($line, $price);
+                    if ($commission > 0) {
+                        $lines[] = ['account' => 'expense.iruali', 'debit' => $commission];
+                        $lines[] = ['account' => 'receivable', 'party' => $iruali, 'credit' => $commission];
+                    }
                     if ($price > 0 || $cost > 0) {
                         $books->post(today(), $label, array_values(array_filter($lines, fn ($l) => ($l['debit'] ?? $l['credit'] ?? 0) > 0)), 'order_item', $line->id);
                     }
 
                     return;
                 }
-                // Back: at the cost these units left at (their share of the line's issue)
-                $out = StockMove::query()->where('key', 'order-item:'.$line->id.':out')->first();
-                $outQty = $out ? abs(Num::toInt((string) $out->quantity, Num::QUANTITY)) : 0;
-                $cost = $out && $outQty > 0 ? Num::divideRounded(abs(Num::toInt((string) $out->value, Num::MONEY)) * min($quantity, $outQty), $outQty) : null;
+                // Back: at the cost these units left at (their share of what the line issued, at checkout or as pre-order stock)
+                $outs = StockMove::query()->where('source_type', 'order_item')->where('source_id', $line->id)->where('quantity', '<', 0)->get();
+                $outQty = abs($outs->sum(fn ($m) => Num::toInt((string) $m->quantity, Num::QUANTITY)));
+                $outValue = abs($outs->sum(fn ($m) => Num::toInt((string) $m->value, Num::MONEY)));
+                $cost = $outQty > 0 ? Num::divideRounded($outValue * min($quantity, $outQty), $outQty) : null;
                 $ledger->move($listing->item, $quantity, 'receipt', today(), null, $this->key, $label, 'order_item', $line->id, null, null, $cost);
                 $cost ??= 0;
-                $lines = [['account' => 'sales', 'debit' => $price], ['account' => 'receivable', 'party' => $iruali, 'credit' => $price]];
+                $commission = $this->commission($line, $price);
+                $lines = [['account' => 'sales', 'debit' => $price], ['account' => 'receivable', 'party' => $iruali, 'credit' => $price - $commission]];
+                if ($commission > 0) {
+                    $lines[] = ['account' => 'expense.iruali', 'credit' => $commission];
+                }
                 if ($cost > 0) {
                     $lines[] = ['account' => 'stock', 'debit' => $cost];
                     $lines[] = ['account' => 'cogs', 'credit' => $cost];
@@ -83,5 +94,15 @@ class FollowListingStock implements ShouldQueue
                 }
             });
         });
+    }
+
+    /** iruali's commission on these units: the shop part's commission shared by the line's price, in laari. */
+    protected function commission(OrderItem $line, int $price): int
+    {
+        $part = \App\Models\SellerOrder::query()->where('order_id', $line->order_id)->where('seller_id', $line->product?->seller_id)->first();
+        $commission = Num::toInt((string) ($part->commission_amount ?? '0'), Num::MONEY);
+        $subtotal = Num::toInt((string) ($part->subtotal ?? '0'), Num::MONEY);
+
+        return $commission > 0 && $subtotal > 0 ? min($price, Num::divideRounded($commission * $price, $subtotal)) : 0;
     }
 }

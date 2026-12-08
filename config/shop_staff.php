@@ -103,7 +103,7 @@ return [
             'seller.business.home', 'seller.business.dashboard',
             'seller.business.money.*', 'seller.business.expenses.*', 'seller.business.reports.*',
             'seller.business.workers.*',
-            'seller.business.books',
+            'seller.business.books', 'seller.business.export',
             'seller.business.people.index', 'seller.business.people.show', 'seller.business.people.statement',
             'seller.business.items.index', 'seller.business.items.show', 'seller.business.counts.index', 'seller.business.counts.show',
             'seller.business.purchases.index', 'seller.business.purchases.show', 'seller.business.owe',

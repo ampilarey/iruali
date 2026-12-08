@@ -28,7 +28,17 @@ class BusinessAdminController extends Controller
         $rows = ShopFeature::with('shop')->orderByRaw('asked_at IS NULL')->orderByDesc('asked_at')->orderBy('shop_id')->get();
         $due = ShopFeatureCharge::where('status', ShopFeatureCharge::DUE)->selectRaw('shop_id, SUM(amount) AS total, MIN(due_on) AS oldest')->groupBy('shop_id')->get()->keyBy('shop_id');
 
+        // How many shops use each feature, and the charges due and paid by month (part 13)
+        $usage = ShopFeature::query()->selectRaw('feature, state, COUNT(*) AS c')->groupBy('feature', 'state')->get()->groupBy('feature')
+            ->map(fn ($rows) => $rows->pluck('c', 'state')->map(fn ($c) => (int) $c)->all())->all();
+        $months = ShopFeatureCharge::query()->where('period_from', '>=', now()->subMonths(11)->startOfMonth()->toDateString())->get(['period_from', 'amount', 'status'])
+            ->groupBy(fn ($c) => \Illuminate\Support\Carbon::parse($c->period_from)->format('Y-m'))
+            ->map(fn ($rows) => ['due' => round((float) $rows->where('status', ShopFeatureCharge::DUE)->sum('amount'), 2), 'paid' => round((float) $rows->where('status', 'paid')->sum('amount'), 2)])
+            ->sortKeysDesc()->all();
+
         return view('admin.business.index', [
+            'usage' => $usage,
+            'months' => $months,
             'shops' => $rows->groupBy('shop_id')->map(fn ($features) => ['shop' => $features->first()->shop, 'features' => $features])->filter(fn ($row) => $row['shop'] !== null)->values(),
             'due' => $due,
             'sellers' => User::where('is_seller', true)->where('seller_approved', true)->orderByRaw('COALESCE(business_name, name)')->get(['id', 'name', 'business_name']),
@@ -143,5 +153,37 @@ class BusinessAdminController extends Controller
         app(\App\Services\GstService::class)->numberBusinessReceipt($charge);
 
         return view('business.receipt', ['charge' => $charge->fresh() ?? $charge, 'back' => route('admin.business.shop', $charge->shop_id)]);
+    }
+
+    /**
+     * Open one shop's Business tools as support (part 13): read-only figures, never a form, and written
+     * to the audit log every time.
+     */
+    public function support(User $seller): View
+    {
+        abort_unless($seller->isSeller(), 404);
+        Audit::record('business.support.opened', $seller, ['shop_id' => $seller->id, 'shop' => $seller->shopName()]);
+
+        return \App\Business\Support\BusinessContext::for($seller, function () use ($seller) {
+            $settings = \App\Business\Models\Setting::current();
+
+            return view('admin.business.support', [
+                'shop' => $seller,
+                'settings' => $settings,
+                'counts' => $settings === null ? [] : [
+                    'People' => \App\Business\Models\Party::query()->count(),
+                    'Stock items' => \App\Business\Models\Item::query()->count(),
+                    'Purchases' => \App\Business\Models\Doc::query()->where('kind', 'purchase')->count(),
+                    'Invoices' => \App\Business\Models\Doc::query()->where('kind', 'sale')->count(),
+                    'Payments' => \App\Business\Models\Payment::query()->count(),
+                    'Expenses' => \App\Business\Models\Expense::query()->count(),
+                    'Trips' => \App\Business\Models\Trip::query()->count(),
+                    'Book entries' => \App\Business\Models\Entry::query()->count(),
+                ],
+                'position' => $settings === null ? null : app(\App\Business\Services\Reports::class)->position(today()),
+                'problems' => $settings === null ? [] : app(\App\Business\Services\BooksCheck::class)->problems(),
+                'recent' => $settings === null ? collect() : \App\Business\Models\Entry::query()->latest('id')->limit(15)->get(),
+            ]);
+        });
     }
 }

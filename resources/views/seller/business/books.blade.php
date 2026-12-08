@@ -12,6 +12,10 @@
     @include('seller.partials.header', ['title' => __('Books')])
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('seller.business.export') }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700" data-export>{{ __('Download everything (CSV files)') }}</a>
+            <a href="{{ route('seller.help.business') }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">{{ __('Help') }}</a>
+        </div>
 
         <section class="rounded-lg bg-white shadow" data-money-accounts>
             <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900 sm:px-6">{{ __('Cash and bank') }}</h2>

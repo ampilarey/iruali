@@ -9,6 +9,7 @@
 @endphp
 <div class="min-h-screen bg-gray-100 pb-6 lg:pb-12">
     @include('admin.payouts._header', ['title' => 'Business tools · '.$shop->shopName(), 'back' => route('admin.business.index')])
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8"><a href="{{ route('admin.business.support', $shop) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700" data-open-support>Open their records as support (read-only, logged)</a></div>
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
         @if($ownShop)

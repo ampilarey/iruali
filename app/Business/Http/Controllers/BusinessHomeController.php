@@ -74,4 +74,10 @@ class BusinessHomeController extends Controller
 
         return view('business.receipt', ['charge' => $row->fresh() ?? $row, 'back' => route('seller.business.home')]);
     }
+
+    /** Seller Centre → Help → Business tools (part 13). */
+    public function help(): View
+    {
+        return view('seller.business.help');
+    }
 }

@@ -735,6 +735,43 @@ one (`App\Services\QuoteService`; routes in `routes/web/quotes.php`, tables `quo
   (`admin.quotes.close`; a quote in the cart comes out). Only these staff actions are in the audit
   log (`quote.message`, `quote.closed`); what customers and shops do is not.
 
+## Business tools (Seller Centre → Business tools)
+
+Tools a shop uses to run its business inside iruali, each switched on per shop by an admin with its
+own price, one-time or monthly, free for a trial if the admin sets it (Admin → Business tools). Plan:
+`docs/BUSINESS_TOOLS_PLAN.md`; build order and rules: `docs/BUSINESS_TOOLS_BUILD.md`. Code in
+`app/Business`; every table `biz_*` carries the shop and is read only through `OfShop`
+(`ShopIsolationTest` proves one shop never reaches another's rows).
+
+- **Fees (part 1).** Monthly fees charged in advance from the next payout, receipts `INV-B-000001`;
+  unpaid for 14 days → that feature read-only (pages open, changes refused). `business:bill` daily.
+- **People and books (part 2).** Suppliers, customers, workers; double-entry books in laari
+  (`Books`, the only writer); opening balances; statements printable and shared by a signed link;
+  closing the books through a day. `business:check` proves the books nightly.
+- **Stock (part 3).** Items in any unit, moving-average cost, every move kept (`StockLedger`, the only
+  writer, keyed so a repeat moves nothing), counts posted once, waste, low-stock alerts.
+- **Buying (part 4) and selling on invoice (part 5).** Purchases at the price paid each time,
+  invoices (a GST-registered shop's take its iruali invoice series), payments shared over documents
+  oldest first with credit carried, voids that put stock back at its cost, "What I owe", "Who owes
+  me", SMS reminders at most weekly, printable invoices shared by link.
+- **Money and reports (part 6).** Expenses with receipt photos (private), cash and bank, transfers,
+  owner's money; profit, own and owe, money in and out, GST, an export for the accountant; a dashboard.
+- **Telegram (part 7, 11).** Guided entries in the shop's chat: Bought, Sold, Paid a supplier, Got
+  paid, Expense, Count, Paid a worker; summaries /items /owe /owed /business /trips.
+- **Trips and shares (part 8).** Boats or fields with their usual share plan; who went, expenses,
+  what came back at this trip's price; settling divides the profit by units exactly (the asset takes
+  the rounding); the owner carries a loss unless it is carried into the next trip; settlement sheets.
+- **Processing (part 9).** Inputs out, outputs in, cost spread by weight or share, yield shown.
+- **Listings follow stock (part 10).** A listing linked to an item shows what the item allows; online
+  orders, cancels and returns move the item; the stock page cannot change a linked listing.
+- **Workers and roles (part 11).** Wages, bonuses, deductions, advances; roles storekeeper, buyer,
+  sales and accountant (`config/shop_staff.php`).
+- **Trade connections (part 12).** Linked shops: invoices arrive as bills to confirm, payments ask to
+  be confirmed, both balances side by side; the public page shows only how many and since when.
+- **Finishing (part 13).** Download everything (zip of CSVs), help page in both languages, admin
+  usage and charges, a read-only logged support view. Seller Terms addition:
+  `docs/BUSINESS_TOOLS_TERMS_DRAFT.md` (draft, not in force).
+
 ## Operations
 
 **Deploy and release.** `main` auto-deploys to test.iruali.mv (`TEST_AUTO_DEPLOY.md`);

@@ -23,6 +23,28 @@
             <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Open</button>
         </form>
 
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="rounded-lg bg-white p-4 shadow" data-feature-usage>
+                <h2 class="text-base font-semibold text-gray-900">Shops using each feature</h2>
+                <ul class="mt-2 space-y-1 text-sm">
+                    @foreach((array) config('business.features') as $key => $feature)
+                        @php $states = $usage[$key] ?? []; @endphp
+                        <li class="flex justify-between gap-2"><span>{{ $feature['name'] }}</span><span class="text-gray-700" data-usage="{{ $key }}">{{ ($states['on'] ?? 0) + ($states['trial'] ?? 0) }} on @if(($states['read_only'] ?? 0) > 0)· {{ $states['read_only'] }} read-only @endif</span></li>
+                    @endforeach
+                </ul>
+            </div>
+            <div class="rounded-lg bg-white p-4 shadow" data-charges-by-month>
+                <h2 class="text-base font-semibold text-gray-900">Charges by month</h2>
+                <ul class="mt-2 space-y-1 text-sm">
+                    @forelse($months as $month => $sums)
+                        <li class="flex justify-between gap-2"><span>{{ \Illuminate\Support\Carbon::parse($month.'-01')->format('M Y') }}</span><span>paid {{ \App\Support\Money::format($sums['paid']) }} · due {{ \App\Support\Money::format($sums['due']) }}</span></li>
+                    @empty
+                        <li class="text-gray-500">No charges yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </section>
+
         <section class="rounded-lg bg-white shadow">
             <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900">Shops with Business tools, or asking for them</h2>
             <table class="min-w-full divide-y divide-gray-200 text-sm" data-business-shops>

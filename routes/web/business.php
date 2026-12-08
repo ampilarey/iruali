@@ -26,6 +26,9 @@ Route::middleware(['auth', 'role:seller', 'business'])->prefix('seller/business'
     Route::get('/receipts/{charge}', [BusinessHomeController::class, 'receipt'])->name('receipt')->whereNumber('charge');
 });
 
+// Seller Centre → Help → Business tools (part 13): in the person's language, like the other help pages
+Route::middleware(['auth', 'role:seller'])->get('/seller/help/business', [BusinessHomeController::class, 'help'])->name('seller.help.business');
+
 // Part 2: the set-up page, people and the books. "people" is open whenever any other feature is.
 Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/business')->name('seller.business.')->group(function () {
     Route::get('/setup', [SetupController::class, 'show'])->name('setup');
@@ -45,6 +48,7 @@ Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/bu
     Route::get('/books', [BooksController::class, 'index'])->name('books');
     Route::post('/books/accounts', [BooksController::class, 'storeAccount'])->name('books.accounts.store');
     Route::post('/books/close', [BooksController::class, 'close'])->name('books.close');
+    Route::get('/export', [BooksController::class, 'export'])->name('export')->middleware('throttle:6,60,seller.business.export');
 });
 
 // Part 3: stock

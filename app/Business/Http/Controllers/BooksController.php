@@ -67,4 +67,13 @@ class BooksController extends BusinessController
 
         return back()->with('success', __('The books are closed through :date.', ['date' => \Illuminate\Support\Carbon::parse($data['closed_through'])->format('j M Y')]));
     }
+
+    /** Everything, as CSV files in one zip (part 13): open while any feature can be read. */
+    public function export(\App\Business\Services\Export $export): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $this->settings();
+        $path = $export->zip();
+
+        return response()->download($path, 'business-tools-'.now()->format('Y-m-d').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
 }

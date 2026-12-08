@@ -2,11 +2,13 @@
 
 namespace App\Business\Services;
 
+use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Doc;
 use App\Business\Models\Party;
 use App\Business\Support\BusinessContext;
 use App\Models\User;
 use App\Support\BusinessAccounts;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -18,19 +20,48 @@ class AccountLinks
 {
     public function __construct(protected Books $books) {}
 
-    /** The link the shop sends the person (14 days); they open it signed in to their own account. */
+    /**
+     * The link the shop sends the person (14 days); they open it signed in to their own account. It
+     * works once: when someone has accepted it, the person is linked and the link is dead. A person
+     * already linked gets no new link until the shop unlinks them.
+     */
     public function inviteUrl(Party $party): string
     {
+        if ($party->user_id !== null) {
+            throw new BooksException(__(':name is already linked to an iruali account. Unlink them first to send a new link.', ['name' => $party->name]));
+        }
+
         return URL::temporarySignedRoute('business.account.link', now()->addDays(14), ['shop' => BusinessContext::requireShopId(), 'party' => $party->getKey()]);
     }
 
     public function link(User $user, Party $party): void
     {
-        if ((int) $user->getKey() === BusinessContext::requireShopId()) {
+        $shop = User::query()->findOrFail(BusinessContext::requireShopId());
+        if ((int) $user->getKey() === (int) $shop->getKey()) {
             throw new BooksException(__('That is your own shop.'));
         }
-        Party::query()->where('user_id', $user->getKey())->whereKeyNot($party->getKey())->update(['user_id' => null]);
-        $party->forceFill(['user_id' => $user->getKey()])->save();
+        if (! BusinessAccess::on($shop, 'people')) {
+            throw new BooksException(__('This shop cannot link accounts just now.'));
+        }
+        DB::transaction(function () use ($user, $party) {
+            $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->user_id !== null) {
+                // Used already: never moved to another account
+                if ((int) $locked->user_id !== (int) $user->getKey()) {
+                    throw new BooksException(__('This link has been used. Ask the shop for a new one.'));
+                }
+
+                return;
+            }
+            Party::query()->where('user_id', $user->getKey())->whereKeyNot($locked->getKey())->update(['user_id' => null]);
+            $locked->forceFill(['user_id' => $user->getKey()])->save();
+        });
+    }
+
+    /** The shop takes the person's account off them: they no longer see anything here, and a new link can be sent. */
+    public function unlink(Party $party): void
+    {
+        $party->forceFill(['user_id' => null])->save();
     }
 
     /**
@@ -68,10 +99,13 @@ class AccountLinks
     public function answer(User $user, int $shopId, int $docId, string $status, ?string $note = null): void
     {
         $shop = User::query()->findOrFail($shopId);
-        $number = BusinessContext::for($shop, function () use ($user, $docId, $status, $note) {
-            $doc = Doc::query()->where('kind', 'sale')->findOrFail($docId);
+        $number = BusinessContext::for($shop, function () use ($user, $docId, $status, $note, $shop) {
+            $doc = Doc::query()->where('kind', 'sale')->where('status', 'posted')->findOrFail($docId);
             $party = Party::query()->where('user_id', $user->getKey())->find($doc->party_id);
             abort_if($party === null, 404);
+            if (! BusinessAccess::on($shop, 'selling')) {
+                throw new BooksException(__('This shop cannot take answers on its invoices just now.'));
+            }
             $doc->forceFill(['customer_status' => $status === 'confirmed' ? 'confirmed' : 'questioned', 'customer_note' => $note !== null ? mb_substr(trim($note), 0, 500) : null])->save();
 
             return $doc->number;

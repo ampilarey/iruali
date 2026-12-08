@@ -98,4 +98,62 @@ class AccountLinksTest extends TestCase
         // A tampered link does nothing
         $this->actingAs($this->person)->get(route('business.account.link', ['shop' => $this->shop->id, 'party' => $other->id]))->assertForbidden();
     }
+
+    public function test_an_account_link_works_once_and_never_moves_the_person(): void
+    {
+        $worker = BusinessContext::for($this->shop, fn () => Party::query()->create(['name' => 'Hassan', 'is_worker' => true]));
+        BusinessContext::for($this->shop, fn () => app(WorkerService::class)->entry($worker, 'wage', 250000, today()));
+        $this->actingAs($this->shop)->post(route('seller.business.people.account-link', $worker->id));
+        $url = (string) session('account_link');
+        $this->actingAs($this->person)->post($url)->assertRedirect(route('account.business'));
+
+        // The same link, forwarded to someone else: it does not work any more, and Hassan stays linked
+        $stranger = User::factory()->create(['name' => 'Someone Else']);
+        $this->actingAs($stranger)->get($url)->assertOk()->assertSee('This link no longer works')->assertDontSee('Link my account');
+        $this->actingAs($stranger)->post($url)->assertSessionHasErrors('link');
+        $this->assertSame($this->person->id, BusinessContext::for($this->shop, fn () => (int) $worker->refresh()->user_id));
+        $this->actingAs($stranger)->get(route('account.business'))->assertOk()->assertDontSee('Wages owed to you');
+        // Hassan opening it again changes nothing
+        $this->actingAs($this->person)->post($url)->assertRedirect(route('account.business'));
+        $this->assertSame($this->person->id, BusinessContext::for($this->shop, fn () => (int) $worker->refresh()->user_id));
+
+        // A new link for a person already linked is refused until the shop unlinks them
+        $this->actingAs($this->shop)->post(route('seller.business.people.account-link', $worker->id))->assertSessionHasErrors('account_link');
+        $this->actingAs($this->shop)->post(route('seller.business.people.account-unlink', $worker->id))->assertSessionHasNoErrors();
+        $this->assertNull(BusinessContext::for($this->shop, fn () => $worker->refresh()->user_id));
+        $this->actingAs($this->shop)->post(route('seller.business.people.account-link', $worker->id))->assertSessionHas('account_link');
+        $this->actingAs($stranger)->post((string) session('account_link'))->assertRedirect(route('account.business'));
+        $this->assertSame($stranger->id, BusinessContext::for($this->shop, fn () => (int) $worker->refresh()->user_id));
+    }
+
+    public function test_a_read_only_shop_takes_no_answers_or_links(): void
+    {
+        $customer = BusinessContext::for($this->shop, fn () => Party::query()->create(['name' => 'Hassan Ali', 'is_customer' => true]));
+        $invoice = BusinessContext::for($this->shop, fn () => app(DocService::class)->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 30000]]));
+        $this->linkFor($customer);
+        $worker = BusinessContext::for($this->shop, fn () => Party::query()->create(['name' => 'Hassan', 'is_worker' => true]));
+        $this->actingAs($this->shop)->post(route('seller.business.people.account-link', $worker->id));
+        $url = (string) session('account_link');
+
+        // Selling is read-only (an unpaid fee): an answer on an invoice is not written into the shop's records
+        ShopFeature::query()->where('shop_id', $this->shop->id)->where('feature', 'selling')->update(['state' => 'read_only']);
+        $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $invoice->id]), ['status' => 'confirmed'])->assertSessionHas('error');
+        $this->assertNull(BusinessContext::for($this->shop, fn () => Doc::query()->find($invoice->id)->customer_status));
+
+        // Every feature read-only: no new account is linked either
+        ShopFeature::query()->where('shop_id', $this->shop->id)->update(['state' => 'read_only']);
+        $other = User::factory()->create();
+        $this->actingAs($other)->post($url)->assertSessionHasErrors('link');
+        $this->assertNull(BusinessContext::for($this->shop, fn () => $worker->refresh()->user_id));
+    }
+
+    public function test_only_a_posted_invoice_can_be_answered(): void
+    {
+        $customer = BusinessContext::for($this->shop, fn () => Party::query()->create(['name' => 'Hassan Ali', 'is_customer' => true]));
+        $invoice = BusinessContext::for($this->shop, fn () => app(DocService::class)->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 30000]]));
+        $this->linkFor($customer);
+        BusinessContext::for($this->shop, fn () => app(DocService::class)->void($invoice, 'Wrong price'));
+        $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $invoice->id]), ['status' => 'confirmed'])->assertNotFound();
+        $this->assertNull(BusinessContext::for($this->shop, fn () => Doc::query()->find($invoice->id)->customer_status));
+    }
 }

@@ -45,6 +45,7 @@ Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/bu
     Route::post('/people/{party}/opening/{entry}/undo', [PeopleController::class, 'undoOpening'])->name('people.opening.undo')->whereNumber('party')->whereNumber('entry');
     Route::get('/people/{party}/statement', [PeopleController::class, 'statement'])->name('people.statement')->whereNumber('party');
     Route::post('/people/{party}/account-link', [PeopleController::class, 'accountLink'])->name('people.account-link')->whereNumber('party');
+    Route::post('/people/{party}/account-unlink', [PeopleController::class, 'accountUnlink'])->name('people.account-unlink')->whereNumber('party');
 
     Route::get('/books', [BooksController::class, 'index'])->name('books');
     Route::post('/books/accounts', [BooksController::class, 'storeAccount'])->name('books.accounts.store');

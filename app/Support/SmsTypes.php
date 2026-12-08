@@ -192,6 +192,11 @@ class SmsTypes
                 'text' => ':shop: invoice :number for :amount was due on :date. See it here: :url',
                 'data' => ['shop' => 'Catch N Go', 'number' => 'S-000012', 'amount' => 'MVR 1,250.00', 'date' => '12 Nov', 'url' => 'https://iruali.mv/business/invoices/12/34?signature=…'], 'required' => ['url'],
             ],
+            'business_trade_invite' => [
+                'group' => 'business', 'label' => 'A shop invites another business to link (Business tools)',
+                'text' => ':shop invites you to link your businesses on iruali: :url',
+                'data' => ['shop' => 'Catch N Go', 'url' => 'https://iruali.mv/business/connect/…'], 'required' => ['url'],
+            ],
             'birthday_offer' => [
                 'group' => 'marketing', 'label' => 'Birthday offer',
                 'text' => 'iruali: happy birthday! :percent% off your next order with code :code, until :date.',

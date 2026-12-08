@@ -68,12 +68,19 @@ class AccountLinks
     public function answer(User $user, int $shopId, int $docId, string $status, ?string $note = null): void
     {
         $shop = User::query()->findOrFail($shopId);
-        BusinessContext::for($shop, function () use ($user, $docId, $status, $note) {
+        $number = BusinessContext::for($shop, function () use ($user, $docId, $status, $note) {
             $doc = Doc::query()->where('kind', 'sale')->findOrFail($docId);
             $party = Party::query()->where('user_id', $user->getKey())->find($doc->party_id);
             abort_if($party === null, 404);
             $doc->forceFill(['customer_status' => $status === 'confirmed' ? 'confirmed' : 'questioned', 'customer_note' => $note !== null ? mb_substr(trim($note), 0, 500) : null])->save();
+
+            return $doc->number;
         });
+        // A question opens a message thread with the shop about the invoice
+        if ($status !== 'confirmed' && $note !== null && trim($note) !== '') {
+            $messages = app(\App\Services\MessagingService::class);
+            $messages->send($messages->tradeConversation($user, $shop, (string) $number), $user, 'customer', $note);
+        }
     }
 
     /** Telegram /mypay: a short line per shop. */

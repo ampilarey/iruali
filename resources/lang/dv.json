@@ -4317,5 +4317,9 @@
     "No shop has linked you in its records yet. A shop you work for or buy from can send you a link.": "އަދި އެއްވެސް ފިހާރައެއް އޭގެ ރެކޯޑުތަކުގައި ތިބާ ގުޅާފައެއް ނުވޭ. ތިބާ މަސައްކަތްކުރާ ނުވަތަ ގަންނަ ފިހާރައަކުން ލިންކެއް ފޮނުވިދާނެ.",
     "Linked: :shop can now show you what is about you.": "ގުޅިއްޖެ: :shop އަށް މިހާރު ތިބާއާ ބެހޭ އެއްޗެހި ދައްކާލެވޭނެ.",
     "Thank you: the shop sees it is confirmed.": "ޝުކުރިއްޔާ: ކަށަވަރުކުރި ކަން ފިހާރައަށް ފެނޭނެ.",
-    "The shop sees your question.": "ތިބާގެ ސުވާލު ފިހާރައަށް ފެނޭނެ."
+    "The shop sees your question.": "ތިބާގެ ސުވާލު ފިހާރައަށް ފެނޭނެ.",
+    ":shop invites you to link your businesses on iruali: :url": ":shop އިން ތިބާއަށް ދައުވަތު ދެނީ އިރުއަލީގައި ވިޔަފާރިތައް ގުޅުމަށް: :url",
+    "Invoice :number": "އިންވޮއިސް :number",
+    "Payment of :amount": ":amount ގެ ފައިސާ ދެއްކުމެއް",
+    "Questioned. Talk it over with them here.": "ސުވާލު އުފައްދައިފި. މިތަނުގައި އެކަން ވާހަކަދައްކަވާ."
 }

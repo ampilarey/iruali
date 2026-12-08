@@ -46,7 +46,9 @@
             <form method="POST" action="{{ route('seller.business.connections.invite') }}" class="flex flex-wrap items-end gap-2 rounded-lg bg-white p-4 shadow sm:p-6" data-invite-form>@csrf
                 <div class="min-w-0 flex-1"><label for="party_id" class="block text-sm font-medium text-gray-700">{{ __('Invite') }}</label>
                     <select id="party_id" name="party_id" class="mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 text-sm">@foreach($people as $person)<option value="{{ $person->id }}">{{ $person->name }}</option>@endforeach</select></div>
-                <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Make an invitation link') }}</button>
+                <div class="min-w-0 flex-1"><label for="phone" class="block text-sm font-medium text-gray-700">{{ __('Their mobile (optional: we send it by SMS)') }}</label>
+                    <input id="phone" name="phone" type="tel" inputmode="tel" maxlength="20" class="mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 text-sm" dir="ltr"></div>
+                <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Invite') }}</button>
             </form>
         @endif
         @if($invited->isNotEmpty())<p class="text-sm text-gray-600">{{ __('Waiting for: :names', ['names' => $invited->map(fn ($l) => $l->party?->name)->implode(', ')]) }}</p>@endif

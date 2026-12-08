@@ -148,10 +148,26 @@ class ConnectionsTest extends TestCase
         $customer = $this->link();
         BusinessContext::for($this->boat, fn () => app(DocService::class)->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 77700]]));
         $bill = BusinessContext::for($this->resort, fn () => InboxItem::query()->sole());
-        $this->actingAs($this->resort)->post(route('seller.business.inbox.question', $bill->id), ['note' => 'We got 9 kg, not 10'])->assertSessionHasNoErrors();
+        $this->actingAs($this->resort)->post(route('seller.business.inbox.question', $bill->id), ['note' => 'We got 9 kg, not 10'])->assertRedirect();
         $this->assertSame('questioned', $bill->refresh()->status);
+        // A message thread with the shop that sent it, which the boat answers from its messages
+        $conversation = \App\Models\Conversation::query()->where('kind', 'trade')->sole();
+        $this->assertSame($this->resort->id, $conversation->customer_id);
+        $this->assertSame($this->boat->id, $conversation->seller_id);
+        $this->actingAs($this->boat)->get(route('seller.messages.show', $conversation))->assertOk()->assertSee('We got 9 kg, not 10');
+        $this->actingAs($this->resort)->get(route('messages.show', $conversation))->assertOk();
 
         $page = $this->get(route('sellers.show', $this->boat))->assertOk()->assertSee('data-trades-badge', false)->assertSee('Trades on iruali with 1 business since Mar 2027');
         $page->assertDontSee('777.00')->assertDontSee('Lagoon Resort Kitchen');
+    }
+
+    public function test_an_invitation_goes_by_sms(): void
+    {
+        config(['sms.driver' => 'log']);
+        $customer = BusinessContext::for($this->boat, fn () => Party::query()->create(['name' => 'Lagoon Resort', 'is_customer' => true]));
+        $this->actingAs($this->boat)->post(route('seller.business.connections.invite'), ['party_id' => $customer->id, 'phone' => '7781234'])->assertSessionHas('success', 'Invitation sent by SMS.');
+        $sms = \App\Models\SmsMessage::query()->sole();
+        $this->assertStringContainsString('Catch N Go invites you to link your businesses on iruali: http', $sms->message);
+        $this->assertStringContainsString((string) session('invite_url'), $sms->message);
     }
 }

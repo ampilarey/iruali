@@ -90,6 +90,9 @@ class AccountLinksTest extends TestCase
         $this->actingAs($this->person)->get(route('account.business'))->assertOk()->assertSee($mine->number)->assertSee('You owe MVR 300.00')->assertDontSee('999.00');
         $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $mine->id]), ['status' => 'questioned', 'note' => 'It was 9 kg'])->assertSessionHas('success');
         $this->assertSame('questioned', BusinessContext::for($this->shop, fn () => Doc::query()->find($mine->id)->customer_status));
+        $thread = \App\Models\Conversation::query()->where('kind', 'trade')->sole();
+        $this->assertSame([$this->person->id, $this->shop->id, $mine->number], [$thread->customer_id, $thread->seller_id, $thread->subject]);
+        $this->actingAs($this->shop)->get(route('seller.messages.show', $thread))->assertOk()->assertSee('It was 9 kg');
         // Not about them: refused
         $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $theirs->id]), ['status' => 'confirmed'])->assertNotFound();
         // A tampered link does nothing

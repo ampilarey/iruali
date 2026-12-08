@@ -178,9 +178,21 @@ class ConnectionService
         });
     }
 
-    public function question(InboxItem $inbox, string $note): void
+    /** Question a bill or payment: kept with a note, and a message thread opens with the shop that sent it. */
+    public function question(InboxItem $inbox, string $note, ?User $by = null): ?\App\Models\Conversation
     {
         $inbox->forceFill(['status' => 'questioned', 'note' => mb_substr(trim($note), 0, 500)])->save();
+        $me = User::query()->find(BusinessContext::requireShopId());
+        $from = User::query()->find($inbox->from_shop_id);
+        if ($me === null || $from === null) {
+            return null;
+        }
+        $label = $inbox->kind === 'bill' ? (string) ($inbox->payload['number'] ?? '#'.$inbox->source_id) : __('Payment of :amount', ['amount' => \App\Support\Money::format((float) ($inbox->payload['amount'] ?? 0))]);
+        $messages = app(\App\Services\MessagingService::class);
+        $conversation = $messages->tradeConversation($me, $from, $label);
+        $messages->send($conversation, $by ?? $me, 'customer', $note);
+
+        return $conversation;
     }
 
     /**

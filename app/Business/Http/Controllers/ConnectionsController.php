@@ -35,14 +35,25 @@ class ConnectionsController extends BusinessController
     public function invite(Request $request, ConnectionService $connections): RedirectResponse
     {
         $this->settings();
-        $data = $request->validate(['party_id' => ['required', 'integer']]);
+        $data = $request->validate(['party_id' => ['required', 'integer'], 'phone' => ['nullable', 'string', 'max:20']]);
         try {
             $code = $connections->invite(Party::query()->findOrFail($data['party_id']));
         } catch (BooksException $e) {
             return back()->withErrors(['link' => $e->getMessage()]);
         }
+        $url = route('business.connect', $code);
+        // By phone: the invitation goes by SMS through iruali's SMS service and its limits
+        if (! empty($data['phone'])) {
+            $text = \App\Support\SmsTypes::render('business_trade_invite', ['shop' => $this->shop()->shopName(), 'url' => $url]);
+            $result = $text->text === '' ? null : app(\App\Services\Sms\SmsManager::class)->send($data['phone'], $text);
+            if ($result === null || ! $result->success) {
+                return back()->with('invite_url', $url)->withErrors(['link' => __('The SMS could not be sent. Send them the link yourself.')]);
+            }
 
-        return back()->with('invite_url', route('business.connect', $code))->with('success', __('Send them this link. They open it signed in as their own shop.'));
+            return back()->with('invite_url', $url)->with('success', __('Invitation sent by SMS.'));
+        }
+
+        return back()->with('invite_url', $url)->with('success', __('Send them this link. They open it signed in as their own shop.'));
     }
 
     public function end(int $link, ConnectionService $connections): RedirectResponse
@@ -89,9 +100,11 @@ class ConnectionsController extends BusinessController
     {
         $this->settings();
         $data = $request->validate(['note' => ['required', 'string', 'max:500']]);
-        $connections->question(InboxItem::query()->findOrFail($inbox), $data['note']);
+        $conversation = $connections->question(InboxItem::query()->findOrFail($inbox), $data['note'], $request->user());
 
-        return back()->with('success', __('Marked as questioned.'));
+        return $conversation !== null
+            ? redirect()->route('messages.show', $conversation)->with('success', __('Questioned. Talk it over with them here.'))
+            : back()->with('success', __('Marked as questioned.'));
     }
 
     /** The invitation, opened by the other business (signed in as its own shop). */

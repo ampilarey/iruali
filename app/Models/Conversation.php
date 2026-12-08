@@ -34,7 +34,10 @@ class Conversation extends Model
 
     public const ITEM_REQUEST = 'item_request';
 
-    public const KINDS = [self::ORDER, self::PRODUCT, self::SUPPORT, self::SHOP_SUPPORT, self::ITEM_REQUEST];
+    /** About a Business tools invoice one shop sent to another business (or a person) that questioned it */
+    public const TRADE = 'trade';
+
+    public const KINDS = [self::ORDER, self::PRODUCT, self::SUPPORT, self::SHOP_SUPPORT, self::ITEM_REQUEST, self::TRADE];
 
     protected $fillable = [
         'kind', 'order_id', 'seller_order_id', 'product_id', 'item_request_id', 'subject', 'customer_id', 'seller_id',
@@ -151,6 +154,7 @@ class Conversation extends Model
             self::PRODUCT => __('About: :item', ['item' => $this->subject ?: ($this->product_id ? $this->product->name : __('an item'))]),
             self::SUPPORT, self::SHOP_SUPPORT => __('iruali support'),
             self::ITEM_REQUEST => $this->itemRequest ? $this->itemRequest->label().' · '.$this->itemRequest->title : __('Item request'),
+            self::TRADE => __('Invoice :number', ['number' => (string) $this->subject]),
             default => __('Order :number', ['number' => $this->order_id ? $this->order->order_number : '—']),
         };
     }

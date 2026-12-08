@@ -25,7 +25,9 @@ use App\Services\Telegram;
 use App\Support\Money;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Business tools on Telegram, guided (docs/BUSINESS_TOOLS_BUILD.md, part 7): Bought, Sold, Paid a
@@ -38,6 +40,16 @@ use Illuminate\Support\Str;
 class BusinessFlows
 {
     public const MINUTES = 30;
+
+    /** The most a typed quantity (whole units), price and amount (MVR) can be: the website's own limits */
+    public const MAX_QUANTITY = 99999999;
+
+    public const MAX_PRICE = 99999999;
+
+    public const MAX_AMOUNT = 999999999;
+
+    /** The most an entry can come to before GST, in laari (MVR 999,999,999.99) */
+    public const MAX_TOTAL = 99999999999;
 
     /** flow => [Business tools feature, the website route it stands for, its steps] */
     public const FLOWS = [
@@ -175,6 +187,14 @@ class BusinessFlows
      */
     protected function answer(TelegramFlow $flow, array $input): array
     {
+        // The whole entry is there: anything but "Confirm" or "Cancel" shows it again (never a miss that ends it)
+        if ($flow->step === 'confirm') {
+            $flow->forceFill(['expires_at' => now()->addMinutes(self::MINUTES)])->save();
+            $card = $this->question($flow);
+            $card['text'] = 'Press ✅ Confirm to save it, or ✖ Cancel. Typing does not save it.'."\n\n".$card['text'];
+
+            return [$card];
+        }
         $result = BusinessContext::for((int) $flow->shop_id, fn () => $this->accept($flow, $input));
         if (is_array($result)) {
             return $result; // a choice to make first (several matches)
@@ -273,7 +293,7 @@ class BusinessFlows
 
             case 'quantity':
             case 'counted':
-                $value = $this->number($text, Num::QUANTITY);
+                $value = $this->number($text, Num::QUANTITY, self::MAX_QUANTITY);
                 if ($value === null || $value < 0 || ($flow->step === 'quantity' && $value === 0)) {
                     return 'Type the quantity as a number. Example: 12.5';
                 }
@@ -285,9 +305,13 @@ class BusinessFlows
                     $data['price'] = Num::toInt((string) $item->sale_price, Num::MONEY);
                     break;
                 }
-                $value = $this->number($text, Num::MONEY);
+                $value = $this->number($text, Num::MONEY, self::MAX_PRICE);
                 if ($value === null || $value < 0) {
                     return 'Type the price for one, in MVR. Example: 45.50';
+                }
+                // A total past what can be kept is a typing slip: asked again here, not lost at "Confirm"
+                if ($value > 0 && (int) ($data['quantity'] ?? 0) > intdiv(self::MAX_TOTAL * 1000, $value)) {
+                    return 'That comes to more than MVR 999,999,999.99, too big to keep. Check the quantity, and type the price for one again. Example: 45.50';
                 }
                 $data['price'] = $value;
                 break;
@@ -297,7 +321,7 @@ class BusinessFlows
                     $data['amount'] = $owed;
                     break;
                 }
-                $value = $this->number($text, Num::MONEY);
+                $value = $this->number($text, Num::MONEY, self::MAX_AMOUNT);
                 if ($value === null || $value <= 0) {
                     return 'Type the amount in MVR. Example: 1500';
                 }
@@ -379,7 +403,7 @@ class BusinessFlows
                 break;
 
             case 'outqty':
-                $value = $this->number($text, Num::QUANTITY);
+                $value = $this->number($text, Num::QUANTITY, self::MAX_QUANTITY);
                 if ($value === null || $value <= 0) {
                     return 'Type the quantity as a number. Example: 12.5';
                 }
@@ -537,26 +561,52 @@ class BusinessFlows
     protected function confirm(TelegramFlow $flow): array
     {
         [$feature, $route] = self::FLOWS[$flow->flow];
-        $shop = User::query()->find($flow->shop_id);
-        $flow->delete();
-        if ($shop === null || ! BusinessAccess::on($shop, $feature)) {
-            return [$this->say('This is read-only for your shop now. Nothing was saved.')];
-        }
-        $actor = $this->actions->shopActor($flow->from_id, (int) $flow->shop_id, $route);
-        if ($actor === null) {
-            return [$this->say('Your role in the shop cannot do this any more. Nothing was saved.')];
+        // An expense's receipt is fetched first: a photo Telegram does not hand over is asked for again, nothing saved
+        $receipt = null;
+        $data = (array) $flow->data;
+        if ($flow->flow === 'expense' && isset($data['photo'])) {
+            $receipt = $this->download((string) $data['photo']);
+            if ($receipt === null) {
+                unset($data['photo']);
+                $flow->forceFill(['step' => 'photo', 'data' => $data, 'misses' => 0, 'expires_at' => now()->addMinutes(self::MINUTES)])->save();
+
+                return [$this->say('iruali could not get the receipt photo from Telegram, so nothing is saved yet. Send the photo again, or press Skip to save it without one.'), $this->question($flow)];
+            }
         }
         try {
-            $said = BusinessContext::for($shop, fn () => $this->post($flow, $actor));
-        } catch (BooksException $e) {
-            return [$this->say('Not saved: '.$e->getMessage())];
-        }
+            // Claimed: only the request whose delete removed the entry saves it, so two taps on "Confirm" post once
+            if (TelegramFlow::query()->whereKey($flow->getKey())->delete() !== 1) {
+                return [$this->say('That entry was already sent with your first press of Confirm: see the answer to it.')];
+            }
+            $shop = User::query()->find($flow->shop_id);
+            if ($shop === null || ! BusinessAccess::on($shop, $feature)) {
+                return [$this->say('This is read-only for your shop now. Nothing was saved.')];
+            }
+            $actor = $this->actions->shopActor($flow->from_id, (int) $flow->shop_id, $route);
+            if ($actor === null) {
+                return [$this->say('Your role in the shop cannot do this any more. Nothing was saved.')];
+            }
+            try {
+                // One transaction: a refused entry leaves nothing behind, not even the new person typed for it
+                $said = BusinessContext::for($shop, fn () => DB::transaction(fn () => $this->post($flow, $actor, $receipt)));
+            } catch (BooksException $e) {
+                return [$this->say('Not saved: '.$e->getMessage())];
+            } catch (Throwable $e) {
+                report($e);
 
-        return [$this->say($said)];
+                return [$this->say('Not saved: something went wrong on iruali\'s side, and nothing was saved. Try again, or use the website.')];
+            }
+
+            return [$this->say($said)];
+        } finally {
+            if ($receipt !== null) {
+                @unlink($receipt->getRealPath());
+            }
+        }
     }
 
     /** What "Confirm" saves: the same service call the website makes. */
-    protected function post(TelegramFlow $flow, User $actor): string
+    protected function post(TelegramFlow $flow, User $actor, ?UploadedFile $receipt = null): string
     {
         $data = (array) $flow->data;
         $books = app(Books::class);
@@ -625,16 +675,9 @@ class BusinessFlows
                 return 'Saved: batch #'.$batch->getKey().', '.(\App\Business\Services\ProcessingService::yield($batch->load('lines')) ?? 0).'% yield.';
             case 'expense':
                 $category = Account::query()->where('type', 'expense')->findOrFail($data['category']);
-                $receipt = isset($data['photo']) ? $this->download((string) $data['photo']) : null;
-                try {
-                    app(MoneyService::class)->expense($category, (int) $data['amount'], today(), $account, null, false, 'Telegram', $receipt, null, $actor);
-                } finally {
-                    if ($receipt !== null) {
-                        @unlink($receipt->getRealPath());
-                    }
-                }
+                app(MoneyService::class)->expense($category, (int) $data['amount'], today(), $account, null, false, 'Telegram', $receipt, null, $actor);
 
-                return 'Saved: '.$category->name.', '.Money::format(((int) $data['amount']) / 100).'.';
+                return 'Saved: '.$category->name.', '.Money::format(((int) $data['amount']) / 100).($receipt !== null ? ', with the receipt.' : '.');
             default:
                 $item = Item::query()->findOrFail($data['item']);
                 $difference = (int) $data['counted'] - Num::toInt((string) $item->stock_qty, Num::QUANTITY);
@@ -669,15 +712,16 @@ class BusinessFlows
         return ['text' => $text, 'buttons' => []];
     }
 
-    /** A typed number at a scale ("1,250.50" → 125050 at 2), or null when it is not one. */
-    protected function number(?string $text, int $scale): ?int
+    /** A typed number at a scale ("1,250.50" → 125050 at 2), or null when it is not one or is more than $max. */
+    protected function number(?string $text, int $scale, int $max): ?int
     {
         $clean = str_replace([',', ' ', 'MVR', 'mvr', 'Rf', 'rf'], '', (string) $text);
         if (! preg_match('/^\d{1,9}(\.\d{1,'.$scale.'})?$/', $clean)) {
             return null;
         }
+        $value = Num::toInt($clean, $scale);
 
-        return Num::toInt($clean, $scale);
+        return $value > $max * 10 ** $scale ? null : $value;
     }
 
     /** @return Collection<int, Account> what an expense can be for */

@@ -43,13 +43,27 @@ class TelegramFlowsTest extends TestCase
 
     protected User $packer;
 
+    /** Whether Telegram hands over a photo sent to the bot (getFile) */
+    protected bool $fileOk = true;
+
     protected function setUp(): void
     {
         parent::setUp();
         Carbon::setTestNow('2027-03-15 10:00:00');
         Notification::fake();
         config(['sms.driver' => 'log', 'services.telegram.bot_token' => '123:abc']);
-        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => $this->messageId++]]));
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/getFile')) {
+                return Http::response($this->fileOk ? ['ok' => true, 'result' => ['file_path' => 'photos/receipt.jpg', 'file_size' => 100]] : ['ok' => false, 'description' => 'Bad Request: file is too big']);
+            }
+            if (str_contains($request->url(), '/file/bot')) {
+                $photo = \Illuminate\Http\UploadedFile::fake()->image('receipt.jpg', 20, 20); // kept while it is read: its file goes with it
+
+                return Http::response((string) file_get_contents($photo->getRealPath()));
+            }
+
+            return Http::response(['ok' => true, 'result' => ['message_id' => $this->messageId++]]);
+        });
         $this->shop = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Catch N Go', 'name' => 'Owner Person']);
         $this->link($this->shop, TelegramLink::SHOP_OWNER, '500');
         $this->packer = User::factory()->create(['name' => 'Packer Person']);
@@ -88,6 +102,34 @@ class TelegramFlowsTest extends TestCase
     protected function press(string $data, string $chat): void
     {
         app(TelegramInbox::class)->receive(['update_id' => $this->update++, 'callback_query' => ['id' => 'cb'.$this->update, 'from' => ['id' => (int) $chat], 'data' => $data, 'message' => ['message_id' => 77, 'chat' => ['id' => (int) $chat]]]]);
+    }
+
+    protected function sendsPhoto(string $chat): void
+    {
+        app(TelegramInbox::class)->receive(['update_id' => $this->update++, 'message' => ['photo' => [['file_id' => 'small', 'width' => 90], ['file_id' => 'big', 'width' => 800]], 'chat' => ['id' => (int) $chat, 'type' => 'private'], 'from' => ['id' => (int) $chat]]]);
+    }
+
+    /** @return list<string> every text sent to the chat, in order */
+    protected function texts(string $chat): array
+    {
+        return Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === $chat)->map(fn ($pair) => (string) $pair[0]['text'])->values()->all();
+    }
+
+    /** The last two texts sent to the chat (a reason, then the question asked again) */
+    protected function recent(string $chat): string
+    {
+        return implode("\n", array_slice($this->texts($chat), -2));
+    }
+
+    /** Bought from Ali Ice Plant: 1 kg of Block ice at the given price, owed, up to the summary. */
+    protected function boughtUpToConfirm(string $price = '1.40', string $supplier = 'Ali Ice Plant'): void
+    {
+        $this->says('➕ Bought', '500');
+        $this->says($supplier, '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('1', '500');
+        $this->says($price, '500');
+        $this->press('bf:owe', '500');
     }
 
     protected function lastText(string $chat): string
@@ -328,5 +370,117 @@ class TelegramFlowsTest extends TestCase
             $this->assertSame(1500, Num::toInt((string) $loin->stock_value, Num::MONEY)); // 10 kg of 1.50
             $this->assertSame([], app(BooksCheck::class)->problems());
         });
+    }
+
+    public function test_two_confirms_handled_at_once_post_once(): void
+    {
+        $this->boughtUpToConfirm();
+        // Both requests read the entry before either saved it (a double tap, delivered in parallel)
+        $a = TelegramFlow::query()->sole();
+        $b = TelegramFlow::query()->sole();
+        $flows = app(\App\Services\Telegram\BusinessFlows::class);
+        $first = (fn () => $this->confirm($a))->call($flows);
+        $second = (fn () => $this->confirm($b))->call($flows);
+        $this->assertStringContainsString('Saved: purchase P-000001', $first[0]['text']);
+        $this->assertStringNotContainsString('Saved', $second[0]['text']);
+        $this->in(function () {
+            $this->assertSame(1, Doc::query()->count());
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_a_refused_confirm_leaves_no_new_person_behind(): void
+    {
+        $people = $this->in(fn () => Party::query()->count());
+        $this->boughtUpToConfirm('0', 'Brand New Supplier');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Not saved: The total must be above zero.', $this->lastText('500'));
+
+        $this->in(fn () => app(Books::class)->closeThrough(today()));
+        $this->says('➕ Sold', '500');
+        $this->says('Brand New Customer', '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('1', '500');
+        $this->says('5', '500');
+        $this->press('bf:owe', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Not saved: ', $this->lastText('500'));
+        $this->in(function () use ($people) {
+            $this->assertSame($people, Party::query()->count());
+            $this->assertSame(0, Doc::query()->count());
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_a_total_too_big_to_keep_is_asked_again(): void
+    {
+        // A total too big to keep is asked again at the price, not lost at "Confirm"
+        $this->says('➕ Bought', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('1000000', '500');
+        $this->says('9999999', '500');
+        $this->assertStringContainsString('too big', $this->recent('500'));
+        $this->assertSame('price', TelegramFlow::query()->value('step'));
+    }
+
+    public function test_any_error_at_confirm_is_told(): void
+    {
+        // Something unexpected while saving: the person is told, and the entry is not posted
+        $this->mock(StockService::class, fn ($mock) => $mock->shouldReceive('adjust')->andThrow(new \RuntimeException('Lost the database')));
+        $this->says('✅ Count', '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('90', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Not saved: something went wrong', $this->lastText('500'));
+        $this->assertSame(0, TelegramFlow::query()->count());
+    }
+
+    public function test_an_expense_keeps_its_receipt_or_says_it_could_not_get_it(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(\App\Models\AiListing::DISK);
+        $fuel = $this->in(fn () => app(Books::class)->account('expense.fuel')->id);
+        $cash = $this->in(fn () => app(Books::class)->account('cash')->id);
+        $this->says('🧮 Expense', '500');
+        $this->press('bf:k'.$fuel, '500');
+        $this->says('450', '500');
+        $this->press('bf:a'.$cash, '500');
+        $this->sendsPhoto('500');
+        $this->assertStringContainsString('with the receipt', $this->lastText('500'));
+
+        // Telegram does not hand the photo over: nothing is saved, and the receipt is asked for again
+        $this->fileOk = false;
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('could not get the receipt photo', $this->recent('500'));
+        $this->in(fn () => $this->assertSame(0, Expense::query()->count()));
+        $this->assertSame('photo', TelegramFlow::query()->value('step'));
+
+        $this->fileOk = true;
+        $this->sendsPhoto('500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: Fuel, MVR 450.00, with the receipt.', $this->lastText('500'));
+        $this->in(function () {
+            $path = (string) Expense::query()->sole()->receipt_path;
+            $this->assertStringStartsWith('business/'.$this->shop->id.'/receipts/', $path);
+            \Illuminate\Support\Facades\Storage::disk(\App\Models\AiListing::DISK)->assertExists($path);
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_typing_at_the_confirm_step_never_throws_the_entry_away(): void
+    {
+        $this->says('🧮 Expense', '500');
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->says('450', '500');
+        $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
+        $this->press('bf:skip', '500');
+        $this->says('yes', '500');
+        $this->says('ok', '500');
+        $this->assertStringContainsString('Press ✅ Confirm to save it', $this->lastText('500'));
+        $this->assertStringContainsString('Fuel: MVR 450.00', $this->lastText('500'));
+        $this->assertSame('confirm', TelegramFlow::query()->value('step'));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: Fuel, MVR 450.00.', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 }

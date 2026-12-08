@@ -34,11 +34,12 @@ use Throwable;
 
 /**
  * Business tools on Telegram, guided (docs/BUSINESS_TOOLS_BUILD.md, part 7): Bought, Sold, Paid a
- * supplier, Got paid, Expense and Count; Paid a worker (part 11). One flow per chat asks one thing at a time, with buttons
- * where it can, shows the whole entry and posts only on "Confirm", through the same service call
- * the website makes. "Cancel" at every step. An answer that does not fit is asked again once, with
- * an example; a second one stops the flow. The person is checked with TelegramActions::shopActor()
- * against the website's own route, at the start and again at "Confirm". Forgotten after 30 minutes.
+ * supplier, Got paid, Expense and Count; Paid a worker (part 11); the trip and processing entries. One flow per
+ * chat asks one thing at a time, with buttons where it can, shows the whole entry and posts only on "Confirm"
+ * (claimed once, in one transaction), through the same service call the website makes. "Cancel" at every step.
+ * An answer that does not fit is asked again once, with an example; a second one stops the flow (never at the
+ * whole entry, which is shown again). The person is checked with TelegramActions::shopActor() against the
+ * website's own route, at the start and again at "Confirm". Forgotten after 30 minutes, pruned nightly.
  */
 class BusinessFlows
 {
@@ -53,6 +54,9 @@ class BusinessFlows
 
     /** The most an entry can come to before GST, in laari (MVR 999,999,999.99) */
     public const MAX_TOTAL = 99999999999;
+
+    /** Bought and Sold take several lines (a boat's mixed catch, a wholesale order), this many at most */
+    public const MAX_LINES = 10;
 
     /** flow => [Business tools feature, the website route it stands for, its steps] */
     public const FLOWS = [
@@ -146,10 +150,8 @@ class BusinessFlows
     }
 
     /**
-     * A photo sent while a flow is in progress (an expense's receipt).
-     *
-     * Any photo while an entry is in progress is the entry's to answer: one sent before the receipt step, or
-     * to an entry that takes none, is not used (and never starts a listing helper draft).
+     * A photo sent while a flow is in progress: an expense's receipt at its step. Any other photo is still the
+     * entry's to answer (not used, and the person told why), so it never starts a listing helper draft.
      *
      * @param  array<string, mixed>  $message
      * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>}>
@@ -198,9 +200,7 @@ class BusinessFlows
         return $this->answer($flow, ['press' => $value]);
     }
 
-    /** Bought and Sold take several lines (a boat's mixed catch, a wholesale order), up to MAX_LINES. */
-    public const MAX_LINES = 10;
-
+    /** Whether "Add a line" is offered: Bought and Sold, up to MAX_LINES lines. */
     protected function mayAddLine(TelegramFlow $flow): bool
     {
         return in_array($flow->flow, ['bought', 'sold'], true) && count((array) (((array) $flow->data)['lines'] ?? [])) + 1 < self::MAX_LINES;

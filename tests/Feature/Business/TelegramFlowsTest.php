@@ -472,6 +472,8 @@ class TelegramFlowsTest extends TestCase
         $this->says('🧮 Expense', '500');
         $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
         $this->says('450', '500');
+        $this->says('the card', '500'); // a step with buttons only: asked again with an example
+        $this->assertStringContainsString('Pick one of the buttons. Example: Cash', $this->recent('500'));
         $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
         $this->press('bf:skip', '500');
         $this->says('yes', '500');

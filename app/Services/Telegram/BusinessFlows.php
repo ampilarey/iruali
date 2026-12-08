@@ -5,9 +5,12 @@ namespace App\Services\Telegram;
 use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Account;
 use App\Business\Models\Asset;
+use App\Business\Models\DocLine;
+use App\Business\Models\EntryLine;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\Setting;
+use App\Business\Models\StockMove;
 use App\Business\Models\Trip;
 use App\Business\Services\Books;
 use App\Business\Services\BooksException;
@@ -235,13 +238,17 @@ class BusinessFlows
                     break;
                 }
                 if ($press !== null && str_starts_with($press, 'p') && ($party = Party::query()->find((int) substr($press, 1))) !== null) {
+                    // Wages are paid to workers only, as on the website
+                    if ($flow->flow === 'paidworker' && ! $party->is_worker) {
+                        return $party->name.' is not one of your workers. Pick a worker from the buttons, or mark them as a worker on the website first.';
+                    }
                     $data['party'] = $party->getKey();
                     break;
                 }
                 if ($text === null || $text === '') {
-                    return 'Pick one of the buttons, or type a name. Example: Ali Boat';
+                    return 'Pick one of the buttons, or type a name. Example: '.($flow->flow === 'paidworker' ? 'Hassan' : 'Ali Boat');
                 }
-                $matches = Party::query()->active()->where('name', 'like', '%'.$text.'%')->orderBy('name')->limit(6)->get();
+                $matches = $this->partiesNamed($flow->flow, $text);
                 if ($matches->count() > 1) {
                     return [['text' => 'Which one?', 'buttons' => array_merge(array_map(fn ($p) => [['text' => Str::limit($p->name, 40), 'data' => 'bf:p'.$p->id]], $matches->all()), [$this->cancelRow()])]];
                 }
@@ -249,7 +256,10 @@ class BusinessFlows
                     $data['party'] = $matches->first()->getKey();
                     break;
                 }
-                if (in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
+                if ($flow->flow === 'paidworker') {
+                    return 'No worker by that name. Example: Hassan';
+                }
+                if (in_array($flow->flow, ['paid', 'gotpaid'], true)) {
                     return 'No one by that name. Example: Ali Boat';
                 }
                 $data['new_party'] = mb_substr($text, 0, 150);
@@ -451,7 +461,10 @@ class BusinessFlows
             };
 
             if ($flow->step === 'party') {
-                $parties = Party::query()->active()->where($flow->flow === 'paidworker' ? 'is_worker' : ($supplierSide ? 'is_supplier' : 'is_customer'), true)->latest('updated_at')->limit(6)->get();
+                // The recent ones: those with the latest entries in the books, then the rest by name
+                $parties = Party::query()->active()->where(self::partyFlag($flow->flow), true)
+                    ->orderByDesc(EntryLine::query()->selectRaw('MAX(biz_entry_lines.id)')->whereColumn('biz_entry_lines.party_id', 'biz_parties.id'))
+                    ->orderBy('name')->limit(6)->get();
                 foreach ($parties->chunk(2) as $pair) {
                     $buttons[] = $pair->map(fn (Party $p) => ['text' => Str::limit($p->name, 28), 'data' => 'bf:p'.$p->id])->values()->all();
                 }
@@ -459,7 +472,12 @@ class BusinessFlows
                     $buttons[] = [['text' => 'Cash sale (no customer)', 'data' => 'bf:cash']];
                 }
             } elseif ($flow->step === 'item') {
-                $items = Item::query()->active()->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(8)->get();
+                // The recent ones first: last bought or sold (Bought, Sold), last moved in stock (the others)
+                $recent = in_array($flow->flow, ['bought', 'sold'], true)
+                    ? DocLine::query()->selectRaw('MAX(biz_doc_lines.id)')->whereColumn('biz_doc_lines.item_id', 'biz_items.id')
+                    : StockMove::query()->selectRaw('MAX(biz_stock_moves.id)')->whereColumn('biz_stock_moves.item_id', 'biz_items.id');
+                $items = Item::query()->active()->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))
+                    ->orderByDesc($recent)->orderBy('name')->limit(8)->get();
                 foreach ($items->chunk(2) as $pair) {
                     $buttons[] = $pair->map(fn (Item $i) => ['text' => Str::limit($i->name, 28), 'data' => 'bf:i'.$i->id])->values()->all();
                 }
@@ -472,8 +490,10 @@ class BusinessFlows
             } elseif ($flow->step === 'amount' && ($owed = $this->owed($flow, $data)) > 0) {
                 $buttons[] = [['text' => 'All of it: '.Money::format($owed / 100), 'data' => 'bf:all']];
             } elseif (in_array($flow->step, ['paid', 'account'], true)) {
-                foreach (Account::query()->where('is_money', true)->where('archived', false)->orderBy('sort')->limit(4)->get() as $account) {
-                    $buttons[] = [['text' => ($flow->step === 'paid' ? 'Paid now: ' : '').$account->name, 'data' => 'bf:a'.$account->id]];
+                // Every cash and bank account the shop uses (two to a row when there are many)
+                $accounts = Account::query()->where('is_money', true)->where('archived', false)->orderBy('sort')->limit(20)->get();
+                foreach ($accounts->chunk($accounts->count() > 4 ? 2 : 1) as $row) {
+                    $buttons[] = $row->map(fn (Account $account) => ['text' => ($flow->step === 'paid' ? 'Paid now: ' : '').$account->name, 'data' => 'bf:a'.$account->id])->values()->all();
                 }
                 $isCashSale = $flow->flow === 'sold' && ($data['party'] ?? null) === null && ! isset($data['new_party']);
                 if ($flow->step === 'paid' && ! $isCashSale) {
@@ -636,11 +656,12 @@ class BusinessFlows
             case 'gotpaid':
                 app(PaymentService::class)->record($party ?? throw new BooksException('Pick the person.'), $flow->flow === 'paid' ? 'out' : 'in', (int) $data['amount'], today(),
                     $account ?? throw new BooksException('Pick the account.'), 'cash', 'Telegram', null, [], $actor);
-                $left = $flow->flow === 'paid' ? -$books->partyBalance($party) : $books->partyBalance($party);
+                // Only what is owed on the supplier's bills (or the customer's invoices): not wages, shares or other accounts
+                $left = $flow->flow === 'paid' ? -$books->partyBalanceIn('payable', $party) : $books->partyBalanceIn('receivable', $party);
 
                 return 'Saved: '.Money::format(((int) $data['amount']) / 100).($flow->flow === 'paid' ? ' paid to ' : ' from ').$party->name.'. Still owed: '.Money::format(max(0, $left) / 100).'.';
             case 'paidworker':
-                $worker = $party ?? throw new BooksException('Pick the worker.');
+                $worker = $party !== null && $party->is_worker ? $party : throw new BooksException('Pick one of your workers.');
                 app(PaymentService::class)->record($worker, 'out', (int) $data['amount'], today(), $account ?? throw new BooksException('Pick the account.'), 'cash', 'Telegram', null, [], $actor, 'wages_owed');
                 $owed = app(\App\Business\Services\WorkerService::class)->wagesOwed($worker);
 
@@ -758,9 +779,34 @@ class BusinessFlows
         if ($flow->flow === 'paidworker') {
             return app(\App\Business\Services\WorkerService::class)->wagesOwed($party);
         }
-        $balance = app(Books::class)->partyBalance($party);
 
-        return $flow->flow === 'paid' ? -$balance : $balance;
+        // Only what is owed on bills (or invoices): a supplier who is also a worker is not paid their wages here
+        return $flow->flow === 'paid' ? -app(Books::class)->partyBalanceIn('payable', $party) : app(Books::class)->partyBalanceIn('receivable', $party);
+    }
+
+    /** The people each flow is for: workers (Paid a worker), suppliers (Bought, Paid a supplier) or customers. */
+    protected static function partyFlag(string $flow): string
+    {
+        return match ($flow) {
+            'paidworker' => 'is_worker',
+            'bought', 'paid' => 'is_supplier',
+            default => 'is_customer',
+        };
+    }
+
+    /**
+     * People whose name has the typed words: those marked for this flow first (suppliers for Bought and Paid a
+     * supplier, customers for Sold and Got paid), anyone else only when none of those matches, as the website
+     * takes any person there. Paid a worker finds workers only.
+     *
+     * @return Collection<int, Party>
+     */
+    protected function partiesNamed(string $flow, string $text): Collection
+    {
+        $named = fn () => Party::query()->active()->where('name', 'like', '%'.$text.'%')->orderBy('name')->limit(6);
+        $marked = $named()->where(self::partyFlag($flow), true)->get();
+
+        return $marked->isNotEmpty() || $flow === 'paidworker' ? $marked : $named()->get();
     }
 
     /** A Telegram photo as an upload (the caller removes the file). */

@@ -483,4 +483,103 @@ class TelegramFlowsTest extends TestCase
         $this->assertStringContainsString('Saved: Fuel, MVR 450.00.', $this->lastText('500'));
         $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
+
+    /** @return list<string> the words on the buttons of the last message sent to the chat */
+    protected function buttons(string $chat): array
+    {
+        $sent = Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === $chat)->last();
+
+        return collect($sent[0]['reply_markup']['inline_keyboard'] ?? [])->flatten(1)->pluck('text')->values()->all();
+    }
+
+    public function test_paid_a_worker_offers_and_takes_workers_only(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'staff', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $hassan = $this->in(fn () => Party::query()->create(['name' => 'Hassan Crew', 'is_worker' => true]));
+        $ali = $this->id(Party::class, 'Ali Ice Plant');
+
+        $this->says('👷 Paid a worker', '500');
+        $this->assertSame(['Hassan Crew', '✖ Cancel'], $this->buttons('500'));
+        $this->says('Ali Ice', '500'); // a supplier, not a worker
+        $this->assertStringContainsString('No worker by that name', $this->recent('500'));
+        $this->press('bf:c', '500');
+
+        $this->says('👷 Paid a worker', '500');
+        $this->press('bf:p'.$ali, '500'); // an old or made-up button
+        $this->assertStringContainsString('Ali Ice Plant is not one of your workers', $this->recent('500'));
+        $this->assertSame('party', TelegramFlow::query()->value('step'));
+        $this->says('Hassan', '500');
+        $this->says('100', '500');
+        $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: MVR 100.00 paid to Hassan Crew', $this->lastText('500'));
+        $this->in(function () use ($hassan) {
+            $this->assertSame([$hassan->id], Payment::query()->pluck('party_id')->map(fn ($id) => (int) $id)->all());
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_paid_and_got_paid_prefer_their_people_and_count_only_what_is_owed_to_them(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'staff', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $this->in(function () {
+            $ali = Party::query()->where('name', 'Ali Ice Plant')->firstOrFail();
+            $ali->forceFill(['is_worker' => true])->save(); // a supplier who also works for the shop
+            Party::query()->create(['name' => 'Ali Ice Cafe', 'is_customer' => true]);
+            $kitchen = Party::query()->where('name', 'Resort Kitchen')->firstOrFail();
+            app(DocService::class)->purchase($ali, today(), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 50000]]);
+            app(\App\Business\Services\WorkerService::class)->entry($ali, 'wage', 30000, today());
+            app(DocService::class)->sale($kitchen, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 80000]]);
+            app(DocService::class)->purchase($kitchen, today(), [['description' => 'Scraps', 'quantity' => 1000, 'unit_price' => 20000]]);
+        });
+        $cash = $this->in(fn () => app(Books::class)->account('cash')->id);
+
+        $this->says('💵 Paid supplier', '500');
+        $this->says('Ali Ice', '500'); // the supplier, not the customer with a like name
+        $this->assertContains('All of it: MVR 500.00', $this->buttons('500')); // the wages owed are not a supplier's bill
+        $this->press('bf:all', '500');
+        $this->press('bf:a'.$cash, '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: MVR 500.00 paid to Ali Ice Plant. Still owed: MVR 0.00.', $this->lastText('500'));
+
+        $this->says('💰 Got paid', '500');
+        $this->says('Resort', '500');
+        $this->assertContains('All of it: MVR 800.00', $this->buttons('500'));
+        $this->says('300', '500');
+        $this->press('bf:a'.$cash, '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: MVR 300.00 from Resort Kitchen. Still owed: MVR 500.00.', $this->lastText('500'));
+        $this->in(function () {
+            $this->assertSame(30000, app(\App\Business\Services\WorkerService::class)->wagesOwed(Party::query()->where('name', 'Ali Ice Plant')->firstOrFail()));
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_recent_people_and_items_come_first_and_every_money_account_is_offered(): void
+    {
+        $this->in(function () {
+            foreach (range(1, 7) as $n) {
+                $party = Party::query()->create(['name' => 'Supplier '.$n, 'is_supplier' => true]);
+                $party->forceFill(['updated_at' => now()->subDays(20 - $n)])->saveQuietly();
+            }
+            foreach (['Anchovy', 'Bait', 'Crab', 'Dried fish', 'Eel', 'Flour', 'Garlic', 'Honey', 'Zebra fish'] as $name) {
+                Item::query()->create(['name' => $name, 'unit' => 'kg', 'kind' => 'goods']);
+            }
+            // Bought from the supplier changed longest ago, of the item last in the alphabet
+            app(DocService::class)->purchase(Party::query()->where('name', 'Supplier 1')->firstOrFail(), today(), [['item_id' => Item::query()->where('name', 'Zebra fish')->value('id'), 'quantity' => 1000, 'unit_price' => 1000]]);
+            foreach (['Cash box', 'BML second', 'Card machine'] as $i => $name) {
+                \App\Business\Models\Account::query()->create(['name' => $name, 'type' => 'asset', 'is_money' => true, 'sort' => 900 + $i]);
+            }
+        });
+        $this->says('➕ Bought', '500');
+        $this->assertSame('Supplier 1', $this->buttons('500')[0]);
+        $this->press('bf:p'.$this->id(Party::class, 'Supplier 1'), '500');
+        $this->assertSame('Zebra fish', $this->buttons('500')[0]);
+        $this->press('bf:i'.$this->id(Item::class, 'Zebra fish'), '500');
+        $this->says('2', '500');
+        $this->says('10', '500');
+        foreach (['Cash', 'Bank', 'Cash box', 'BML second', 'Card machine'] as $account) {
+            $this->assertContains('Paid now: '.$account, $this->buttons('500'));
+        }
+    }
 }

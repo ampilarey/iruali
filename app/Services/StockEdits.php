@@ -92,22 +92,54 @@ class StockEdits
      */
     protected function withoutLinked(array $products, array $variants): array
     {
-        $ids = array_map('intval', array_keys($products));
-        $variantIds = array_map('intval', array_keys($variants));
-        $linkedProducts = $ids === [] ? [] : DB::table('biz_item_listings')->whereIn('product_id', $ids)->whereNull('product_variant_id')->pluck('product_id')->map(fn ($id) => (int) $id)->all();
-        $linkedVariants = $variantIds === [] ? [] : DB::table('biz_item_listings')->whereIn('product_variant_id', $variantIds)->pluck('product_variant_id')->map(fn ($id) => (int) $id)->all();
+        $variantProducts = $variants === [] ? collect() : ProductVariant::whereIn('id', array_map('intval', array_keys($variants)))->pluck('product_id', 'id');
 
         return [
-            array_filter($products, fn ($id) => ! in_array((int) $id, $linkedProducts, true), ARRAY_FILTER_USE_KEY),
-            array_filter($variants, fn ($id) => ! in_array((int) $id, $linkedVariants, true), ARRAY_FILTER_USE_KEY),
+            array_filter($products, fn ($id) => ! self::linked((int) $id), ARRAY_FILTER_USE_KEY),
+            array_filter($variants, fn ($id) => ! isset($variantProducts[(int) $id]) || ! self::linked((int) $variantProducts[(int) $id], (int) $id), ARRAY_FILTER_USE_KEY),
         ];
     }
 
-    /** Whether a product (or one of its variants) follows a Business tools stock item. */
+    /**
+     * Whether a product (without $variantId: the product's own stock) or one of its variants follows a
+     * Business tools stock item, so that only Business tools sets it (part 10). Only while the shop's
+     * stock feature is on: read-only or off, Business tools cannot act, and the listing is the shop's
+     * to set again everywhere (stock page, product form, bulk edit, CSV, pre-orders, Telegram).
+     */
     public static function linked(int $productId, ?int $variantId = null): bool
     {
-        return DB::table('biz_item_listings')->where('product_id', $productId)
-            ->where(fn ($q) => $q->whereNull('product_variant_id')->when($variantId, fn ($w) => $w->orWhere('product_variant_id', $variantId)))->exists();
+        return self::followedItem($productId, $variantId) !== null;
+    }
+
+    /** The Business tools stock item (its id) a listing follows while the shop's stock feature is on; null otherwise. */
+    public static function followedItem(int $productId, ?int $variantId = null): ?int
+    {
+        $row = DB::table('biz_item_listings')->where('product_id', $productId)
+            ->where(fn ($q) => $q->whereNull('product_variant_id')->when($variantId, fn ($w) => $w->orWhere('product_variant_id', $variantId)))
+            ->orderByRaw('product_variant_id IS NULL')->first(['item_id', 'shop_id']);
+
+        return $row !== null && self::stockOn((int) $row->shop_id) ? (int) $row->item_id : null;
+    }
+
+    /**
+     * Every listing of a shop that follows a stock item now (none while its stock feature is not on),
+     * for pages that list many: "product id:variant id" (0 for the product's own stock) => item id.
+     *
+     * @return array<string, int>
+     */
+    public static function linkedItems(int $shopId): array
+    {
+        if (! self::stockOn($shopId)) {
+            return [];
+        }
+
+        return DB::table('biz_item_listings')->where('shop_id', $shopId)->get(['item_id', 'product_id', 'product_variant_id'])
+            ->mapWithKeys(fn ($row) => [$row->product_id.':'.($row->product_variant_id ?? 0) => (int) $row->item_id])->all();
+    }
+
+    protected static function stockOn(int $shopId): bool
+    {
+        return \App\Business\Billing\BusinessAccess::on(\App\Models\User::find($shopId), 'stock');
     }
 
     /**

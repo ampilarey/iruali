@@ -768,9 +768,17 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
   the rounding); the owner carries a loss unless it is carried into the next trip; settlement sheets.
 - **Processing (part 9).** Inputs out, outputs in, cost spread by weight or share, yield shown.
 - **Listings follow stock (part 10).** A listing linked to an item shows what the item allows; online
-  orders, pre-order stock, cancels and returns move the item; iruali's commission is the shop's
-  expense and a paid payout clears what iruali owed; the stock page, product form, bulk edit and CSV
-  import cannot change a linked listing.
+  orders and pre-order stock issue the item when the stock is taken (cost of goods sold); a cancel or
+  a return receives back only what went out for that line, even after the listing was unlinked. A
+  paid order (card, transfer, or cash on delivery once confirmed) is an online sale under Selling,
+  marked Online, with the customer and the lines after the shop's own discounts, GST on sales for a
+  registered shop as on its iruali invoice, iruali's commission as an expense, and the rest owed by
+  "iruali (online sales)" (found by a fixed key) until the payout clears it; a cancel or return voids
+  it that day and makes it again for what is left. The marketplace reaches Business tools only through
+  events after commit (`app/Events`, `App\Business\Listings\ListingFollower`), which can never stop an
+  order. Only while the shop's `stock` feature is on: read-only or off, linked listings are set in
+  Seller Centre as before and nothing follows; otherwise the stock page, product form, bulk edit, CSV
+  import and pre-order "Stock arrived" cannot change a linked listing (`StockEdits::linked()`).
 - **Workers and roles (part 11).** Wages, bonuses, deductions, advances; roles storekeeper, buyer,
   sales and accountant, and managers for everything but the owner's pages (`config/shop_staff.php`).
 - **Trade connections (part 12).** Linked shops (invited by link or SMS): invoices arrive as bills to

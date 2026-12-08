@@ -120,6 +120,10 @@
                         @csrf
                         <input type="hidden" name="submission" value="{{ \Illuminate\Support\Str::uuid() }}">
                         <h3 class="text-sm font-semibold text-gray-900">{{ __('Stock arrived') }}</h3>
+                        @php $followsItem = \App\Services\StockEdits::followedItem((int) $product->id) ?? collect(\App\Services\StockEdits::linkedItems((int) $product->seller_id))->first(fn ($item, $key) => str_starts_with((string) $key, $product->id.':')); @endphp
+                        @if($followsItem)
+                            <p class="text-xs text-amber-800" data-follows-item>{{ __('This listing\'s stock is set by Business tools: record the delivery on its stock item there.') }} <a href="{{ route('seller.business.items.show', $followsItem) }}" class="underline">{{ __('Open the stock item') }}</a></p>
+                        @endif
                         @if($product->has_variants)
                             @foreach($variants as $variant)
                                 <div class="flex items-center justify-between gap-3">

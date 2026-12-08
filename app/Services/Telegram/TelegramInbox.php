@@ -191,15 +191,17 @@ class TelegramInbox
         $flowText = TelegramMenu::command(trim((string) ($message['text'] ?? ''))) ?? trim((string) ($message['text'] ?? ''));
         if (($chat['type'] ?? '') === 'private' && ($flow = app(BusinessFlows::class)->active($chatId)) !== null
             && (! str_starts_with($flowText, '/') || preg_match('/^\/cancel\b/', $flowText))) {
-            $from = (string) ($message['from']['id'] ?? $chatId);
-            $said = isset($message['photo']) ? app(BusinessFlows::class)->photo($flow, $message, $from) : app(BusinessFlows::class)->text($flow, $flowText, $from);
-            if ($said !== null) {
-                foreach ($said as $card) {
-                    $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
-                }
-
+            // The same twenty messages a minute per chat as everything else below (each answer here writes and replies)
+            if (! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
                 return;
             }
+            $from = (string) ($message['from']['id'] ?? $chatId);
+            $said = isset($message['photo']) ? app(BusinessFlows::class)->photo($flow, $message, $from) : app(BusinessFlows::class)->text($flow, $flowText, $from);
+            foreach ($said as $card) {
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
+
+            return;
         }
         if (isset($message['photo']) && ($chat['type'] ?? '') === 'private') {
             if (\Illuminate\Support\Facades\RateLimiter::attempt('telegram-photo:'.$chatId, 12, fn () => true, 60) && ($said = app(ShopTools::class)->photo($message, $chatId)) !== null) {

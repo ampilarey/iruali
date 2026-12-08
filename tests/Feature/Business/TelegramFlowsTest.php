@@ -753,4 +753,34 @@ class TelegramFlowsTest extends TestCase
         $this->assertSame('Bought for Catch N Go: press Cancel at any time.', $this->texts('700')[count($this->texts('700')) - 2]);
         $this->assertSame($this->shop->id, (int) TelegramFlow::query()->value('shop_id'));
     }
+
+    public function test_a_photo_sent_too_early_in_an_entry_is_answered_by_the_entry(): void
+    {
+        $this->says('🧮 Expense', '500');
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->sendsPhoto('500'); // the receipt, sent before the amount
+        $this->assertStringContainsString('Keep the receipt photo for a moment', $this->recent('500'));
+        $this->assertStringContainsString('How much, in MVR?', $this->lastText('500'));
+        $this->assertSame('amount', TelegramFlow::query()->value('step'));
+        $this->assertSame(0, \App\Models\AiListing::query()->count());
+
+        $this->says('✅ Count', '500');
+        $this->sendsPhoto('500');
+        $this->assertStringContainsString('A photo is not part of this entry', $this->recent('500'));
+    }
+
+    public function test_typed_answers_in_an_entry_are_rate_limited_like_any_message(): void
+    {
+        $this->says('🧮 Expense', '500');
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->says('450', '500');
+        $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
+        $this->press('bf:skip', '500');
+        $before = count($this->texts('500'));
+        for ($i = 0; $i < 25; $i++) {
+            $this->says('hello', '500');
+        }
+        // Twenty messages a minute per chat, the two typed above included
+        $this->assertSame(18, count($this->texts('500')) - $before);
+    }
 }

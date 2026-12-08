@@ -148,13 +148,21 @@ class BusinessFlows
     /**
      * A photo sent while a flow is in progress (an expense's receipt).
      *
+     * Any photo while an entry is in progress is the entry's to answer: one sent before the receipt step, or
+     * to an entry that takes none, is not used (and never starts a listing helper draft).
+     *
      * @param  array<string, mixed>  $message
-     * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>}>|null null: not for the flow
+     * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>}>
      */
-    public function photo(TelegramFlow $flow, array $message, string $from): ?array
+    public function photo(TelegramFlow $flow, array $message, string $from): array
     {
-        if ($flow->step !== 'photo' || $flow->from_id !== $from) {
-            return null;
+        if ($flow->from_id !== $from) {
+            return [$this->say('Someone else is in the middle of an entry here. They can finish or press Cancel.')];
+        }
+        if ($flow->step !== 'photo') {
+            return [$this->say($flow->flow === 'expense'
+                ? 'Keep the receipt photo for a moment: it is asked for after the account.'
+                : 'A photo is not part of this entry, so it was not used. Finish the entry or press Cancel first, then send it again.'), $this->question($flow)];
         }
         $sizes = array_values(array_filter((array) ($message['photo'] ?? []), 'is_array'));
         $fileId = (string) (end($sizes)['file_id'] ?? '');

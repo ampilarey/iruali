@@ -4271,5 +4271,12 @@
     "they owe": "އެމީހުން ދައްކަންޖެހޭ",
     "they owed you :amount": "އެމީހުން ތިޔަބޭފުޅާއަށް :amount ދައްކަންޖެހުނު",
     "undone": "އަނބުރާލެވިފައި",
-    "you owed them :amount": "ތިޔަބޭފުޅާ އެމީހުންނަށް :amount ދައްކަންޖެހުނު"
+    "you owed them :amount": "ތިޔަބޭފުޅާ އެމީހުންނަށް :amount ދައްކަންޖެހުނު",
+    ":shop: invoice :number for :amount was due on :date. See it here: :url": ":shop: :amount ގެ އިންވޮއިސް :number ދައްކަންޖެހުނީ :date ގައެވެ. މިތަނުން ބައްލަވާ: :url",
+    "Still to pay": "ދައްކަން ބާކީ",
+    "Cash sale": "ނަގުދު ވިއްކުން",
+    "This invoice was voided.": "މި އިންވޮއިސް ބާތިލުކޮށްފައިވެއެވެ.",
+    "Before GST": "ޖީއެސްޓީގެ ކުރިން",
+    "Number": "ނަންބަރު",
+    "Selling": "ވިއްކުން"
 }

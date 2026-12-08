@@ -157,6 +157,8 @@ class ShopTools
                 ? $say($this->itemsList($link->shop, trim($argument))) : null,
             'owe' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'buying') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owe')
                 ? $say($this->oweList($link->shop)) : null,
+            'owed' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'selling') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owed')
+                ? $say($this->owedList($link->shop)) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -226,6 +228,24 @@ class ShopTools
                 $lines[] = ($row['late'] > 0 ? '⚠️ ' : '• ').$row['party']->name.': '.\App\Support\Money::format($row['owed'] / 100).($row['late'] > 0 ? ' ('.$row['late'].' days late)' : '');
             }
             $lines[] = 'Pay on the website: '.route('seller.business.owe');
+
+            return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → Who owes me (part 5): totals by customer, the overdue first. */
+    protected function owedList(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $rows = app(\App\Business\Services\Balances::class)->owedByCustomers();
+            if ($rows->isEmpty()) {
+                return 'No customer owes you anything.';
+            }
+            $lines = ['Customers owe you '.\App\Support\Money::format($rows->sum('owed') / 100).':'];
+            foreach ($rows->take(15) as $row) {
+                $lines[] = ($row['late'] > 0 ? '⚠️ ' : '• ').$row['party']->name.': '.\App\Support\Money::format($row['owed'] / 100).($row['late'] > 0 ? ' ('.$row['late'].' days late)' : '');
+            }
+            $lines[] = 'Remind or record a payment: '.route('seller.business.owed');
 
             return implode("\n", $lines);
         });

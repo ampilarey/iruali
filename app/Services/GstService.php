@@ -266,12 +266,37 @@ class GstService
         return route('orders.invoice', [$order, $part, 'booking' => 1]);
     }
 
-    /** The highest number a shop has issued, on an order's invoice or on a booking fee's. */
+    /**
+     * Run $work with the shop's next tax invoice number taken, inside the transaction that holds the
+     * shop's series locked (Business tools invoices of a GST-registered shop, part 5): one unbroken
+     * series with its iruali invoices. $work gets (sequence, number); if it throws, the number is not
+     * used. Call it outside any other transaction (see lockCounter()).
+     *
+     * @template T
+     *
+     * @param  Closure(int, string): T  $work
+     * @return T
+     */
+    public function withShopInvoiceNumber(int $sellerId, Closure $work): mixed
+    {
+        $series = 'shop:'.$sellerId;
+        $this->ensureSeries($series);
+
+        return DB::transaction(function () use ($series, $sellerId, $work) {
+            $last = $this->lockCounter($series);
+            $sequence = $this->takeNumber($series, $last, fn () => $this->highestShopNumber($sellerId));
+
+            return $work($sequence, $this->shopInvoiceNumber($sellerId, $sequence));
+        }, 5);
+    }
+
+    /** The highest number a shop has issued: on an order's invoice, a booking fee's, or a Business tools invoice. */
     protected function highestShopNumber(?int $sellerId): int
     {
         return max(
             (int) SellerOrder::where('seller_id', $sellerId)->max('invoice_sequence'),
             (int) SellerOrder::where('seller_id', $sellerId)->max('deposit_invoice_sequence'),
+            $sellerId ? (int) DB::table('biz_docs')->where('shop_id', $sellerId)->where('kind', 'sale')->max('tax_sequence') : 0,
         );
     }
 

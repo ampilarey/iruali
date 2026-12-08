@@ -87,7 +87,11 @@ class BooksCheck
         }
         $shared = PaymentDoc::query()->toBase()->join('biz_payments', 'biz_payments.id', '=', 'biz_payment_docs.payment_id')->whereNull('biz_payments.voided_at')
             ->selectRaw('biz_payment_docs.doc_id AS doc_id, SUM(biz_payment_docs.amount) AS a')->groupBy('biz_payment_docs.doc_id')->pluck('a', 'doc_id');
-        foreach (Doc::query()->where(fn ($q) => $q->where('paid', '>', 0)->orWhereIn('id', $shared->keys()))->get() as $doc) {
+        // A cash sale (no person) is paid in full when made, with no payment of its own
+        foreach (Doc::query()->whereNull('party_id')->where('status', 'posted')->whereColumn('paid', '<>', 'total')->get() as $doc) {
+            $problems[] = 'Cash sale '.$doc->number.': paid '.$doc->paid.' is not its total '.$doc->total.'.';
+        }
+        foreach (Doc::query()->whereNotNull('party_id')->where(fn ($q) => $q->where('paid', '>', 0)->orWhereIn('id', $shared->keys()))->get() as $doc) {
             $sum = Num::toInt((string) ($shared[$doc->getKey()] ?? '0'), Num::MONEY);
             if (Num::toInt((string) $doc->paid, Num::MONEY) !== $sum || $sum > $doc->totalLaari()) {
                 $problems[] = 'Document '.$doc->number.': paid '.$doc->paid.' does not match the payments shared to it ('.Num::toDecimal($sum, Num::MONEY).').';

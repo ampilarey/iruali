@@ -4,6 +4,7 @@ namespace App\Business\Services;
 
 use App\Business\Models\Account;
 use App\Business\Models\Doc;
+use App\Business\Models\DocLine;
 use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
@@ -38,7 +39,7 @@ class DocService
     /**
      * Post a purchase.
      *
-     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: int, gst?: bool}>  $lines  quantity in thousandths, price in laari before GST
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines  quantity in thousandths, price in laari before GST (entered every time)
      * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
      */
     public function purchase(Party $supplier, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $supplierRef = null, ?string $note = null, ?array $paidNow = null, ?User $by = null): Doc
@@ -46,7 +47,7 @@ class DocService
         if (Party::query()->whereKey($supplier->getKey())->doesntExist()) {
             throw new BooksException('That supplier is not one of this shop\'s.');
         }
-        $built = $this->build($lines);
+        $built = $this->build($lines, false);
         $day = Carbon::parse($date)->startOfDay();
 
         return DB::transaction(function () use ($supplier, $day, $built, $due, $supplierRef, $note, $paidNow, $by) {
@@ -101,6 +102,116 @@ class DocService
     }
 
     /**
+     * Post an invoice (part 5): the stock leaves at its average cost (kept on the line, so the profit is
+     * the price less that cost), booked as sales, cost of goods sold, owed by the customer, and GST on
+     * sales when the shop is registered. A GST-registered shop's invoice takes the next number of its
+     * iruali invoice series; others number S-000001. No customer: a cash sale, paid in full now.
+     *
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines  a null price takes the item's sale price
+     * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
+     */
+    public function sale(?Party $customer, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $note = null, ?array $paidNow = null, bool $overLimitAllowed = false, ?User $by = null): Doc
+    {
+        if ($customer !== null && Party::query()->whereKey($customer->getKey())->doesntExist()) {
+            throw new BooksException('That customer is not one of this shop\'s.');
+        }
+        $built = $this->build($lines, true);
+        if ($customer === null) {
+            // A cash sale is paid in full now, into the account given
+            if ($paidNow === null) {
+                throw new BooksException(__('A cash sale is paid now: pick the account the money went into.'));
+            }
+            $paidNow['paid'] = $built['total'];
+        }
+        $paid = $paidNow['paid'] ?? 0;
+        if ($paid > $built['total']) {
+            throw new BooksException(__('Paid now cannot be more than the total.'));
+        }
+        if ($customer !== null && ! $overLimitAllowed && ($limit = Num::toInt((string) ($customer->credit_limit ?? '0'), Num::MONEY)) > 0) {
+            $owed = $this->books->partyBalance($customer) + $built['total'] - $paid;
+            if ($owed > $limit) {
+                throw new CreditLimitException(__(':name would owe :owed, over their limit of :limit.', ['name' => $customer->name, 'owed' => \App\Support\Money::format($owed / 100), 'limit' => \App\Support\Money::format($limit / 100)]));
+            }
+        }
+        $day = Carbon::parse($date)->startOfDay();
+        $post = fn (?int $taxSequence, ?string $taxNumber) => $this->postSale($customer, $day, $built, $due, $note, $paidNow, $taxSequence, $taxNumber, $by);
+
+        // A registered shop's tax invoices are one unbroken series with its iruali invoices
+        return self::gstBasis() > 0
+            ? app(GstService::class)->withShopInvoiceNumber(BusinessContext::requireShopId(), fn (int $sequence, string $number) => $post($sequence, $number))
+            : DB::transaction(fn () => $post(null, null));
+    }
+
+    /**
+     * @param  array{lines: list<array{row: array<string, mixed>, item: ?Item, quantity: int, total: int}>, subtotal: int, gst: int, total: int}  $built
+     * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
+     */
+    protected function postSale(?Party $customer, Carbon $day, array $built, ?CarbonInterface $due, ?string $note, ?array $paidNow, ?int $taxSequence, ?string $taxNumber, ?User $by): Doc
+    {
+        $doc = new Doc(['kind' => 'sale', 'party_id' => $customer?->getKey(), 'date' => $day->toDateString(), 'note' => $note, 'created_by' => $by?->getKey() ?? auth()->id()]);
+        $seq = $this->nextSeq('sale');
+        $paid = $paidNow['paid'] ?? 0;
+        $doc->forceFill([
+            'seq' => $seq,
+            'number' => $taxNumber ?? 'S-'.str_pad((string) $seq, 6, '0', STR_PAD_LEFT),
+            'tax_sequence' => $taxSequence,
+            'status' => 'posted',
+            'subtotal' => Num::toDecimal($built['subtotal'], Num::MONEY),
+            'gst' => Num::toDecimal($built['gst'], Num::MONEY),
+            'total' => Num::toDecimal($built['total'], Num::MONEY),
+            'paid' => $customer === null ? Num::toDecimal($built['total'], Num::MONEY) : '0.00',
+            'due_date' => $paid >= $built['total'] ? null : ($due ?? $day->copy()->addDays((int) $customer?->terms_days))->toDateString(),
+        ])->save();
+
+        $cost = 0;
+        foreach ($built['lines'] as $i => $line) {
+            $row = $doc->lines()->create($line['row'] + ['sort' => $i]);
+            $item = $line['item'];
+            if ($item !== null && $item->tracks_stock) {
+                $move = $this->ledger->move($item, -$line['quantity'], 'issue', $day, null, 'doc:'.$doc->getKey().':'.$row->getKey(), $doc->number, 'doc', $doc->getKey(), null, $by);
+                $lineCost = abs(Num::toInt((string) $move->value, Num::MONEY));
+                $row->forceFill(['stock_move_id' => $move->getKey(), 'cost' => Num::toDecimal($lineCost, Num::MONEY)])->save();
+                $cost += $lineCost;
+            }
+        }
+
+        $entryLines = $customer !== null
+            ? [['account' => 'receivable', 'party' => $customer, 'debit' => $built['total']]]
+            : [['account' => $paidNow['account'] ?? 'cash', 'debit' => $built['total']]];
+        if ($built['subtotal'] > 0) {
+            $entryLines[] = ['account' => 'sales', 'credit' => $built['subtotal']];
+        }
+        if ($built['gst'] > 0) {
+            $entryLines[] = ['account' => 'gst_sales', 'credit' => $built['gst']];
+        }
+        if ($cost > 0) {
+            $entryLines[] = ['account' => 'cogs', 'debit' => $cost];
+            $entryLines[] = ['account' => 'stock', 'credit' => $cost];
+        }
+        $label = $customer !== null ? __('Invoice :number to :name', ['number' => $doc->number, 'name' => $customer->name]) : __('Cash sale :number', ['number' => $doc->number]);
+        $entry = $this->books->post($day, $label, $entryLines, 'doc', $doc->getKey(), $by);
+        $doc->forceFill(['entry_id' => $entry->getKey()])->save();
+
+        if ($customer !== null) {
+            if ($paid > 0 && $paidNow !== null) {
+                $this->payments->record($customer, 'in', $paid, $day, $paidNow['account'], $paidNow['method'] ?? 'cash', $paidNow['reference'] ?? null, null, [$doc->getKey()], $by);
+            } else {
+                $this->payments->applyCredit($customer, 'in');
+            }
+        }
+
+        return $doc->refresh();
+    }
+
+    /** An invoice's profit in laari: the price before GST less what its stock cost when it left. */
+    public static function profit(Doc $doc): int
+    {
+        $cost = $doc->lines->sum(fn (DocLine $line) => Num::toInt((string) ($line->cost ?? '0'), Num::MONEY));
+
+        return Num::toInt((string) $doc->subtotal, Num::MONEY) - $cost;
+    }
+
+    /**
      * Void a document: stock that came in goes back out at what it came in at, the entry is reversed,
      * and what had been paid on it stays with the person as credit.
      */
@@ -145,12 +256,13 @@ class DocService
     }
 
     /**
-     * Lines checked and priced: each line's total before GST, its GST, and the document's totals.
+     * Lines checked and priced: each line's total before GST, its GST, and the document's totals. A
+     * sale line without a price takes the item's sale price; a purchase line always needs one.
      *
-     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: int, gst?: bool}>  $lines
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines
      * @return array{lines: list<array{row: array<string, mixed>, item: ?Item, quantity: int, total: int}>, subtotal: int, gst: int, total: int}
      */
-    protected function build(array $lines): array
+    protected function build(array $lines, bool $salePrices): array
     {
         $basis = self::gstBasis();
         $out = [];
@@ -164,10 +276,11 @@ class DocService
             if ($description === '') {
                 throw new BooksException(__('Each line needs an item or a description.'));
             }
-            if ($line['quantity'] <= 0 || $line['unit_price'] < 0) {
+            $price = $line['unit_price'] ?? ($salePrices && $item?->sale_price !== null ? Num::toInt((string) $item->sale_price, Num::MONEY) : null);
+            if ($line['quantity'] <= 0 || $price === null || $price < 0) {
                 throw new BooksException(__('Each line needs a quantity above zero and a price.'));
             }
-            $total = Num::lineTotal($line['unit_price'], $line['quantity']);
+            $total = Num::lineTotal($price, $line['quantity']);
             $lineGst = $basis > 0 && ($line['gst'] ?? false) ? Num::divideRounded($total * $basis, 10000) : 0;
             $subtotal += $total;
             $gst += $lineGst;
@@ -177,7 +290,7 @@ class DocService
                     'description' => mb_substr($description, 0, 200),
                     'quantity' => Num::toDecimal($line['quantity'], Num::QUANTITY),
                     'unit' => $item?->unit,
-                    'unit_price' => Num::toDecimal($line['unit_price'], Num::MONEY),
+                    'unit_price' => Num::toDecimal($price, Num::MONEY),
                     'gst_rate' => Num::toDecimal($lineGst > 0 ? $basis : 0, Num::MONEY),
                     'line_total' => Num::toDecimal($total, Num::MONEY),
                     'gst' => Num::toDecimal($lineGst, Num::MONEY),

@@ -4,6 +4,7 @@ use App\Business\Http\Controllers\BooksController;
 use App\Business\Http\Controllers\BusinessHomeController;
 use App\Business\Http\Controllers\BuyingController;
 use App\Business\Http\Controllers\PeopleController;
+use App\Business\Http\Controllers\SellingController;
 use App\Business\Http\Controllers\SetupController;
 use App\Business\Http\Controllers\StockController;
 use Illuminate\Support\Facades\Route;
@@ -71,6 +72,27 @@ Route::middleware(['auth', 'role:seller', 'business:buying'])->prefix('seller/bu
     Route::post('/supplier-payments/{payment}/void', [BuyingController::class, 'voidPayment'])->name('supplier-payments.void')->whereNumber('payment');
     Route::get('/what-i-owe', [BuyingController::class, 'owe'])->name('owe');
 });
+
+// Part 5: selling on invoice
+Route::middleware(['auth', 'role:seller', 'business:selling'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/invoices', [SellingController::class, 'index'])->name('invoices.index');
+    Route::get('/invoices/new', [SellingController::class, 'create'])->name('invoices.create');
+    Route::post('/invoices', [SellingController::class, 'store'])->name('invoices.store');
+    Route::get('/invoices/{doc}', [SellingController::class, 'show'])->name('invoices.show')->whereNumber('doc');
+    Route::get('/invoices/{doc}/print', [SellingController::class, 'print'])->name('invoices.print')->whereNumber('doc');
+    Route::post('/invoices/{doc}/void', [SellingController::class, 'void'])->name('invoices.void')->whereNumber('doc');
+    Route::get('/get-paid', [SellingController::class, 'getPaid'])->name('customer-payments.create');
+    Route::post('/get-paid', [SellingController::class, 'storePayment'])->name('customer-payments.store');
+    Route::post('/customer-payments/{payment}/void', [SellingController::class, 'voidPayment'])->name('customer-payments.void')->whereNumber('payment');
+    Route::get('/who-owes-me', [SellingController::class, 'owed'])->name('owed');
+    Route::post('/who-owes-me/{party}/remind', [SellingController::class, 'remind'])->name('owed.remind')->whereNumber('party')
+        ->middleware('throttle:20,60,seller.business.remind');
+    Route::post('/who-owes-me/auto', [SellingController::class, 'autoRemind'])->name('owed.auto');
+});
+
+// An invoice opened by its signed link (no sign-in; the link names the shop)
+Route::get('/business/invoices/{shop}/{doc}', [SellingController::class, 'shared'])->name('business.invoice.shared')
+    ->whereNumber('shop')->whereNumber('doc')->middleware(['signed', 'throttle:60,1,business.invoice.shared']);
 
 // A person's statement shared by its signed link (no sign-in; the link names the shop)
 Route::get('/business/statements/{shop}/{party}', [PeopleController::class, 'shared'])->name('business.statement.shared')

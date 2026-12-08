@@ -113,6 +113,20 @@ class TelegramShopToolsTest extends TestCase
         $this->assertFalse($this->told('601', 'Ali Ice Plant'));
     }
 
+    public function test_owed_lists_who_owes_the_shop_while_selling_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'selling', 'state' => 'read_only', 'billing_from' => now()->toDateString()]);
+        $this->says('🧾 Who owes me', '500');
+        $this->assertTrue($this->told('500', 'No customer owes you anything.'));
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            $party = \App\Business\Models\Party::query()->create(['name' => 'Resort Kitchen', 'is_customer' => true]);
+            app(\App\Business\Services\DocService::class)->sale($party, today()->subDays(20), [['description' => 'Tuna', 'quantity' => 1000, 'unit_price' => 30000]], today()->subDays(3));
+        });
+        $this->says('/owed', '500');
+        $this->assertTrue($this->told('500', "Customers owe you MVR 300.00:\n⚠️ Resort Kitchen: MVR 300.00 (3 days late)"));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);

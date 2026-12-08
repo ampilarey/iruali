@@ -23,6 +23,7 @@ class Party extends BusinessModel
         'archived' => 'boolean',
         'terms_days' => 'integer',
         'credit_limit' => 'decimal:2',
+        'reminded_at' => 'datetime',
     ];
 
     /** @return HasMany<EntryLine, $this> */

@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Business\Http\Controllers;
+
+use App\Business\Models\Account;
+use App\Business\Models\Doc;
+use App\Business\Models\Item;
+use App\Business\Models\Party;
+use App\Business\Models\Payment;
+use App\Business\Services\Balances;
+use App\Business\Services\Books;
+use App\Business\Services\BooksException;
+use App\Business\Services\CreditLimitException;
+use App\Business\Services\DocService;
+use App\Business\Services\InvoiceReminders;
+use App\Business\Services\PaymentService;
+use App\Business\Support\BusinessContext;
+use App\Business\Support\Num;
+use App\Models\ShopTaxProfile;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\View\View;
+
+/** Business tools → Selling on invoice (docs/BUSINESS_TOOLS_BUILD.md, part 5): invoices, getting paid, who owes me. */
+class SellingController extends BusinessController
+{
+    public function index(Request $request): View
+    {
+        $this->settings();
+        $docs = Doc::query()->where('kind', 'sale')->with('party')
+            ->when($request->query('party'), fn ($q, $party) => $q->where('party_id', (int) $party))
+            ->when($request->boolean('open'), fn ($q) => $q->where('status', 'posted')->whereColumn('paid', '<', 'total'))
+            ->latest('date')->latest('id')->paginate(30)->withQueryString();
+
+        return view('seller.business.selling.index', ['docs' => $docs]);
+    }
+
+    public function create(Request $request): View
+    {
+        $this->settings();
+
+        return view('seller.business.selling.form', [
+            'customers' => Party::query()->active()->where('is_customer', true)->orderBy('name')->get(),
+            'items' => Item::query()->active()->orderBy('name')->get(),
+            'accounts' => $this->moneyAccounts(),
+            'rows' => min(30, max(3, (int) $request->query('lines', 5))),
+            'gst' => DocService::gstBasis(),
+            'party' => (int) $request->query('party', 0),
+        ]);
+    }
+
+    public function store(Request $request, DocService $docs): RedirectResponse
+    {
+        $this->settings();
+        $data = $request->validate([
+            'party_id' => ['nullable', 'integer'],
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'due_date' => ['nullable', 'date', 'after_or_equal:date'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'lines' => ['required', 'array', 'max:30'],
+            'lines.*.item_id' => ['nullable', 'integer'],
+            'lines.*.description' => ['nullable', 'string', 'max:200'],
+            'lines.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
+            'lines.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'lines.*.gst' => ['nullable', 'boolean'],
+            'paid' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'account_id' => ['nullable', 'integer'],
+            'method' => ['nullable', 'in:'.implode(',', Payment::METHODS)],
+            'over_limit_ok' => ['nullable', 'boolean'],
+        ]);
+        $customer = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
+        $lines = $this->lines($data['lines']);
+        if ($lines === []) {
+            return back()->withInput()->withErrors(['lines' => __('Add at least one line: an item or words, a quantity and a price.')]);
+        }
+        $paid = Num::toInt((string) ($data['paid'] ?? '0'), Num::MONEY);
+        $account = Account::query()->where('is_money', true)->find($data['account_id'] ?? 0);
+        if (($paid > 0 || $customer === null) && $account === null) {
+            return back()->withInput()->withErrors(['account_id' => __('Pick the cash or bank account the money went into.')]);
+        }
+        try {
+            $doc = $docs->sale($customer, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, $data['note'] ?? null,
+                $account !== null && ($paid > 0 || $customer === null) ? ['paid' => $paid, 'account' => $account, 'method' => $data['method'] ?? 'cash'] : null,
+                // Over the credit limit only with the owner's (or, later, a manager's) yes
+                $request->boolean('over_limit_ok') && $request->user()?->is($this->shop()), $request->user());
+        } catch (CreditLimitException $e) {
+            return back()->withInput()->withErrors(['over_limit' => $e->getMessage()]);
+        } catch (BooksException $e) {
+            return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+        }
+
+        return redirect()->route('seller.business.invoices.show', $doc)->with('success', __('Invoice :number saved.', ['number' => $doc->number]));
+    }
+
+    public function show(int $doc, InvoiceReminders $reminders): View
+    {
+        $this->settings();
+        $row = Doc::query()->where('kind', 'sale')->with(['lines.item', 'party', 'payments.payment'])->findOrFail($doc);
+
+        return view('seller.business.selling.show', [
+            'doc' => $row,
+            'profit' => DocService::profit($row),
+            'shareUrl' => $reminders->link($row),
+            'whatsApp' => $row->party && $row->party->phone && $row->openLaari() > 0 && $row->daysLate() > 0 ? $reminders->whatsApp($row->party, $row, $this->shop()) : null,
+        ]);
+    }
+
+    /** The invoice to print (the shop's own). */
+    public function print(int $doc): View
+    {
+        $this->settings();
+
+        return $this->document(Doc::query()->where('kind', 'sale')->with(['lines', 'party'])->findOrFail($doc), $this->shop(), route('seller.business.invoices.show', $doc));
+    }
+
+    /** The invoice opened by its signed link, without an account. */
+    public function shared(int $shop, int $doc): View
+    {
+        $owner = User::query()->findOrFail($shop);
+
+        return BusinessContext::for($owner, fn () => $this->document(Doc::query()->where('kind', 'sale')->with(['lines', 'party'])->findOrFail($doc), $owner, null));
+    }
+
+    public function void(Request $request, int $doc, DocService $docs): RedirectResponse
+    {
+        $this->settings();
+        $row = Doc::query()->where('kind', 'sale')->findOrFail($doc);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:200']]);
+        try {
+            $docs->void($row, $data['reason'], $request->user());
+        } catch (BooksException $e) {
+            return back()->withErrors(['void' => $e->getMessage()]);
+        }
+
+        return back()->with('success', __(':number is voided.', ['number' => $row->number]));
+    }
+
+    public function getPaid(Request $request, Books $books): View
+    {
+        $this->settings();
+        $party = Party::query()->findOrFail((int) $request->query('party'));
+
+        return view('seller.business.selling.receive', [
+            'party' => $party,
+            'owed' => $books->partyBalance($party),
+            'open' => Doc::query()->where('kind', 'sale')->where('party_id', $party->getKey())->where('status', 'posted')->whereColumn('paid', '<', 'total')->orderBy('date')->orderBy('id')->get(),
+            'accounts' => $this->moneyAccounts(),
+        ]);
+    }
+
+    public function storePayment(Request $request, PaymentService $payments): RedirectResponse
+    {
+        $this->settings();
+        $data = $request->validate([
+            'party_id' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'date' => ['required', 'date', 'before_or_equal:today'],
+            'account_id' => ['required', 'integer'],
+            'method' => ['required', 'in:'.implode(',', Payment::METHODS)],
+            'reference' => ['nullable', 'string', 'max:60'],
+            'docs' => ['nullable', 'array'],
+            'docs.*' => ['integer'],
+        ]);
+        $party = Party::query()->findOrFail($data['party_id']);
+        $account = Account::query()->where('is_money', true)->findOrFail($data['account_id']);
+        try {
+            $payments->record($party, 'in', Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $account, $data['method'], $data['reference'] ?? null, null, array_values(array_map('intval', $data['docs'] ?? [])), $request->user());
+        } catch (BooksException $e) {
+            return back()->withInput()->withErrors(['amount' => $e->getMessage()]);
+        }
+
+        return redirect()->route('seller.business.owed')->with('success', __('Payment from :name saved.', ['name' => $party->name]));
+    }
+
+    public function voidPayment(Request $request, int $payment, PaymentService $payments): RedirectResponse
+    {
+        $this->settings();
+        $row = Payment::query()->where('direction', 'in')->findOrFail($payment);
+        try {
+            $payments->void($row, $request->user());
+        } catch (BooksException $e) {
+            return back()->withErrors(['void' => $e->getMessage()]);
+        }
+
+        return back()->with('success', __('The payment is undone.'));
+    }
+
+    /** Who owes me: each customer who owes the shop, the most overdue first. */
+    public function owed(Balances $balances): View
+    {
+        $settings = $this->settings();
+        $rows = $balances->owedByCustomers();
+
+        return view('seller.business.selling.owed', ['rows' => $rows, 'total' => $rows->sum('owed'), 'settings' => $settings]);
+    }
+
+    public function remind(int $party, InvoiceReminders $reminders): RedirectResponse
+    {
+        $this->settings();
+        $row = Party::query()->findOrFail($party);
+        $problem = $reminders->send($row, $this->shop());
+
+        return $problem === null ? back()->with('success', __('Reminder sent to :name.', ['name' => $row->name])) : back()->with('error', $problem);
+    }
+
+    public function autoRemind(Request $request): RedirectResponse
+    {
+        $settings = $this->settings();
+        $settings->forceFill(['auto_remind' => $request->boolean('auto_remind')])->save();
+
+        return back()->with('success', $settings->auto_remind ? __('Customers with overdue invoices will get a reminder each week.') : __('Automatic reminders are off.'));
+    }
+
+    protected function document(Doc $doc, User $shop, ?string $back): View
+    {
+        return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'tax' => $doc->tax_sequence !== null ? ShopTaxProfile::forUser($shop->id) : null, 'back' => $back]);
+    }
+}

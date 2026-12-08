@@ -12,6 +12,9 @@
     if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'buying')) {
         $bizLinks['seller.business.purchases.index'] = [__('Buying'), ['seller.business.purchases.*', 'seller.business.supplier-payments.*', 'seller.business.owe']];
     }
+    if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'selling')) {
+        $bizLinks['seller.business.invoices.index'] = [__('Selling'), ['seller.business.invoices.*', 'seller.business.customer-payments.*', 'seller.business.owed*']];
+    }
 @endphp
 @if(count($bizLinks) > 1)
     <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>

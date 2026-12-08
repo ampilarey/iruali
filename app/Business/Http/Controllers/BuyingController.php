@@ -16,7 +16,6 @@ use App\Business\Support\Num;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /** Business tools → Buying (docs/BUSINESS_TOOLS_BUILD.md, part 4): purchases, paying suppliers, what I owe. */
@@ -165,37 +164,5 @@ class BuyingController extends BusinessController
         $rows = $balances->owedToSuppliers();
 
         return view('seller.business.buying.owe', ['rows' => $rows, 'total' => $rows->sum('owed'), 'books' => -app(Books::class)->balance('payable')]);
-    }
-
-    /** @return Collection<int, Account> */
-    protected function moneyAccounts(): Collection
-    {
-        return Account::query()->where('is_money', true)->where('archived', false)->orderBy('sort')->get();
-    }
-
-    /**
-     * The form's filled lines as DocService takes them; empty rows are skipped.
-     *
-     * @param  array<int|string, array<string, mixed>>  $rows
-     * @return list<array{item_id: ?int, description: ?string, quantity: int, unit_price: int, gst: bool}>
-     */
-    protected function lines(array $rows): array
-    {
-        $lines = [];
-        foreach ($rows as $row) {
-            $hasWhat = ! empty($row['item_id']) || trim((string) ($row['description'] ?? '')) !== '';
-            if (! $hasWhat && empty($row['quantity']) && empty($row['unit_price'])) {
-                continue;
-            }
-            $lines[] = [
-                'item_id' => ! empty($row['item_id']) ? (int) $row['item_id'] : null,
-                'description' => isset($row['description']) ? (string) $row['description'] : null,
-                'quantity' => Num::toInt((string) ($row['quantity'] ?? '0'), Num::QUANTITY),
-                'unit_price' => Num::toInt((string) ($row['unit_price'] ?? '0'), Num::MONEY),
-                'gst' => (bool) ($row['gst'] ?? false),
-            ];
-        }
-
-        return $lines;
     }
 }

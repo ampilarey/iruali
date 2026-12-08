@@ -28,6 +28,7 @@ class SmsTypes
         'quotes' => 'Bulk quotes',
         'disputes' => 'Disputes',
         'marketing' => 'Offers',
+        'business' => 'Business tools',
     ];
 
     /**
@@ -185,6 +186,11 @@ class SmsTypes
                 'group' => 'quotes', 'label' => 'Quote request declined',
                 'text' => 'iruali: your quote request #:number for :product was declined. :url',
                 'data' => ['number' => '12', 'product' => 'Coir rope, 10 m', 'url' => 'https://iruali.mv/quotes/12'],
+            ],
+            'business_invoice_reminder' => [
+                'group' => 'business', 'label' => 'A shop\'s invoice is overdue (Business tools)',
+                'text' => ':shop: invoice :number for :amount was due on :date. See it here: :url',
+                'data' => ['shop' => 'Catch N Go', 'number' => 'S-000012', 'amount' => 'MVR 1,250.00', 'date' => '12 Nov', 'url' => 'https://iruali.mv/business/invoices/12/34?signature=…'], 'required' => ['url'],
             ],
             'birthday_offer' => [
                 'group' => 'marketing', 'label' => 'Birthday offer',

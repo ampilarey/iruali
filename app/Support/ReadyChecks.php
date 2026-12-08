@@ -311,35 +311,68 @@ class ReadyChecks
 
     protected function checkBackup(): array
     {
-        $disks = (array) config('backup.backup.destination.disks', ['local']);
-        $disk = (string) ($disks[0] ?? 'local');
-        $fix = 'Run php artisan backup:run --only-db once by hand, and make sure the scheduler cron runs (it backs up nightly). Set BACKUP_DISKS=s3 to keep copies off the server.';
+        $disks = array_values(array_filter(array_map('strval', (array) config('backup.backup.destination.disks', ['local']))));
+        $disks = $disks === [] ? ['local'] : $disks;
+        $fix = 'Run php artisan backup:run --only-db once by hand, and make sure the scheduler cron runs (it backs up nightly). Set BACKUP_DISKS=local,s3 to keep copies off the server (docs/SERVERS.md → Off-server backups).';
 
-        $destination = BackupDestination::create($disk, (string) config('backup.backup.name'));
-        if (! $destination->isReachable()) {
-            return $this->fail("Backup disk '{$disk}' is not reachable", 'Check the disk in config/filesystems.php and the AWS_* keys in .env.');
-        }
+        // Every disk is checked, not only the first: an off-server copy that stopped arriving is the one that matters
+        $newestOverall = null;
+        $notAsked = [];
+        foreach ($disks as $disk) {
+            $where = $this->isOffServer($disk) ? "off-server disk '{$disk}'" : "disk '{$disk}'";
+            // The admin dashboard's copy of these checks never waits on the network: a real remote
+            // disk is asked only by `php artisan iruali:ready`
+            if ($this->offline && $this->isRemote($disk)) {
+                $notAsked[] = $disk;
 
-        $newest = $destination->newestBackup();
-        if (! $newest) {
-            return $this->fail("No backup on disk '{$disk}' yet", $fix);
-        }
+                continue;
+            }
+            try {
+                $destination = BackupDestination::create($disk, (string) config('backup.backup.name'));
+                $reachable = $destination->isReachable();
+            } catch (\Throwable $e) {
+                $reachable = false;
+            }
+            if (! $reachable) {
+                return $this->fail("Backup {$where} is not reachable", $this->isOffServer($disk)
+                    ? "Check the {$disk} disk's settings in .env (for s3: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, AWS_BUCKET, AWS_ENDPOINT), then php artisan config:cache (docs/SERVERS.md → Off-server backups)."
+                    : 'Check the disk in config/filesystems.php and that storage/ is writable.');
+            }
 
-        $age = $newest->date();
-        if ($age->lt(now()->subHours(48))) {
-            return $this->fail("Newest backup on '{$disk}' is from ".$age->diffForHumans(), $fix);
+            $newest = $destination->newestBackup();
+            if (! $newest) {
+                return $this->fail("No backup on {$where} yet", $fix);
+            }
+            $age = $newest->date();
+            if ($age->lt(now()->subHours(48))) {
+                return $this->fail("Newest backup on {$where} is from ".$age->diffForHumans(), $fix);
+            }
+            $newestOverall = $newestOverall === null || $age->gt($newestOverall) ? $age : $newestOverall;
         }
 
         // Copies only on this server go with it if the hosting account is lost
-        $offServer = array_values(array_filter($disks, fn ($name) => config("filesystems.disks.{$name}.driver") !== 'local'));
+        $offServer = array_values(array_filter($disks, fn ($name) => $this->isOffServer($name)));
         if ($offServer === []) {
             $detail = "Backups are kept only on this server ('".implode("', '", $disks)."'): an account or disk loss takes them too";
-            $offFix = 'Set BACKUP_DISKS=local,s3 (or another off-server disk) in .env, with that disk\'s keys, then php artisan config:cache.';
+            $offFix = 'Set BACKUP_DISKS=local,s3 (or another off-server disk) in .env, with that disk\'s keys, then php artisan config:cache (docs/SERVERS.md → Off-server backups).';
 
             return app()->isProduction() ? $this->fail($detail, $offFix) : $this->warn($detail, $offFix);
         }
 
-        return $this->pass("Newest backup on '{$disk}' ".$age->diffForHumans().', '.count($disks).' disk(s): '.implode(', ', $disks));
+        return $this->pass(($newestOverall === null ? 'Backups' : 'Newest backup '.$newestOverall->diffForHumans()).', on '.count($disks).' disk(s): '.implode(', ', $disks).' (off the server: '.implode(', ', $offServer).')'
+            .($notAsked === [] ? '' : '. Not asked from this page: '.implode(', ', $notAsked).' (php artisan iruali:ready does)'));
+    }
+
+    /** A disk reached over the network (anything but local files and the in-memory test disks) */
+    protected function isRemote(string $disk): bool
+    {
+        return in_array(config("filesystems.disks.{$disk}.driver"), ['s3', 'ftp', 'sftp'], true);
+    }
+
+    /** A backup disk that does not live on this server's own disk */
+    protected function isOffServer(string $disk): bool
+    {
+        return config("filesystems.disks.{$disk}.driver") !== 'local';
     }
 
     protected function checkUploads(): array

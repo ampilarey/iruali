@@ -26,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
         // Web push client with the site's VAPID keys (config/webpush.php)
         $this->app->bind(\Minishlink\WebPush\WebPush::class, fn () => \App\Notifications\Channels\WebPushChannel::client());
         $this->app->bind(\App\Support\SmokeFetcher::class, \App\Support\HttpSmokeFetcher::class);
+        // Business tools: the shop a request or job works on, fresh for each one
+        $this->app->scoped(\App\Business\Support\BusinessContext::class);
     }
 
     /**

@@ -70,7 +70,7 @@ tags come back. Claude Code sessions cannot push tags; the owner would create th
 | SMS | Dhiraagu, same API and login as Akuru (`PRODUCTION_DEPLOY.md` → SMS); set with `smssetup` |
 | BML | **not set yet**: card payment is off until the BML keys are added. Bank transfer and cash on delivery can be switched on meanwhile in Admin → Settings → Payment methods |
 | Logs | `LOG_STACK=daily`, `LOG_LEVEL=warning` (or `error`), `LOG_DAILY_DAYS=14`. `iruali:ready` fails on the never-rotated `single` log in production, and warns on debug level or more than 200 MB of logs |
-| `BACKUP_DISKS` | `local,s3` (or another off-server disk from `config/filesystems.php`, e.g. an S3-compatible bucket with the `AWS_*` settings). **Only `local` today**: `iruali:ready` fails until an off-server disk is added (owner decision C). Database nightly at 02:00, `storage/app` files weekly (Sunday 03:00); the deploy also takes a database copy before every migration |
+| `BACKUP_DISKS` | `local,s3` (or another off-server disk from `config/filesystems.php`, e.g. an S3-compatible bucket with the `AWS_*` settings). **Only `local` today**: `iruali:ready` fails until an off-server disk is added (owner decision C); the steps are under "Off-server backups" below. Database nightly at 02:00, `storage/app` files weekly (Sunday 03:00); the deploy also takes a database copy before every migration |
 | `SMS_DRIVER` | `dhiraagu`. `log` fails `iruali:ready` on production (texts would never leave the server) |
 
 Admin: `admin@iruali.mv`, two-step sign-in required for all staff unless switched off in Admin → Settings ("Staff must use two-step sign-in"). Locked out of /admin by it: `php artisan staff:two-factor off` on the server (`on` puts it back).
@@ -101,6 +101,46 @@ hidden, or left empty for "Forgot password"), `staff:unlock email` after too man
 
 Copy live data to test: restore a production backup on test, then `php artisan iruali:anonymise`
 there before anyone uses it (it replaces customers' names, emails, phones and addresses).
+
+## Off-server backups
+
+The database is backed up nightly at 02:00, and `storage/app` files weekly. Until a second disk off
+the server is added, every copy sits on the same hosting account as the site: if that account is
+lost, the copies go with it, and `iruali:ready` fails "Database backup" on production. This must
+pass **before Business tools part 2** (`docs/BUSINESS_TOOLS_BUILD.md`): iruali must not hold other
+businesses' books without it.
+
+Any S3-compatible storage works. Cloudflare R2 is suggested (10 GB free, no charge for downloading
+a copy back).
+
+1. **Make the bucket** (on a computer or phone browser): sign in at dash.cloudflare.com → R2 →
+   Create bucket, named `iruali-backups`, location Automatic. Then R2 → Manage API tokens → Create
+   API token: permission **Object Read & Write**, applied to that bucket only. Keep the page open:
+   it shows an **Access Key ID**, a **Secret Access Key** and the **endpoint**
+   (`https://<account id>.r2.cloudflarestorage.com`). Do not paste them anywhere but the server.
+2. **On the live server** (cPanel → Terminal), paste this block, then type `offsite` and answer the
+   questions (the two keys do not show while typed):
+   ```bash
+   cd ~/iruali
+   setenv() { v=$(printf '%s' "$2" | sed 's/[&|\\]/\\&/g'); if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$v|" .env; else [ -n "$(tail -c1 .env)" ] && echo >> .env; printf '%s=%s\n' "$1" "$2" >> .env; fi; }
+   offsite() {
+     read -p "Endpoint (https://....r2.cloudflarestorage.com): " ep
+     read -p "Bucket name: " bucket
+     read -s -p "Access Key ID: " id; echo
+     read -s -p "Secret Access Key: " secret; echo
+     setenv AWS_ENDPOINT "$ep"; setenv AWS_BUCKET "$bucket"; setenv AWS_DEFAULT_REGION auto
+     setenv AWS_USE_PATH_STYLE_ENDPOINT true
+     setenv AWS_ACCESS_KEY_ID "$id"; setenv AWS_SECRET_ACCESS_KEY "$secret"; unset id secret
+     setenv BACKUP_DISKS local,s3
+     php artisan config:cache && php artisan backup:run --only-db && php artisan iruali:ready 2>&1 | grep -E "backup|READY"
+   }
+   ```
+3. "Database backup" should say **PASS** and name `s3` as off the server. If it says the off-server
+   disk is not reachable, one of the four answers was wrong: type `offsite` again.
+4. In the bucket on Cloudflare, a file named like `iruali-backup-2026-12-09-02-00-00.zip` appears
+   each night. Old copies are deleted by the backup's own clean-up (`config/backup.php`).
+
+The test site keeps `BACKUP_DISKS=local`: its data is not real.
 
 ## Rules learned the hard way
 

@@ -14,6 +14,31 @@ use App\Support\OwnShop;
  */
 class BusinessAccess
 {
+    /** Days a switched-off feature, or a closed shop's records, stay readable and downloadable */
+    public const KEEP_DAYS = 90;
+
+    /**
+     * A shop that closed (rejected or suspended): every feature is switched off now, so its records stay
+     * downloadable from My Account for KEEP_DAYS.
+     */
+    public static function shopClosed(User $shop): void
+    {
+        ShopFeature::where('shop_id', $shop->id)->where('state', '!=', ShopFeature::OFF)->get()
+            ->each(fn (ShopFeature $row) => $row->forceFill(['state' => ShopFeature::OFF])->save());
+    }
+
+    /** Until when a closed shop (no longer a seller) can still download its records; null when it cannot. */
+    public static function keptUntil(User $shop): ?\Illuminate\Support\Carbon
+    {
+        $last = ShopFeature::where('shop_id', $shop->id)->whereNotNull('turned_off_at')->max('turned_off_at');
+        if ($last === null) {
+            return null;
+        }
+        $until = \Illuminate\Support\Carbon::parse($last)->addDays(self::KEEP_DAYS);
+
+        return $until->isFuture() ? $until : null;
+    }
+
     public static function state(?User $shop, string $feature): string
     {
         if ($shop === null || ! array_key_exists($feature, (array) config('business.features')) || ! $shop->isSeller()) {
@@ -23,7 +48,11 @@ class BusinessAccess
             return ShopFeature::ON;
         }
 
-        $states = ShopFeature::where('shop_id', $shop->id)->pluck('state', 'feature');
+        // A feature switched off stays read-only for KEEP_DAYS, so the shop can still see and download it
+        $states = ShopFeature::where('shop_id', $shop->id)->get(['feature', 'state', 'turned_off_at'])->mapWithKeys(fn (ShopFeature $row) => [
+            $row->feature => $row->state === ShopFeature::OFF && $row->turned_off_at !== null && $row->turned_off_at->gt(now()->subDays(self::KEEP_DAYS))
+                ? ShopFeature::READ_ONLY : $row->state,
+        ]);
         if ($feature !== 'people') {
             return in_array($states[$feature] ?? null, ShopFeature::STATES, true) ? (string) $states[$feature] : ShopFeature::OFF;
         }

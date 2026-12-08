@@ -76,8 +76,8 @@ class BusinessHomeController extends Controller
     }
 
     /** Seller Centre → Help → Business tools (part 13). */
-    public function help(): View
+    public function help(\Illuminate\Http\Request $request): View
     {
-        return view('seller.business.help');
+        return view('seller.business.help', ['feature' => is_string($request->query('feature')) ? $request->query('feature') : null]);
     }
 }

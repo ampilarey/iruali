@@ -87,4 +87,38 @@ class FinishingTest extends TestCase
         $this->get(route('admin.business.support', $this->shop))->assertOk()->assertSee('Read-only, opened as support')->assertSee('All proofs pass');
         $this->assertDatabaseHas('audit_logs', ['action' => 'business.support.opened', 'user_id' => $admin->id]);
     }
+
+    public function test_a_switched_off_feature_stays_read_only_for_90_days_and_a_closed_shop_downloads_from_my_account(): void
+    {
+        $feature = ShopFeature::where('shop_id', $this->shop->id)->where('feature', 'selling')->firstOrFail();
+        $feature->forceFill(['state' => 'off'])->save();
+        $this->assertNotNull($feature->refresh()->turned_off_at);
+        $this->assertSame('read_only', \App\Business\Billing\BusinessAccess::state($this->shop, 'selling'));
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.index'))->assertOk();
+        Carbon::setTestNow(now()->addDays(91));
+        $this->assertSame('off', \App\Business\Billing\BusinessAccess::state($this->shop->fresh(), 'selling'));
+        Carbon::setTestNow('2027-03-15 10:00:00');
+
+        // The shop closes: it cannot open the Seller Centre, but downloads its records from My Account
+        $feature->forceFill(['state' => 'on', 'turned_off_at' => null])->save();
+        $admin = User::factory()->create();
+        $admin->roles()->attach(Role::firstOrCreate(['name' => 'admin'], ['display_name' => 'Admin'])->id);
+        app(\App\Services\ShopApprovalService::class)->rejectShop($this->shop, $admin);
+        $shop = $this->shop->fresh();
+        $this->actingAs($shop)->get(route('account.business'))->assertOk()->assertSee('You can download everything until 13 Jun 2027');
+        $this->actingAs($shop)->get(route('account.business.export'))->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $this->actingAs(User::factory()->create())->get(route('account.business.export'))->assertNotFound();
+        Carbon::setTestNow('2027-07-01 10:00:00');
+        $this->actingAs($shop)->get(route('account.business.export'))->assertNotFound();
+    }
+
+    public function test_managers_open_business_tools_but_not_the_owners_pages_and_help_has_a_page_per_tool(): void
+    {
+        $manager = $this->staffMember($this->shop, 'manager');
+        $this->actingAs($manager)->get(route('seller.business.invoices.index'))->assertOk();
+        $this->assertNotSame(200, $this->actingAs($manager)->get(route('seller.business.setup'))->status());
+        $this->assertNotSame(200, $this->actingAs($manager)->post(route('seller.business.books.close'), ['date' => today()->toDateString()])->status());
+        $this->actingAs($this->shop)->get(route('seller.help.business', ['feature' => 'trips']))->assertOk()
+            ->assertSee('data-help-feature="trips"', false)->assertSee('the captain 2')->assertSee('A farm: a harvest shared');
+    }
 }

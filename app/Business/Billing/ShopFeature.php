@@ -30,6 +30,7 @@ class ShopFeature extends Model
     protected $fillable = ['shop_id', 'feature', 'state', 'billing', 'price', 'trial_until', 'billing_from', 'billed_until', 'held_at', 'asked_at', 'note', 'changed_by'];
 
     protected $casts = [
+        'turned_off_at' => 'datetime',
         'price' => 'decimal:2',
         'trial_until' => 'date',
         'billing_from' => 'date',
@@ -67,5 +68,15 @@ class ShopFeature extends Model
     public function chargeable(): bool
     {
         return $this->charged() && ($this->state === self::ON || ($this->state === self::READ_ONLY && $this->held_at !== null));
+    }
+
+    protected static function booted(): void
+    {
+        // Switched off: kept readable for BusinessAccess::KEEP_DAYS from now; switched on again: no longer leaving
+        static::saving(function (self $row) {
+            if ($row->isDirty('state')) {
+                $row->turned_off_at = $row->state === self::OFF && $row->getOriginal('state') !== null && $row->getOriginal('state') !== self::OFF ? now() : ($row->state === self::OFF ? $row->turned_off_at : null);
+            }
+        });
     }
 }

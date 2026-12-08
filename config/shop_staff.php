@@ -43,6 +43,7 @@ return [
             'seller.help', 'seller.help.*',
             'seller.messages', 'seller.messages.*', // customers' item questions and the shop's thread with iruali
             'seller.terms.show', // the Seller Terms page; only the owner agrees (owner_only)
+            'seller.business.*', // Business tools, except set-up, fees, closing the books and settling a trip (owner_only)
         ],
 
         // Packing and handing over orders: the order pages (view, move the part along, delivery

@@ -48,4 +48,27 @@ class BusinessAccountController extends Controller
 
         return back()->with('success', $data['status'] === 'confirmed' ? __('Thank you: the shop sees it is confirmed.') : __('The shop sees your question.'));
     }
+
+    /**
+     * A shop that closed (for 90 days) or is suspended can still download its own Business tools records
+     * from My Account: it cannot open the Seller Centre any more.
+     */
+    public function export(Request $request, \App\Business\Services\Export $export): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $user = $request->user();
+        abort_unless(self::canDownloadOwnRecords($user), 404);
+        $path = BusinessContext::for($user, fn () => $export->zip());
+
+        return response()->download($path, 'business-tools-'.now()->format('Y-m-d').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    /** A former or suspended shop with Business tools records it may still take away. */
+    public static function canDownloadOwnRecords(?User $user): bool
+    {
+        if ($user === null || $user->isSeller() || BusinessContext::for($user, fn () => \App\Business\Models\Setting::current()) === null) {
+            return false;
+        }
+
+        return $user->status === 'suspended' || \App\Business\Billing\BusinessAccess::keptUntil($user) !== null;
+    }
 }

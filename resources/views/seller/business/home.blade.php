@@ -5,6 +5,7 @@
 @section('title', __('Business tools'))
 
 @section('content')
+@php $isOwner = auth()->user()?->is(\App\Support\CurrentShop::get()); /* fees, receipts and asking are the owner's */ @endphp
 @php
     $stateLabel = fn (string $state) => match ($state) { 'on' => __('On'), 'read_only' => __('Read-only'), default => __('Off') };
     $stateClass = fn (string $state) => match ($state) { 'on' => 'bg-green-100 text-green-800', 'read_only' => 'bg-amber-100 text-amber-900', default => 'bg-gray-100 text-gray-700' };
@@ -44,7 +45,7 @@
                             </div>
                             <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $stateClass($state) }}">{{ $stateLabel($state) }}</span>
                         </div>
-                        @if(! $ownShop && $row && $row->charged() && $state !== 'off')
+                        @if(! $ownShop && $isOwner && $row && $row->charged() && $state !== 'off')
                             <p class="mt-2 text-xs text-gray-600" data-feature-price>
                                 {{ $row->billing === 'monthly' ? __(':amount a month', ['amount' => \App\Support\Money::format((float) $row->price)]) : __(':amount once', ['amount' => \App\Support\Money::format((float) $row->price)]) }}
                                 @if($row->trial_until && $row->trial_until->copy()->endOfDay()->isFuture()) · {{ __('free until :date', ['date' => $row->trial_until->format('j M Y')]) }}@endif
@@ -54,7 +55,7 @@
                         @if($row && $row->held_at)
                             <p class="mt-2 text-xs font-medium text-amber-900" data-feature-held>{{ __('Read-only until its fee is paid. Nothing has been deleted.') }}</p>
                         @endif
-                        @if($state === 'off' && $feature['key'] !== 'people')
+                        @if($state === 'off' && $feature['key'] !== 'people' && $isOwner)
                             @if($row && $row->asked_at && $row->asked_at->gt(now()->subWeek()))
                                 <p class="mt-2 text-xs text-gray-600" data-feature-asked>{{ __('You asked on :date. iruali will let you know.', ['date' => $row->asked_at->format('j M')]) }}</p>
                             @else
@@ -71,7 +72,7 @@
             </ul>
         </section>
 
-        @if($charges->isNotEmpty())
+        @if($isOwner && $charges->isNotEmpty())
             <section class="rounded-lg bg-white shadow" data-business-charges>
                 <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900 sm:px-6">{{ __('Fees') }}</h2>
                 <table class="min-w-full divide-y divide-gray-200 text-sm">

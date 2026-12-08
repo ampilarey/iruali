@@ -7,6 +7,13 @@
 @php $money = fn (int $laari) => \App\Support\Money::format($laari / 100); @endphp
 <div class="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 lg:px-8" data-account-business>
     <h1 class="text-xl font-bold text-gray-900">{{ __('Business with shops') }}</h1>
+    @if(\App\Http\Controllers\Customer\BusinessAccountController::canDownloadOwnRecords(auth()->user()))
+        <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm" data-own-records>
+            <p class="font-semibold text-gray-900">{{ __('Your shop\'s Business tools records') }}</p>
+            <p class="mt-1 text-gray-700">@if($until = \App\Business\Billing\BusinessAccess::keptUntil(auth()->user())){{ __('Your shop is closed. You can download everything until :date.', ['date' => $until->format('j M Y')]) }}@else{{ __('Your shop is suspended. You can still download everything.') }}@endif</p>
+            <a href="{{ route('account.business.export') }}" class="mt-2 inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">{{ __('Download everything (CSV files)') }}</a>
+        </section>
+    @endif
     @forelse($rows as $row)
         <section class="space-y-2 rounded-lg bg-white p-4 shadow sm:p-6" data-business-shop="{{ $row['shop']->id }}">
             <div class="flex flex-wrap items-baseline justify-between gap-2">

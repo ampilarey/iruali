@@ -756,20 +756,29 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
   me", SMS reminders at most weekly, printable invoices shared by link.
 - **Money and reports (part 6).** Expenses with receipt photos (private), cash and bank, transfers,
   owner's money; profit, own and owe, money in and out, GST, an export for the accountant; a dashboard.
-- **Telegram (part 7, 11).** Guided entries in the shop's chat: Bought, Sold, Paid a supplier, Got
-  paid, Expense, Count, Paid a worker; summaries /items /owe /owed /business /trips.
+- **Telegram (part 7, 8, 9, 11).** Guided entries in the shop's chat: Bought, Sold, Paid a supplier,
+  Got paid, Expense, Count, Paid a worker, New trip, Trip expense, Catch, Settle (owner), Processed;
+  summaries /items /owe /owed /business /trips. A person a shop linked to their own iruali account
+  gets /mypay (wages, shares, bills).
+- **People's own accounts.** A shop sends a person in its books a link; signed in, they see what is
+  about them under My Account → Business with shops (a worker's pay and shares, a customer's
+  bills to confirm or question; a question opens a message thread with the shop).
 - **Trips and shares (part 8).** Boats or fields with their usual share plan; who went, expenses,
   what came back at this trip's price; settling divides the profit by units exactly (the asset takes
   the rounding); the owner carries a loss unless it is carried into the next trip; settlement sheets.
 - **Processing (part 9).** Inputs out, outputs in, cost spread by weight or share, yield shown.
 - **Listings follow stock (part 10).** A listing linked to an item shows what the item allows; online
-  orders, cancels and returns move the item; the stock page cannot change a linked listing.
+  orders, pre-order stock, cancels and returns move the item; iruali's commission is the shop's
+  expense and a paid payout clears what iruali owed; the stock page, product form, bulk edit and CSV
+  import cannot change a linked listing.
 - **Workers and roles (part 11).** Wages, bonuses, deductions, advances; roles storekeeper, buyer,
-  sales and accountant (`config/shop_staff.php`).
-- **Trade connections (part 12).** Linked shops: invoices arrive as bills to confirm, payments ask to
-  be confirmed, both balances side by side; the public page shows only how many and since when.
-- **Finishing (part 13).** Download everything (zip of CSVs), help page in both languages, admin
-  usage and charges, a read-only logged support view. Seller Terms addition:
+  sales and accountant, and managers for everything but the owner's pages (`config/shop_staff.php`).
+- **Trade connections (part 12).** Linked shops (invited by link or SMS): invoices arrive as bills to
+  confirm, payments ask to be confirmed, a question opens a message thread, both balances side by
+  side; the public page shows only how many and since when.
+- **Finishing (part 13).** Download everything (zip of CSVs); a feature switched off stays read-only
+  for 90 days, and a closed or suspended shop downloads its records from My Account; help per tool in
+  both languages; admin usage and charges, a read-only logged support view. Seller Terms addition:
   `docs/BUSINESS_TOOLS_TERMS_DRAFT.md` (draft, not in force).
 
 ## Operations

@@ -372,20 +372,10 @@ For a vendor who lists items from online shops abroad and buys them once the cus
 
 ## Business tools: left for later
 
-From the parts 3–13 build (docs/BUSINESS_TOOLS_BUILD.md), not done yet:
+Everything in docs/BUSINESS_TOOLS_BUILD.md is built. Smaller things noticed while building, for later:
 
-- **Telegram flows for trips and processing:** New trip, Trip expense, Catch, Settle, Processed, and
-  "My share" / "My pay" for a worker (workers are people in the shop's books, not iruali accounts, so
-  they cannot connect Telegram yet). /trips shows open trips read-only.
-- **Listings follow stock:** pre-order lines (no stock at checkout) and their later allocation are
-  not followed; bulk edit and CSV import do not refuse a linked listing's stock; iruali's commission
-  is not booked as an expense on online sales, and the payout does not clear "owed by iruali" on its
-  own (record it as Got paid from "iruali (online sales)").
-- **Trade connections:** a customer with an ordinary account (not a shop) cannot accept or see bills
-  under My Account; inviting by phone number; "Questioned" keeps a note but does not open a message
-  thread yet.
-- **Leaving:** 90 days of read-only access after a shop closes is in the terms draft but not built.
-- **Help:** one page for all features (not a page per feature), with the boat example; farm and shop
-  examples to add.
-- **Staff:** managers have no Business tools pages (only the new roles and the owner).
-
+- **Online sales (part 10):** a return after the shop was paid becomes a payout deduction; Business
+  tools receives the units back but does not yet match the deduction against "owed by iruali".
+- **Telegram New trip:** everyone added from Telegram goes as crew (1 unit by the plan); a captain's
+  units are set on the website.
+- **Help:** one page per tool with a boat, a farm and a shop example; screenshots could be added.

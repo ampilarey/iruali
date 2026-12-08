@@ -169,6 +169,7 @@ Route::get('/business/invoices/{shop}/{doc}', [SellingController::class, 'shared
 // My Account → Business with shops: a person a shop linked to this account (a worker's pay, a customer's bills)
 Route::middleware('auth')->group(function () {
     Route::get('/account/business', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'index'])->name('account.business');
+    Route::get('/account/business/export', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'export'])->name('account.business.export')->middleware('throttle:6,60,account.business.export');
     Route::post('/account/business/{shop}/invoices/{doc}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'answer'])->name('account.business.answer')
         ->whereNumber('shop')->whereNumber('doc')->middleware('throttle:30,60,account.business.answer');
     Route::get('/account/business/link/{shop}/{party}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'show'])->name('business.account.link')

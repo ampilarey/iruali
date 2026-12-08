@@ -160,9 +160,10 @@ class PeoplePagesTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.people.store'), ['name' => 'New'])->assertSessionHas('error');
         $this->assertSame(1, BusinessContext::for($this->shop, fn () => Party::query()->count()));
 
-        // The shop's staff do not see Business tools yet (the owner's for now)
+        // A manager works in Business tools; a packer does not
         $this->switchOn();
-        $this->asShopStaff($this->shop, 'manager')->get(route('seller.business.people.index'))->assertForbidden();
+        $this->asShopStaff($this->shop, 'manager')->get(route('seller.business.people.index'))->assertOk();
+        $this->asShopStaff($this->shop, 'packer')->get(route('seller.business.people.index'))->assertForbidden();
     }
 
     public function test_money_accounts_and_expense_categories_can_be_added(): void

@@ -106,8 +106,9 @@ class BusinessFeaturesTest extends TestCase
         $this->assertSame(ShopFeature::OFF, BusinessAccess::state($this->shop, 'people'));
         $this->assertSame(0, ShopFeature::count());
 
-        // The shop's staff do not see the page (its fees are the owner's)
-        $this->asShopStaff($this->shop, 'manager')->get(route('seller.business.home'))->assertForbidden();
+        // A manager sees the page but not the fees or the asking (the owner's); a packer does not see it
+        $this->asShopStaff($this->shop, 'manager')->get(route('seller.business.home'))->assertOk()->assertDontSee('Ask iruali to switch this on');
+        $this->asShopStaff($this->shop, 'packer')->get(route('seller.business.home'))->assertForbidden();
     }
 
     public function test_asking_for_a_feature_reaches_the_admin_inbox_once_a_week(): void

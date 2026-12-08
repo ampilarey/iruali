@@ -4,6 +4,10 @@
 @php
     $trips_ = __($settings->word('trips'));
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
+    $assetWord = mb_strtolower(__($settings->word('asset')));
+    $lead = __($settings->word('lead'));
+    $member = __($settings->word('member'));
+    $assetKind = ['fishing' => 'boat', 'farming' => 'field'][$settings->kind] ?? 'other';
 @endphp
 @section('title', $trips_)
 
@@ -26,7 +30,8 @@
                     <select id="loss_rule" name="loss_rule" class="{{ $field }}">
                         <option value="owner" @selected(($settings->loss_rule ?? 'owner') === 'owner')>{{ __('The owner carries the loss') }}</option>
                         <option value="carry" @selected(($settings->loss_rule ?? 'owner') === 'carry')>{{ __('Carry it into the next one as an expense') }}</option>
-                    </select></div>
+                    </select>
+                    @if($isOwner)<a href="{{ route('seller.business.setup') }}" class="mt-1 inline-flex min-h-11 items-center text-sm text-primary-700 underline">{{ __('Change your usual choice') }}</a>@endif</div>
                 <div><label for="owner_cut_pct" class="block text-sm font-medium text-gray-700">{{ __('Owner\'s cut before shares, % (empty: none)') }}</label><input id="owner_cut_pct" name="owner_cut_pct" type="number" min="0" max="100" step="0.01" inputmode="decimal" class="{{ $field }}"></div>
                 @if($workers->isNotEmpty())
                     <fieldset class="sm:col-span-2">
@@ -36,7 +41,7 @@
                                 <span>{{ $worker->name }}</span>
                                 <label class="sr-only" for="w{{ $worker->id }}">{{ __('Role of :name', ['name' => $worker->name]) }}</label>
                                 <select id="w{{ $worker->id }}" name="workers[{{ $worker->id }}]" class="min-h-11 rounded-lg border border-gray-300 px-2 text-sm">
-                                    <option value="">{{ __('Did not go') }}</option><option value="captain">{{ __('Captain / lead') }}</option><option value="crew">{{ __('Crew / worker') }}</option>
+                                    <option value="">{{ __('Did not go') }}</option><option value="captain">{{ $lead }}</option><option value="crew">{{ $member }}</option>
                                 </select>
                             </div>
                         @endforeach
@@ -53,7 +58,7 @@
                 @forelse($trips as $trip)
                     <li><a href="{{ route('seller.business.trips.show', $trip) }}" class="flex min-h-11 items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50 sm:px-6" data-trip="{{ $trip->id }}">
                         <span class="min-w-0"><span class="block font-medium text-gray-900">{{ $trip->name }} · {{ $trip->asset?->name }}</span><span class="block text-xs text-gray-500">{{ $trip->started_on->format('j M Y') }}</span></span>
-                        <span class="shrink-0 text-sm {{ $trip->status === 'settled' ? ((float) $trip->profit < 0 ? 'text-red-700' : 'text-green-700') : 'text-amber-800' }}">{{ $trip->status === 'settled' ? \App\Support\Money::format((float) $trip->profit) : __('Open') }}</span>
+                        <span class="shrink-0 text-sm {{ $trip->status === 'settled' ? ((float) $trip->profit < 0 ? 'text-red-700' : 'text-green-700') : 'text-amber-800' }}">{{ match ($trip->status) { 'settled' => \App\Support\Money::format((float) $trip->profit), 'void' => __('Voided'), default => __('Open') } }}</span>
                     </a></li>
                 @empty
                     <li class="px-4 py-6 text-sm text-gray-600 sm:px-6">{{ $assets->isEmpty() ? __('Add your :asset first, below.', ['asset' => mb_strtolower(__($settings->word('asset')))]) : __('Nothing yet.') }}</li>
@@ -68,11 +73,11 @@
                 @csrf
                 <div><label for="a-name" class="block text-sm font-medium text-gray-700">{{ __('Name') }}</label><input id="a-name" name="name" required maxlength="100" class="{{ $field }}"></div>
                 <div><label for="a-kind" class="block text-sm font-medium text-gray-700">{{ __('Kind') }}</label>
-                    <select id="a-kind" name="kind" class="{{ $field }}"><option value="boat">{{ __('Boat') }}</option><option value="field">{{ __('Field') }}</option><option value="other">{{ __('Other') }}</option></select></div>
-                <p class="text-sm text-gray-600 sm:col-span-2">{{ __('The usual share units (each trip can change them): for example the boat 2, the captain 2, each crew member 1.') }}</p>
-                <div><label for="plan_asset" class="block text-sm font-medium text-gray-700">{{ __('Units for the :asset', ['asset' => mb_strtolower(__($settings->word('asset')))]) }}</label><input id="plan_asset" name="plan_asset" type="number" min="0" step="0.5" value="2" class="{{ $field }}"></div>
-                <div><label for="plan_captain" class="block text-sm font-medium text-gray-700">{{ __('Units for the captain / lead') }}</label><input id="plan_captain" name="plan_captain" type="number" min="0" step="0.5" value="2" class="{{ $field }}"></div>
-                <div><label for="plan_crew" class="block text-sm font-medium text-gray-700">{{ __('Units for each crew member / worker') }}</label><input id="plan_crew" name="plan_crew" type="number" min="0" step="0.5" value="1" class="{{ $field }}"></div>
+                    <select id="a-kind" name="kind" class="{{ $field }}">@foreach(['boat' => __('Boat'), 'field' => __('Field'), 'other' => __('Other')] as $kind => $label)<option value="{{ $kind }}" @selected($kind === $assetKind)>{{ $label }}</option>@endforeach</select></div>
+                <p class="text-sm text-gray-600 sm:col-span-2">{{ __('The usual share units (each :trip can change them): for example the :asset 2, the :lead 2, each :member 1.', ['trip' => mb_strtolower(__($settings->word('trip'))), 'asset' => $assetWord, 'lead' => mb_strtolower($lead), 'member' => mb_strtolower($member)]) }}</p>
+                <div><label for="plan_asset" class="block text-sm font-medium text-gray-700">{{ __('Units for the :asset', ['asset' => $assetWord]) }}</label><input id="plan_asset" name="plan_asset" type="number" min="0" max="1000" step="0.001" inputmode="decimal" value="2" class="{{ $field }}"></div>
+                <div><label for="plan_captain" class="block text-sm font-medium text-gray-700">{{ __('Units for the :lead', ['lead' => mb_strtolower($lead)]) }}</label><input id="plan_captain" name="plan_captain" type="number" min="0" max="1000" step="0.001" inputmode="decimal" value="2" class="{{ $field }}"></div>
+                <div><label for="plan_crew" class="block text-sm font-medium text-gray-700">{{ __('Units for each :member', ['member' => mb_strtolower($member)]) }}</label><input id="plan_crew" name="plan_crew" type="number" min="0" max="1000" step="0.001" inputmode="decimal" value="1" class="{{ $field }}"></div>
                 <div class="sm:col-span-2"><button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Save') }}</button></div>
             </form>
         </details>

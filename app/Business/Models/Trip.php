@@ -30,10 +30,16 @@ class Trip extends BusinessModel
         return $this->hasMany(TripMember::class)->orderByRaw('party_id IS NOT NULL')->orderBy('id');
     }
 
-    /** @return HasMany<TripOutput, $this> */
+    /** @return HasMany<TripOutput, $this> every line, removed ones too */
     public function outputs(): HasMany
     {
         return $this->hasMany(TripOutput::class)->orderBy('id');
+    }
+
+    /** @return HasMany<TripOutput, $this> the lines that count (TripOutput::scopeCounted) */
+    public function countedOutputs(): HasMany
+    {
+        return $this->hasMany(TripOutput::class)->whereNull('voided_at')->whereDoesntHave('doc', fn ($doc) => $doc->where('status', 'void'))->orderBy('id');
     }
 
     /** @return HasMany<Expense, $this> */

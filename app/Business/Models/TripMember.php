@@ -11,7 +11,7 @@ class TripMember extends BusinessModel
 
     protected $fillable = ['trip_id', 'party_id', 'role', 'units'];
 
-    protected $casts = ['units' => 'decimal:2', 'amount' => 'decimal:2'];
+    protected $casts = ['units' => 'decimal:3', 'amount' => 'decimal:2'];
 
     /** @return BelongsTo<Party, $this> */
     public function party(): BelongsTo

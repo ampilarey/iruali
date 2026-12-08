@@ -183,6 +183,7 @@ trait ActsAsShopStaff
                 'report' => 'profit',
                 // Business tools → Trips (part 8)
                 'trip' => 1,
+                'output' => 1,
                 'batch' => 1,
                 'listing' => 1,
                 // Business tools → Connections (part 12)

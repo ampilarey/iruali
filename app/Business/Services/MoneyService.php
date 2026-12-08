@@ -80,6 +80,10 @@ class MoneyService
             if ($locked === null || $locked->voided_at !== null) {
                 throw new BooksException(__('This expense has already been undone.'));
             }
+            // A trip's expense: only while the trip is open (its settlement is fixed); the trip row is locked as settling locks it
+            if ($locked->trip_id !== null && \App\Business\Models\Trip::query()->whereKey($locked->trip_id)->lockForUpdate()->value('status') !== 'open') {
+                throw new BooksException(__('This expense is part of a settled trip: it cannot be undone.'));
+            }
             if ($locked->doc_id !== null && ($doc = \App\Business\Models\Doc::query()->find($locked->doc_id)) !== null) {
                 $this->docs->void($doc, __('Expense undone'), $by);
             } elseif ($locked->entry_id !== null && ($entry = Entry::query()->find($locked->entry_id)) !== null) {

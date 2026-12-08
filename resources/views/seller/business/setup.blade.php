@@ -23,6 +23,17 @@
                 </div>
                 @error('kind')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </fieldset>
+            @if($trips)
+                <div data-setup-loss-rule>
+                    <label for="loss_rule" class="block text-base font-semibold text-gray-900">{{ __('When a :trip loses money', ['trip' => mb_strtolower(__($settings?->word('trip') ?? 'Trip'))]) }}</label>
+                    <p class="mt-1 text-sm text-gray-600">{{ __('Your usual choice for each new one. Each can still be changed while it is open.') }}</p>
+                    <select id="loss_rule" name="loss_rule" class="mt-2 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        <option value="owner" @selected(old('loss_rule', $settings?->loss_rule ?? 'owner') === 'owner')>{{ __('The owner carries the loss') }}</option>
+                        <option value="carry" @selected(old('loss_rule', $settings?->loss_rule) === 'carry')>{{ __('Carry it into the next one as an expense') }}</option>
+                    </select>
+                    @error('loss_rule')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @endif
             <p class="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700" data-setup-gst>
                 {{ $gstRegistered ? __('Your shop is GST-registered: GST is worked out on your invoices and bills.') : __('Your shop is not GST-registered: no GST is added to your invoices and bills.') }}
                 <a href="{{ route('seller.settings.tax') }}" class="text-primary-700 underline">{{ __('Change in Settings → Tax') }}</a>

@@ -53,31 +53,31 @@ return [
     'kinds' => [
         'fishing' => [
             'name' => 'Fishing',
-            'words' => ['trip' => 'Trip', 'trips' => 'Trips', 'asset' => 'Boat', 'output' => 'Catch', 'members' => 'Crew'],
+            'words' => ['trip' => 'Trip', 'trips' => 'Trips', 'asset' => 'Boat', 'output' => 'Catch', 'members' => 'Crew', 'lead' => 'Captain', 'member' => 'Crew member'],
             'expenses' => ['fuel' => 'Fuel', 'ice' => 'Ice', 'bait' => 'Bait', 'food' => 'Food for the trip', 'repairs' => 'Boat repairs'],
             'examples' => ['Skipjack tuna (kg)', 'Yellowfin tuna (kg)', 'Reef fish (kg)', 'Frozen tuna loin (kg)'],
         ],
         'farming' => [
             'name' => 'Farming',
-            'words' => ['trip' => 'Harvest', 'trips' => 'Harvests', 'asset' => 'Field', 'output' => 'Crop', 'members' => 'Workers'],
+            'words' => ['trip' => 'Harvest', 'trips' => 'Harvests', 'asset' => 'Field', 'output' => 'Crop', 'members' => 'Workers', 'lead' => 'Lead', 'member' => 'Worker'],
             'expenses' => ['seed' => 'Seeds and seedlings', 'fertiliser' => 'Fertiliser', 'water' => 'Water', 'fuel' => 'Fuel', 'tools' => 'Tools'],
             'examples' => ['Chillies (kg)', 'Watermelon (piece)', 'Papaya (kg)', 'Cucumber (kg)'],
         ],
         'shop' => [
             'name' => 'Shop',
-            'words' => ['trip' => 'Job', 'trips' => 'Jobs', 'asset' => 'Place', 'output' => 'Output', 'members' => 'People'],
+            'words' => ['trip' => 'Job', 'trips' => 'Jobs', 'asset' => 'Place', 'output' => 'Output', 'members' => 'People', 'lead' => 'Lead', 'member' => 'Worker'],
             'expenses' => ['rent' => 'Rent', 'utilities' => 'Electricity and water'],
             'examples' => ['Rice 5 kg bag (piece)', 'Cooking oil (litre)'],
         ],
         'food' => [
             'name' => 'Food making',
-            'words' => ['trip' => 'Batch', 'trips' => 'Batches', 'asset' => 'Kitchen', 'output' => 'Output', 'members' => 'Team'],
+            'words' => ['trip' => 'Batch', 'trips' => 'Batches', 'asset' => 'Kitchen', 'output' => 'Output', 'members' => 'Team', 'lead' => 'Lead', 'member' => 'Team member'],
             'expenses' => ['ingredients' => 'Ingredients', 'packaging' => 'Packaging', 'gas' => 'Gas'],
             'examples' => ['Fish paste (kg)', 'Short eats (piece)'],
         ],
         'other' => [
             'name' => 'Other',
-            'words' => ['trip' => 'Job', 'trips' => 'Jobs', 'asset' => 'Asset', 'output' => 'Output', 'members' => 'People'],
+            'words' => ['trip' => 'Job', 'trips' => 'Jobs', 'asset' => 'Asset', 'output' => 'Output', 'members' => 'People', 'lead' => 'Lead', 'member' => 'Worker'],
             'expenses' => [],
             'examples' => [],
         ],

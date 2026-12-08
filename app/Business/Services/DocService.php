@@ -9,6 +9,7 @@ use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\StockMove;
+use App\Business\Models\TripOutput;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
 use App\Models\ShopTaxProfile;
@@ -111,10 +112,14 @@ class DocService
      * sales when the shop is registered. A GST-registered shop's invoice takes the next number of its
      * iruali invoice series; others number S-000001. No customer: a cash sale, paid in full now.
      *
+     * $within runs in the same transaction once the invoice is posted (a trip's catch line records it),
+     * so a caller never wraps sale() in a transaction of its own (see GstService::withShopInvoiceNumber).
+     *
      * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines  a null price takes the item's sale price
      * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
+     * @param  (\Closure(Doc): mixed)|null  $within
      */
-    public function sale(?Party $customer, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $note = null, ?array $paidNow = null, bool $overLimitAllowed = false, ?User $by = null): Doc
+    public function sale(?Party $customer, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $note = null, ?array $paidNow = null, bool $overLimitAllowed = false, ?User $by = null, ?\Closure $within = null): Doc
     {
         if ($customer !== null && Party::query()->whereKey($customer->getKey())->doesntExist()) {
             throw new BooksException('That customer is not one of this shop\'s.');
@@ -138,7 +143,14 @@ class DocService
             }
         }
         $day = Carbon::parse($date)->startOfDay();
-        $post = fn (?int $taxSequence, ?string $taxNumber) => $this->postSale($customer, $day, $built, $due, $note, $paidNow, $taxSequence, $taxNumber, $by);
+        $post = function (?int $taxSequence, ?string $taxNumber) use ($customer, $day, $built, $due, $note, $paidNow, $by, $within): Doc {
+            $doc = $this->postSale($customer, $day, $built, $due, $note, $paidNow, $taxSequence, $taxNumber, $by);
+            if ($within !== null) {
+                $within($doc);
+            }
+
+            return $doc;
+        };
 
         // A registered shop's tax invoices are one unbroken series with its iruali invoices
         return self::gstBasis() > 0
@@ -220,16 +232,22 @@ class DocService
     /**
      * Void a document: stock that came in goes back out at what it came in at, the entry is reversed,
      * and what had been paid on it stays with the person as credit.
+     *
+     * A document made by another record (a trip's catch sold on invoice) is voided only through that
+     * record ($bySource), never on its own: the record would still count it.
      */
-    public function void(Doc $doc, string $reason, ?User $by = null): void
+    public function void(Doc $doc, string $reason, ?User $by = null, bool $bySource = false): void
     {
         if (trim($reason) === '') {
             throw new BooksException(__('Say why it is voided.'));
         }
-        DB::transaction(function () use ($doc, $reason, $by) {
+        DB::transaction(function () use ($doc, $reason, $by, $bySource) {
             $locked = Doc::query()->whereKey($doc->getKey())->lockForUpdate()->first();
             if ($locked === null || $locked->status !== 'posted') {
                 throw new BooksException(__('Only a posted document can be voided.'));
+            }
+            if (! $bySource && TripOutput::query()->where('doc_id', $locked->getKey())->exists()) {
+                throw new BooksException(__('This invoice is part of a trip: remove it on the trip\'s page while the trip is open.'));
             }
             if ($this->books->isClosed($locked->date)) {
                 throw new BooksException(__('The books are closed for that day: it cannot be voided.'));

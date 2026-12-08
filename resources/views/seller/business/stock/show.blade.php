@@ -8,7 +8,7 @@
     $qty = fn ($value) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $value, 3), 3);
     $money = fn ($value) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $value, 2) / 100);
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
-    $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a trip'), 'revalue' => __('Value corrected')];
+    $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a :trip', ['trip' => mb_strtolower(__(\App\Business\Models\Setting::current()?->word('trip') ?? 'Trip'))]), 'revalue' => __('Value corrected')];
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => $item->label()])

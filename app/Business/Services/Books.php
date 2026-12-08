@@ -73,7 +73,7 @@ class Books
     {
         $kind = Setting::current()?->kind;
 
-        return (array) config('business.expense_categories') + (array) config('business.kinds.'.$kind.'.expenses', []);
+        return array_merge((array) config('business.expense_categories'), (array) config('business.kinds.'.$kind.'.expenses', []));
     }
 
     /** A starting account by its key (made if missing). */

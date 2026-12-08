@@ -36,7 +36,7 @@ class StockController extends BusinessController
     {
         $settings = $this->settings();
 
-        return view('seller.business.stock.form', ['item' => new Item(['unit' => 'kg', 'kind' => 'goods', 'tracks_stock' => true, 'gst_applies' => true]), 'units' => $settings->unitList(), 'examples' => (array) config('business.kinds.'.$settings->kind.'.examples', []), 'gst' => \App\Business\Services\DocService::gstBasis()]);
+        return view('seller.business.stock.form', ['item' => new Item(['unit' => $settings->unitList()[0] ?? 'kg', 'kind' => 'goods', 'tracks_stock' => true, 'gst_applies' => true]), 'units' => $settings->unitList(), 'examples' => (array) config('business.kinds.'.$settings->kind.'.examples', []), 'gst' => \App\Business\Services\DocService::gstBasis()]);
     }
 
     public function store(Request $request): RedirectResponse

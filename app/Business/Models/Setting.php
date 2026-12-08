@@ -14,10 +14,16 @@ class Setting extends BusinessModel
 
     protected $casts = ['closed_through' => 'date', 'allow_negative_stock' => 'boolean', 'units' => 'array', 'auto_remind' => 'boolean'];
 
-    /** @return list<string> the units every shop starts with and the shop's own */
+    /** @return list<string> the shop's kind's starting units first, then the other usual units, then the shop's own */
     public function unitList(): array
     {
-        return array_values(array_unique(array_merge((array) config('business.units'), array_map('strval', (array) $this->units))));
+        return array_values(array_unique(array_merge((array) config('business.kinds.'.$this->kind.'.units', []), (array) config('business.units'), array_map('strval', (array) $this->units))));
+    }
+
+    /** The kind is picked once: it can still change until anything has been posted. */
+    public function kindLocked(): bool
+    {
+        return $this->kind !== null && (Entry::query()->exists() || StockMove::query()->exists());
     }
 
     /** The current shop's settings, or null before its set-up page is done. */

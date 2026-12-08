@@ -30,6 +30,10 @@ class SetupController extends BusinessController
     {
         $data = $request->validate(['kind' => ['required', Rule::in(array_keys((array) config('business.kinds')))]]);
         $settings = Setting::current() ?? new Setting;
+        // Picked once: after anything is posted the words and accounts stay as they are
+        if ($settings->exists && $settings->kindLocked() && $settings->kind !== $data['kind']) {
+            return back()->withErrors(['kind' => __('The kind of business is set once, and your books have started. It stays :kind.', ['kind' => __((string) config('business.kinds.'.$settings->kind.'.name'))])]);
+        }
         $settings->fill(['kind' => $data['kind']])->save();
         $books->ensureAccounts(); // the starting accounts, and the expense categories for this kind
 

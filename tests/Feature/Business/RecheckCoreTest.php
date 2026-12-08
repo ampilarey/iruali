@@ -409,4 +409,22 @@ class RecheckCoreTest extends TestCase
     {
         $this->asShopStaff($this->shop, 'storekeeper')->post(route('seller.business.items.below-zero'), ['allow' => '1'])->assertForbidden();
     }
+
+    public function test_the_kind_of_business_is_picked_once(): void
+    {
+        $this->actingAs($this->shop)->post(route('seller.business.setup.store'), ['kind' => 'farming'])->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame('farming', Setting::current()->kind, 'Nothing posted yet: it can still change');
+
+        $this->buy(1, 100);
+        $this->actingAs($this->shop)->post(route('seller.business.setup.store'), ['kind' => 'shop'])->assertSessionHasErrors('kind');
+        BusinessContext::set($this->shop);
+        $this->assertSame('farming', Setting::current()->kind);
+        $this->assertSame('bunch', Setting::current()->unitList()[2], "A farm's own starting units come first");
+    }
+
+    public function test_a_kinds_own_expense_name_wins(): void
+    {
+        $this->assertSame('Boat repairs', $this->books->expenseCategories()['repairs']);
+    }
 }

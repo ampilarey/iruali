@@ -12,11 +12,11 @@
             @csrf
             <fieldset>
                 <legend class="text-base font-semibold text-gray-900">{{ __('What kind of business is this?') }}</legend>
-                <p class="mt-1 text-sm text-gray-600">{{ __('It sets the words and expense categories you see. You can change it later.') }}</p>
+                <p class="mt-1 text-sm text-gray-600">{{ $settings?->kindLocked() ? __('Set once: your books have started, so it stays as it is.') : __('It sets the words, units and expense categories you see. You choose it once: it can still change until you post anything.') }}</p>
                 <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     @foreach($kinds as $key => $kind)
                         <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50">
-                            <input type="radio" name="kind" value="{{ $key }}" @checked(old('kind', $settings?->kind) === $key) class="h-5 w-5 border-gray-300 text-primary-600" required>
+                            <input type="radio" name="kind" value="{{ $key }}" @checked(old('kind', $settings?->kind) === $key) @disabled($settings?->kindLocked() && $settings->kind !== $key) class="h-5 w-5 border-gray-300 text-primary-600" required>
                             <span class="text-sm font-medium text-gray-900">{{ __($kind['name']) }}</span>
                         </label>
                     @endforeach

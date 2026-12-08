@@ -7,6 +7,7 @@
 @php
     $money = fn (int $laari) => \App\Support\Money::format($laari / 100);
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
+    $isOwner = auth()->user()?->is(\App\Support\CurrentShop::get()); /* the owner's own money in and out is the owner's to record and undo */
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => __('Cash and bank')])
@@ -29,8 +30,10 @@
             <div class="sm:col-span-2"><label for="kind" class="block text-sm font-medium text-gray-700">{{ __('What') }}</label>
                 <select id="kind" name="kind" class="{{ $field }}">
                     <option value="transfer">{{ __('From one account to another (e.g. cash into the bank)') }}</option>
-                    <option value="owner_in">{{ __('The owner put own money in') }}</option>
-                    <option value="owner_out">{{ __('The owner took money out for themselves') }}</option>
+                    @if($isOwner)
+                        <option value="owner_in">{{ __('The owner put own money in') }}</option>
+                        <option value="owner_out">{{ __('The owner took money out for themselves') }}</option>
+                    @endif
                 </select></div>
             <div><label for="from_account_id" class="block text-sm font-medium text-gray-700">{{ __('From (not for money put in)') }}</label>
                 <select id="from_account_id" name="from_account_id" class="{{ $field }}">@foreach($accounts as $row)<option value="{{ $row['account']->id }}">{{ $row['account']->label() }}</option>@endforeach</select></div>
@@ -49,9 +52,9 @@
                     @foreach($transfers as $transfer)
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2 {{ $transfer->voided_at ? 'text-gray-400 line-through' : '' }}" data-transfer="{{ $transfer->id }}">
                             <span>{{ $transfer->date->format('j M') }} · {{ match ($transfer->kind) { 'owner_in' => __('Owner put in → :to', ['to' => $transfer->to?->name]), 'owner_out' => __('Owner took out of :from', ['from' => $transfer->from?->name]), default => $transfer->from?->name.' → '.$transfer->to?->name } }} · {{ \App\Support\Money::format((float) $transfer->amount) }}</span>
-                            @unless($transfer->voided_at)
+                            @if(! $transfer->voided_at && ($isOwner || ! in_array($transfer->kind, \App\Business\Models\Transfer::OWNERS, true)))
                                 <form method="POST" action="{{ route('seller.business.money.transfers.void', $transfer) }}">@csrf<button type="submit" class="min-h-11 px-2 font-semibold text-red-700">{{ __('Undo') }}</button></form>
-                            @endunless
+                            @endif
                         </li>
                     @endforeach
                 </ul>

@@ -83,8 +83,8 @@ class SellingController extends BusinessController
         try {
             $doc = $docs->sale($customer, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, $data['note'] ?? null,
                 $account !== null && ($paid > 0 || $customer === null) ? ['paid' => $paid, 'account' => $account, 'method' => $data['method'] ?? 'cash'] : null,
-                // Over the credit limit only with the owner's (or, later, a manager's) yes
-                $request->boolean('over_limit_ok') && $request->user()?->is($this->shop()), $request->user());
+                // Over the credit limit only with the owner's or a manager's yes
+                $request->boolean('over_limit_ok') && self::maySayYesOverLimit(), $request->user());
         } catch (CreditLimitException $e) {
             return back()->withInput()->withErrors(['over_limit' => $e->getMessage()]);
         } catch (BooksException $e) {
@@ -177,7 +177,8 @@ class SellingController extends BusinessController
     public function voidPayment(Request $request, int $payment, PaymentService $payments): RedirectResponse
     {
         $this->settings();
-        $row = Payment::query()->where('direction', 'in')->findOrFail($payment);
+        // A supplier's or customer's payment only: wages and shares are undone on the worker's page
+        $row = Payment::query()->where('direction', 'in')->whereNull('against')->findOrFail($payment);
         try {
             $payments->void($row, $request->user());
         } catch (BooksException $e) {
@@ -211,6 +212,12 @@ class SellingController extends BusinessController
         $settings->forceFill(['auto_remind' => $request->boolean('auto_remind')])->save();
 
         return back()->with('success', $settings->auto_remind ? __('Customers with overdue invoices will get a reminder each week.') : __('Automatic reminders are off.'));
+    }
+
+    /** Whether the signed-in person may agree to a customer going over their credit limit: the owner or a manager. */
+    public static function maySayYesOverLimit(): bool
+    {
+        return in_array(\App\Support\CurrentShop::role(), ['owner', 'manager'], true);
     }
 
     protected function document(Doc $doc, User $shop, ?string $back): View

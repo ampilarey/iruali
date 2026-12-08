@@ -9,6 +9,9 @@ class Transfer extends BusinessModel
 {
     public const KINDS = ['transfer', 'owner_in', 'owner_out'];
 
+    /** The owner's own money in and out: only the owner records or undoes these (part 11). */
+    public const OWNERS = ['owner_in', 'owner_out'];
+
     protected $table = 'biz_transfers';
 
     protected $fillable = ['kind', 'from_account_id', 'to_account_id', 'date', 'note', 'created_by'];

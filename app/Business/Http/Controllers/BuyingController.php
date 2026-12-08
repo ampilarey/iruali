@@ -147,7 +147,8 @@ class BuyingController extends BusinessController
     public function voidPayment(Request $request, int $payment, PaymentService $payments): RedirectResponse
     {
         $this->settings();
-        $row = Payment::query()->where('direction', 'out')->findOrFail($payment);
+        // A supplier's or customer's payment only: wages and shares are undone on the worker's page
+        $row = Payment::query()->where('direction', 'out')->whereNull('against')->findOrFail($payment);
         try {
             $payments->void($row, $request->user());
         } catch (BooksException $e) {

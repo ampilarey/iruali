@@ -54,7 +54,11 @@
                 <div><label for="due_date" class="block text-sm font-medium text-gray-700">{{ __('Due date (if owed)') }}</label><input id="due_date" name="due_date" type="date" value="{{ old('due_date') }}" class="{{ $field }}"><p class="mt-1 text-xs text-gray-500">{{ __('Empty: the customer\'s usual terms.') }}</p></div>
                 <div class="sm:col-span-2"><label for="note" class="block text-sm font-medium text-gray-700">{{ __('Note (optional)') }}</label><input id="note" name="note" maxlength="500" value="{{ old('note') }}" class="{{ $field }}"></div>
                 @error('over_limit')
-                    <label class="flex min-h-11 items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" data-over-limit><input type="checkbox" name="over_limit_ok" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300"> {{ __('I agree to go over this customer\'s credit limit.') }}</label>
+                    @if(\App\Business\Http\Controllers\SellingController::maySayYesOverLimit())
+                        <label class="flex min-h-11 items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" data-over-limit><input type="checkbox" name="over_limit_ok" value="1" class="mt-0.5 h-5 w-5 rounded border-gray-300"> {{ __('I agree to go over this customer\'s credit limit.') }}</label>
+                    @else
+                        <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2" data-credit-limit-ask>{{ __('Only the owner or a manager can agree to go over a credit limit.') }}</p>
+                    @endif
                 @enderror
                 <div class="sm:col-span-2"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save the invoice') }}</button></div>
             </section>

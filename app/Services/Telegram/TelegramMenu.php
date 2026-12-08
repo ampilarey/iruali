@@ -30,8 +30,11 @@ class TelegramMenu
         '🏖 Holiday' => '/holiday',
     ];
 
-    /** Shown to a shop whose Business tools stock can be read (part 3) */
-    public const BUSINESS = ['📋 Items' => '/items'];
+    /** Business tools buttons, each shown to a shop while its feature can be read (BUSINESS_FEATURE) */
+    public const BUSINESS = ['📋 Items' => '/items', '💸 What I owe' => '/owe'];
+
+    /** The Business tools feature each of those buttons needs */
+    public const BUSINESS_FEATURE = ['/items' => 'stock', '/owe' => 'buying'];
 
     /** What a customer's buttons send */
     public const CUSTOMER = ['🛍 My orders' => '/myorders', '🚚 Track order' => '/track'];
@@ -64,8 +67,10 @@ class TelegramMenu
         }
         if ($links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true))) {
             $labels += self::SHOP;
-            if ($links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true) && \App\Business\Billing\BusinessAccess::readable($l->shop, 'stock'))) {
-                $labels += self::BUSINESS;
+            foreach (self::BUSINESS as $label => $command) {
+                if ($links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true) && \App\Business\Billing\BusinessAccess::readable($l->shop, self::BUSINESS_FEATURE[$command]))) {
+                    $labels[$label] = $command;
+                }
             }
         }
         if ($links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER)) {

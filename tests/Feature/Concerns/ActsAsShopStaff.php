@@ -174,6 +174,9 @@ trait ActsAsShopStaff
                 // One of the shop's stock items and a stock count (Business tools → Stock, part 3)
                 'item' => \App\Business\Support\BusinessContext::for($shop, fn () => \App\Business\Models\Item::query()->create(['name' => 'Ice', 'unit' => 'kg', 'kind' => 'supply'])->getKey()),
                 'count' => 1,
+                // A purchase and a payment (Business tools → Buying, part 4)
+                'doc' => 1,
+                'payment' => 1,
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

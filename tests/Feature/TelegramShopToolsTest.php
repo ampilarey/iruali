@@ -95,6 +95,24 @@ class TelegramShopToolsTest extends TestCase
         $this->assertFalse($this->told('601', 'Block ice'));
     }
 
+    public function test_owe_lists_what_the_shop_owes_its_suppliers_while_buying_is_readable(): void
+    {
+        $this->says('/owe', '500');
+        $this->assertTrue($this->told('500', 'The bot does not know /owe'));
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'buying', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $this->says('💸 What I owe', '500');
+        $this->assertTrue($this->told('500', 'You owe no supplier anything.'));
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            $party = \App\Business\Models\Party::query()->create(['name' => 'Ali Ice Plant', 'is_supplier' => true]);
+            app(\App\Business\Services\DocService::class)->purchase($party, today()->subDays(20), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 25000]], today()->subDays(5));
+        });
+        $this->says('/owe', '500');
+        $this->assertTrue($this->told('500', "You owe MVR 250.00:\n⚠️ Ali Ice Plant: MVR 250.00 (5 days late)"));
+        $this->says('/owe', '601');
+        $this->assertFalse($this->told('601', 'Ali Ice Plant'));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);

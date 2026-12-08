@@ -1,0 +1,64 @@
+@extends('layouts.app')
+
+{{-- Business tools → a new purchase (part 4): supplier, lines with the price paid this time, paid now or owed --}}
+@section('title', __('New purchase'))
+
+@section('content')
+@php $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm'; @endphp
+<div class="min-h-screen bg-gray-100 pb-12">
+    @include('seller.partials.header', ['title' => __('New purchase')])
+    <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
+        @include('seller.business._nav')
+        @if($errors->any())<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</p>@endif
+        @if($suppliers->isEmpty())
+            <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ __('Add your supplier first.') }} <a class="font-semibold underline" href="{{ route('seller.business.people.create') }}">{{ __('Add a person') }}</a></p>
+        @endif
+        <form method="POST" action="{{ route('seller.business.purchases.store') }}" class="space-y-4" data-purchase-form>
+            @csrf
+            <section class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-2 sm:p-6">
+                <div class="sm:col-span-2"><label for="party_id" class="block text-sm font-medium text-gray-700">{{ __('Supplier') }}</label>
+                    <select id="party_id" name="party_id" required class="{{ $field }}">
+                        <option value="">{{ __('Choose…') }}</option>
+                        @foreach($suppliers as $supplier)<option value="{{ $supplier->id }}" @selected((int) old('party_id', $party) === $supplier->id)>{{ $supplier->name }}</option>@endforeach
+                    </select></div>
+                <div><label for="date" class="block text-sm font-medium text-gray-700">{{ __('Date') }}</label><input id="date" name="date" type="date" required value="{{ old('date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" class="{{ $field }}"></div>
+                <div><label for="supplier_ref" class="block text-sm font-medium text-gray-700">{{ __('Their bill number (optional)') }}</label><input id="supplier_ref" name="supplier_ref" maxlength="60" value="{{ old('supplier_ref') }}" class="{{ $field }}"></div>
+            </section>
+
+            <section class="space-y-3 rounded-lg bg-white p-4 shadow sm:p-6" data-lines>
+                <h2 class="text-base font-semibold text-gray-900">{{ __('What you bought') }}</h2>
+                <p class="text-sm text-gray-600">{{ __('The price is what you paid this time, before GST. Leave a row empty to skip it.') }}</p>
+                @for($i = 0; $i < $rows; $i++)
+                    <fieldset class="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-6" data-line="{{ $i }}">
+                        <legend class="sr-only">{{ __('Line :n', ['n' => $i + 1]) }}</legend>
+                        <div class="col-span-2 sm:col-span-3"><label for="l{{ $i }}-item" class="block text-xs font-medium text-gray-600">{{ __('Item') }}</label>
+                            <select id="l{{ $i }}-item" name="lines[{{ $i }}][item_id]" class="{{ $field }}">
+                                <option value="">{{ __('Something else (describe it)') }}</option>
+                                @foreach($items as $item)<option value="{{ $item->id }}" @selected((int) old("lines.$i.item_id") === $item->id)>{{ $item->name }} ({{ $item->unit }})</option>@endforeach
+                            </select></div>
+                        <div class="col-span-2 sm:col-span-3"><label for="l{{ $i }}-desc" class="block text-xs font-medium text-gray-600">{{ __('Description (optional for an item)') }}</label><input id="l{{ $i }}-desc" name="lines[{{ $i }}][description]" maxlength="200" value="{{ old("lines.$i.description") }}" class="{{ $field }}"></div>
+                        <div class="sm:col-span-2"><label for="l{{ $i }}-qty" class="block text-xs font-medium text-gray-600">{{ __('Quantity') }}</label><input id="l{{ $i }}-qty" name="lines[{{ $i }}][quantity]" type="number" min="0.001" step="0.001" inputmode="decimal" value="{{ old("lines.$i.quantity") }}" class="{{ $field }}"></div>
+                        <div class="sm:col-span-2"><label for="l{{ $i }}-price" class="block text-xs font-medium text-gray-600">{{ __('Price each (MVR)') }}</label><input id="l{{ $i }}-price" name="lines[{{ $i }}][unit_price]" type="number" min="0" step="0.01" inputmode="decimal" value="{{ old("lines.$i.unit_price") }}" class="{{ $field }}"></div>
+                        @if($gst > 0)
+                            <label class="col-span-2 flex min-h-11 items-center gap-2 text-sm text-gray-700 sm:col-span-2 sm:mt-5"><input type="checkbox" name="lines[{{ $i }}][gst]" value="1" @checked(old("lines.$i.gst", true)) class="h-5 w-5 rounded border-gray-300"> {{ __('GST :rate%', ['rate' => $gst / 100]) }}</label>
+                        @endif
+                    </fieldset>
+                @endfor
+                <a href="{{ route('seller.business.purchases.create', ['lines' => $rows + 5, 'party' => $party]) }}" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary-700">{{ __('More rows') }}</a>
+            </section>
+
+            <section class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-2 sm:p-6">
+                <h2 class="text-base font-semibold text-gray-900 sm:col-span-2">{{ __('Paying') }}</h2>
+                <div><label for="paid" class="block text-sm font-medium text-gray-700">{{ __('Paid now (MVR, empty if owed)') }}</label><input id="paid" name="paid" type="number" min="0" step="0.01" inputmode="decimal" value="{{ old('paid') }}" class="{{ $field }}"></div>
+                <div><label for="account_id" class="block text-sm font-medium text-gray-700">{{ __('Paid from') }}</label>
+                    <select id="account_id" name="account_id" class="{{ $field }}">@foreach($accounts as $account)<option value="{{ $account->id }}" @selected((int) old('account_id') === $account->id)>{{ $account->label() }}</option>@endforeach</select></div>
+                <div><label for="method" class="block text-sm font-medium text-gray-700">{{ __('How') }}</label>
+                    <select id="method" name="method" class="{{ $field }}">@foreach(['cash' => __('Cash'), 'transfer' => __('Bank transfer'), 'cheque' => __('Cheque'), 'other' => __('Other')] as $value => $label)<option value="{{ $value }}" @selected(old('method') === $value)>{{ $label }}</option>@endforeach</select></div>
+                <div><label for="due_date" class="block text-sm font-medium text-gray-700">{{ __('Due date (if owed)') }}</label><input id="due_date" name="due_date" type="date" value="{{ old('due_date') }}" class="{{ $field }}"><p class="mt-1 text-xs text-gray-500">{{ __('Empty: the supplier\'s usual terms.') }}</p></div>
+                <div class="sm:col-span-2"><label for="note" class="block text-sm font-medium text-gray-700">{{ __('Note (optional)') }}</label><input id="note" name="note" maxlength="500" value="{{ old('note') }}" class="{{ $field }}"></div>
+                <div class="sm:col-span-2"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save the purchase') }}</button></div>
+            </section>
+        </form>
+    </div>
+</div>
+@endsection

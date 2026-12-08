@@ -33,6 +33,8 @@ class StockLedger
      * Move stock: $quantity above zero in, below zero out (thousandths of the item's unit). $unitCost
      * (ten-thousandths of MVR) for stock coming in at a known cost; without it, stock coming in takes
      * the item's average cost. Stock going out never takes a cost: it takes its share of the value.
+     * $value (laari, above zero) gives the exact value instead: a purchase line coming in at what it
+     * cost, or the same stock going back out when that purchase is voided.
      */
     public function move(
         Item $item,
@@ -46,11 +48,12 @@ class StockLedger
         ?int $sourceId = null,
         ?Location $location = null,
         ?User $by = null,
+        ?int $value = null,
     ): StockMove {
         if ($quantity === 0) {
             throw new BooksException('A stock move needs a quantity.');
         }
-        if ($unitCost !== null && $unitCost < 0) {
+        if (($unitCost !== null && $unitCost < 0) || ($value !== null && $value < 0)) {
             throw new BooksException('A cost cannot be below zero.');
         }
         $day = Carbon::parse($date)->startOfDay();
@@ -58,7 +61,8 @@ class StockLedger
             throw new BooksException('The books are closed through '.Setting::current()?->closed_through?->format('j M Y').': no stock can move on or before that day.');
         }
 
-        $move = DB::transaction(function () use ($item, $quantity, $kind, $day, $unitCost, $key, $reason, $sourceType, $sourceId, $location, $by) {
+        $move = DB::transaction(function () use ($item, $quantity, $kind, $day, $unitCost, $key, $reason, $sourceType, $sourceId, $location, $by, $value) {
+            $exact = $value;
             $locked = Item::query()->whereKey($item->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 throw new BooksException('That item is not one of this shop\'s.');
@@ -81,7 +85,11 @@ class StockLedger
             $average = Num::toInt((string) $locked->avg_cost, Num::COST);
             $here = Num::toInt((string) $level->quantity, Num::QUANTITY);
 
-            if ($quantity > 0) {
+            if ($quantity > 0 && $exact !== null) {
+                // What a purchase line cost, to the laari: the stock and the debt agree exactly
+                $value = $exact;
+                $cost = Num::divideRounded($value * 100000, $quantity);
+            } elseif ($quantity > 0) {
                 $cost = $unitCost ?? $average;
                 $value = self::value($quantity, $cost);
             } else {
@@ -91,8 +99,8 @@ class StockLedger
                         'item' => $locked->name, 'have' => Num::plain($here, Num::QUANTITY), 'want' => Num::plain($out, Num::QUANTITY), 'unit' => $locked->unit,
                     ]));
                 }
-                // Its share of what the stock cost; the last of it takes all that is left
-                $value = match (true) {
+                // Its share of what the stock cost (or, given, what it came in at); the last of it takes all that is left
+                $value = $exact !== null ? -$exact : match (true) {
                     $totalQty > 0 && $out >= $totalQty => -$totalValue - ($out > $totalQty ? self::value($out - $totalQty, $average) : 0),
                     $totalQty > 0 => -Num::divideRounded($totalValue * $out, $totalQty),
                     default => -self::value($out, $average),

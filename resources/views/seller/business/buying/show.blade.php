@@ -1,0 +1,89 @@
+@extends('layouts.app')
+
+{{-- Business tools → a purchase (part 4): its lines, what has been paid, pay or void it --}}
+@section('title', $doc->number)
+
+@section('content')
+@php
+    $money = fn ($v) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $v, 2) / 100);
+    $qty = fn ($v) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $v, 3), 3);
+@endphp
+<div class="min-h-screen bg-gray-100 pb-12">
+    @include('seller.partials.header', ['title' => __('Purchase :number', ['number' => $doc->number])])
+    <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
+        @include('seller.business._nav')
+        @error('void')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror
+        <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-purchase-card>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <p class="font-semibold text-gray-900"><a class="underline" href="{{ route('seller.business.people.show', $doc->party_id) }}">{{ $doc->party?->name }}</a></p>
+                    <p class="text-sm text-gray-600">{{ $doc->date->format('j M Y') }}@if($doc->supplier_ref) · {{ __('Their bill :ref', ['ref' => $doc->supplier_ref]) }}@endif @if($doc->due_date) · {{ __('Due :date', ['date' => $doc->due_date->format('j M Y')]) }}@endif</p>
+                </div>
+                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $doc->status === 'void' ? 'bg-gray-200 text-gray-700' : ($doc->openLaari() > 0 ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-800') }}" data-status>{{ $doc->status === 'void' ? __('Voided') : ($doc->openLaari() > 0 ? __(':amount to pay', ['amount' => \App\Support\Money::format($doc->openLaari() / 100)]) : __('Paid')) }}</span>
+            </div>
+            @if($doc->status === 'void')<p class="mt-2 text-sm text-gray-600">{{ __('Voided :date: :reason', ['date' => $doc->voided_at?->format('j M Y'), 'reason' => $doc->void_reason]) }}</p>@endif
+            @if($doc->note)<p class="mt-2 text-sm text-gray-600">{{ $doc->note }}</p>@endif
+        </section>
+
+        <section class="rounded-lg bg-white shadow">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50"><tr>
+                    <th class="px-4 py-2 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('What') }}</th>
+                    <th class="px-4 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('Quantity') }}</th>
+                    <th class="px-4 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('Price') }}</th>
+                    <th class="px-4 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('Total') }}</th>
+                </tr></thead>
+                <tbody class="divide-y divide-gray-100">
+                    @foreach($doc->lines as $line)
+                        <tr><td class="px-4 py-2">{{ $line->description }}</td><td class="px-4 py-2 text-end">{{ $qty($line->quantity) }} {{ $line->unit }}</td><td class="px-4 py-2 text-end">{{ $money($line->unit_price) }}</td><td class="px-4 py-2 text-end">{{ $money($line->line_total) }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <dl class="space-y-1 border-t border-gray-100 px-4 py-3 text-sm sm:px-6">
+                @if((float) $doc->gst > 0)
+                    <div class="flex justify-between"><dt>{{ __('Before GST') }}</dt><dd>{{ $money($doc->subtotal) }}</dd></div>
+                    <div class="flex justify-between"><dt>{{ __('GST') }}</dt><dd>{{ $money($doc->gst) }}</dd></div>
+                @endif
+                <div class="flex justify-between font-semibold"><dt>{{ __('Total') }}</dt><dd data-total>{{ $money($doc->total) }}</dd></div>
+                <div class="flex justify-between"><dt>{{ __('Paid') }}</dt><dd data-paid>{{ $money($doc->paid) }}</dd></div>
+            </dl>
+        </section>
+
+        @if($doc->payments->isNotEmpty())
+            <section class="rounded-lg bg-white p-4 shadow sm:p-6">
+                <h2 class="text-base font-semibold text-gray-900">{{ __('Payments') }}</h2>
+                <ul class="mt-2 divide-y divide-gray-100 text-sm">
+                    @foreach($doc->payments as $share)
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span>{{ $share->payment?->date->format('j M Y') }} · {{ $money($share->amount) }}@if($share->payment && $share->payment->amountLaari() !== \App\Business\Support\Num::toInt((string) $share->amount, 2)) <span class="text-xs text-gray-500">({{ __('of :amount', ['amount' => $money($share->payment->amount)]) }})</span>@endif</span>
+                            @if($share->payment && ! $share->payment->voided_at)
+                                <form method="POST" action="{{ route('seller.business.supplier-payments.void', $share->payment_id) }}">@csrf
+                                    <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this payment?')))">{{ __('Undo') }}</button>
+                                </form>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
+        @if($doc->status === 'posted')
+            <div class="flex flex-wrap gap-2">
+                @if($doc->openLaari() > 0)
+                    <a href="{{ route('seller.business.supplier-payments.create', ['party' => $doc->party_id]) }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Pay :name', ['name' => $doc->party?->name]) }}</a>
+                @endif
+            </div>
+            <details class="rounded-lg bg-white p-4 shadow sm:p-6">
+                <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-red-700">{{ __('Void this purchase') }}</summary>
+                <form method="POST" action="{{ route('seller.business.purchases.void', $doc) }}" class="mt-2 space-y-2" data-void>
+                    @csrf
+                    <p class="text-sm text-gray-600">{{ __('The stock goes back out at what it cost and the debt is cleared. What was paid stays with the supplier as credit.') }}</p>
+                    <label for="reason" class="block text-sm font-medium text-gray-700">{{ __('Why') }}</label>
+                    <input id="reason" name="reason" required maxlength="200" class="block w-full min-h-11 rounded-lg border border-gray-300 px-3 text-sm">
+                    <button type="submit" class="min-h-11 rounded-lg border border-red-300 px-4 text-sm font-semibold text-red-700">{{ __('Void') }}</button>
+                </form>
+            </details>
+        @endif
+    </div>
+</div>
+@endsection

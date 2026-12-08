@@ -155,6 +155,8 @@ class ShopTools
             'stock' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.stock.update') ? $this->stockList($link->shop, trim($argument)) : $say($this->connectFirst()),
             'items' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'stock') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.items.index')
                 ? $say($this->itemsList($link->shop, trim($argument))) : null,
+            'owe' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'buying') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owe')
+                ? $say($this->oweList($link->shop)) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -206,6 +208,24 @@ class ShopTools
                 $lines[] = ($item->isLow() ? '⚠️ ' : '• ').$item->name.': '.\App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $item->stock_qty, 3), 3).' '.$item->unit;
             }
             $lines[] = 'Business stock: '.route('seller.business.items.index');
+
+            return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → What I owe (part 4): totals by supplier, the overdue first. */
+    protected function oweList(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $rows = app(\App\Business\Services\Balances::class)->owedToSuppliers();
+            if ($rows->isEmpty()) {
+                return 'You owe no supplier anything.';
+            }
+            $lines = ['You owe '.\App\Support\Money::format($rows->sum('owed') / 100).':'];
+            foreach ($rows->take(15) as $row) {
+                $lines[] = ($row['late'] > 0 ? '⚠️ ' : '• ').$row['party']->name.': '.\App\Support\Money::format($row['owed'] / 100).($row['late'] > 0 ? ' ('.$row['late'].' days late)' : '');
+            }
+            $lines[] = 'Pay on the website: '.route('seller.business.owe');
 
             return implode("\n", $lines);
         });

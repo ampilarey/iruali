@@ -3,8 +3,11 @@
 namespace App\Business\Services;
 
 use App\Business\Models\Account;
+use App\Business\Models\Doc;
 use App\Business\Models\EntryLine;
 use App\Business\Models\Item;
+use App\Business\Models\Payment;
+use App\Business\Models\PaymentDoc;
 use App\Business\Models\StockLevel;
 use App\Business\Models\StockMove;
 use App\Business\Support\Num;
@@ -16,7 +19,8 @@ use App\Business\Support\Num;
  *  1. every entry balances, and so the whole books do;
  *  2. the stock account equals the value of the stock moves;
  *  3. every stock level, and every item's quantity and value, equals the sum of its moves.
- * Part 4 adds: what each person owes equals their documents less their payments.
+ *  4. what each person owes, from their documents and payments in the books, equals those documents
+ *     less those payments; and each document's paid amount equals the payments shared to it.
  */
 class BooksCheck
 {
@@ -62,6 +66,31 @@ class BooksCheck
             if (Num::toInt((string) $item->stock_qty, Num::QUANTITY) !== Num::toInt((string) ($sums->q ?? '0'), Num::QUANTITY)
                 || Num::toInt((string) $item->stock_value, Num::MONEY) !== Num::toInt((string) ($sums->v ?? '0'), Num::MONEY)) {
                 $problems[] = 'Item #'.$item->getKey().' ('.$item->name.'): its quantity or value does not equal its moves.';
+            }
+        }
+
+        // 4. People: documents less payments, against what the books say for those entries
+        $docs = Doc::query()->toBase()->where('status', 'posted')->whereNotNull('party_id')
+            ->selectRaw("party_id, SUM(CASE WHEN kind = 'sale' THEN total ELSE -total END) AS t")->groupBy('party_id')->pluck('t', 'party_id');
+        $paid = Payment::query()->toBase()->whereNull('voided_at')->whereNotNull('party_id')
+            ->selectRaw("party_id, SUM(CASE WHEN direction = 'out' THEN amount ELSE -amount END) AS t")->groupBy('party_id')->pluck('t', 'party_id');
+        $booked = EntryLine::query()->toBase()->join('biz_entries', 'biz_entries.id', '=', 'biz_entry_lines.entry_id')
+            ->whereIn('biz_entries.source_type', ['doc', 'payment'])->whereNotNull('biz_entry_lines.party_id')
+            ->selectRaw('biz_entry_lines.party_id AS party_id, SUM(biz_entry_lines.debit) - SUM(biz_entry_lines.credit) AS t')
+            ->groupBy('biz_entry_lines.party_id')->pluck('t', 'party_id');
+        foreach ($docs->keys()->merge($paid->keys())->merge($booked->keys())->unique() as $party) {
+            $expected = Num::toInt((string) ($docs[$party] ?? '0'), Num::MONEY) + Num::toInt((string) ($paid[$party] ?? '0'), Num::MONEY);
+            $inBooks = Num::toInt((string) ($booked[$party] ?? '0'), Num::MONEY);
+            if ($expected !== $inBooks) {
+                $problems[] = 'Person #'.$party.': documents less payments come to '.Num::toDecimal($expected, Num::MONEY).', the books say '.Num::toDecimal($inBooks, Num::MONEY).'.';
+            }
+        }
+        $shared = PaymentDoc::query()->toBase()->join('biz_payments', 'biz_payments.id', '=', 'biz_payment_docs.payment_id')->whereNull('biz_payments.voided_at')
+            ->selectRaw('biz_payment_docs.doc_id AS doc_id, SUM(biz_payment_docs.amount) AS a')->groupBy('biz_payment_docs.doc_id')->pluck('a', 'doc_id');
+        foreach (Doc::query()->where(fn ($q) => $q->where('paid', '>', 0)->orWhereIn('id', $shared->keys()))->get() as $doc) {
+            $sum = Num::toInt((string) ($shared[$doc->getKey()] ?? '0'), Num::MONEY);
+            if (Num::toInt((string) $doc->paid, Num::MONEY) !== $sum || $sum > $doc->totalLaari()) {
+                $problems[] = 'Document '.$doc->number.': paid '.$doc->paid.' does not match the payments shared to it ('.Num::toDecimal($sum, Num::MONEY).').';
             }
         }
 

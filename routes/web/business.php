@@ -2,6 +2,7 @@
 
 use App\Business\Http\Controllers\BooksController;
 use App\Business\Http\Controllers\BusinessHomeController;
+use App\Business\Http\Controllers\BuyingController;
 use App\Business\Http\Controllers\PeopleController;
 use App\Business\Http\Controllers\SetupController;
 use App\Business\Http\Controllers\StockController;
@@ -56,6 +57,19 @@ Route::middleware(['auth', 'role:seller', 'business:stock'])->prefix('seller/bus
     Route::get('/stock-counts/{count}', [StockController::class, 'showCount'])->name('counts.show')->whereNumber('count');
     Route::put('/stock-counts/{count}', [StockController::class, 'saveCount'])->name('counts.update')->whereNumber('count');
     Route::post('/stock-counts/{count}/post', [StockController::class, 'postCount'])->name('counts.post')->whereNumber('count');
+});
+
+// Part 4: buying
+Route::middleware(['auth', 'role:seller', 'business:buying'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/purchases', [BuyingController::class, 'index'])->name('purchases.index');
+    Route::get('/purchases/new', [BuyingController::class, 'create'])->name('purchases.create');
+    Route::post('/purchases', [BuyingController::class, 'store'])->name('purchases.store');
+    Route::get('/purchases/{doc}', [BuyingController::class, 'show'])->name('purchases.show')->whereNumber('doc');
+    Route::post('/purchases/{doc}/void', [BuyingController::class, 'void'])->name('purchases.void')->whereNumber('doc');
+    Route::get('/pay-supplier', [BuyingController::class, 'pay'])->name('supplier-payments.create');
+    Route::post('/pay-supplier', [BuyingController::class, 'storePayment'])->name('supplier-payments.store');
+    Route::post('/supplier-payments/{payment}/void', [BuyingController::class, 'voidPayment'])->name('supplier-payments.void')->whereNumber('payment');
+    Route::get('/what-i-owe', [BuyingController::class, 'owe'])->name('owe');
 });
 
 // A person's statement shared by its signed link (no sign-in; the link names the shop)

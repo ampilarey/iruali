@@ -297,6 +297,92 @@ class DocService
         app(ConnectionService::class)->withdrawn($doc); // part 12: a linked shop can no longer confirm it (never fails the void)
     }
 
+    /**
+     * Save a purchase or an invoice as a draft (docs/BUSINESS_TOOLS_BUILD.md, "Posted means fixed": a
+     * draft until posted): its lines are checked and priced, but nothing moves in stock or the books
+     * and it has no number. Saving again replaces its lines. Posting it makes the real document (with
+     * its number) and the draft goes; a draft can also simply be deleted.
+     *
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines
+     */
+    public function saveDraft(string $kind, ?Party $party, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $supplierRef = null, ?string $note = null, ?Doc $draft = null, ?User $by = null): Doc
+    {
+        if (! in_array($kind, ['purchase', 'sale'], true)) {
+            throw new BooksException('Only a purchase or an invoice has a draft.');
+        }
+        if ($party !== null && Party::query()->whereKey($party->getKey())->doesntExist()) {
+            throw new BooksException('That person is not one of this shop\'s.');
+        }
+        $built = $this->build($lines, $kind === 'sale');
+        $day = Carbon::parse($date)->startOfDay();
+
+        return DB::transaction(function () use ($kind, $party, $day, $built, $due, $supplierRef, $note, $draft, $by) {
+            if ($draft !== null) {
+                $draft = Doc::query()->whereKey($draft->getKey())->where('kind', $kind)->lockForUpdate()->first();
+                if ($draft === null || $draft->status !== 'draft') {
+                    throw new BooksException(__('This draft has already been posted or deleted.'));
+                }
+                $draft->lines()->delete();
+            }
+            $doc = $draft ?? new Doc(['kind' => $kind, 'created_by' => $by?->getKey() ?? auth()->id()]);
+            $doc->fill(['party_id' => $party?->getKey(), 'date' => $day->toDateString(), 'supplier_ref' => $supplierRef, 'note' => $note]);
+            $doc->forceFill([
+                'status' => 'draft', 'seq' => null, 'number' => null,
+                'subtotal' => Num::toDecimal($built['subtotal'], Num::MONEY),
+                'gst' => Num::toDecimal($built['gst'], Num::MONEY),
+                'total' => Num::toDecimal($built['total'], Num::MONEY),
+                'due_date' => $due?->toDateString(),
+            ])->save();
+            foreach ($built['lines'] as $i => $line) {
+                $doc->lines()->create($line['row'] + ['sort' => $i]);
+            }
+
+            return $doc->refresh();
+        });
+    }
+
+    /** Delete a draft: it was never posted, so nothing in stock or the books goes with it. */
+    public function deleteDraft(Doc $draft): void
+    {
+        DB::transaction(function () use ($draft) {
+            $locked = Doc::query()->whereKey($draft->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== 'draft') {
+                throw new BooksException(__('Only a draft can be deleted. A posted one is voided.'));
+            }
+            $locked->lines()->delete();
+            $locked->delete();
+        });
+    }
+
+    /**
+     * Claim a draft for posting (so a second press cannot post it twice), or give it back when the post
+     * is refused. The real document is posted with its own transaction (an invoice's tax number is taken
+     * at the top level), then the claimed draft is deleted.
+     */
+    public function claimDraft(Doc $draft, bool $claim = true): void
+    {
+        $updated = Doc::query()->whereKey($draft->getKey())->where('status', $claim ? 'draft' : 'posting')->update(['status' => $claim ? 'posting' : 'draft']);
+        if ($claim && $updated !== 1) {
+            throw new BooksException(__('This draft has already been posted or deleted.'));
+        }
+    }
+
+    /**
+     * A draft's lines as a form shows them again.
+     *
+     * @return list<array{item_id: ?int, description: string, quantity: string, unit_price: string, gst: bool}>
+     */
+    public static function draftLines(Doc $draft): array
+    {
+        return $draft->lines()->orderBy('sort')->get()->map(fn (DocLine $line) => [
+            'item_id' => $line->item_id,
+            'description' => $line->item_id !== null && $line->item !== null && $line->description === $line->item->name ? '' : (string) $line->description,
+            'quantity' => Num::plain(Num::toInt((string) $line->quantity, Num::QUANTITY), Num::QUANTITY),
+            'unit_price' => (string) $line->unit_price,
+            'gst' => Num::toInt((string) $line->gst, Num::MONEY) > 0,
+        ])->values()->all();
+    }
+
     /** The next number in the shop's series for a kind (the unique index stops two taking the same). */
     protected function nextSeq(string $kind): int
     {

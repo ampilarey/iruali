@@ -427,4 +427,72 @@ class RecheckCoreTest extends TestCase
     {
         $this->assertSame('Boat repairs', $this->books->expenseCategories()['repairs']);
     }
+
+    public function test_a_purchase_is_a_draft_until_posted_and_posts_once(): void
+    {
+        $form = ['party_id' => $this->supplier->id, 'date' => today()->toDateString(), 'supplier_ref' => 'B-77', 'note' => 'Half done',
+            'lines' => [['item_id' => $this->tuna->id, 'quantity' => '10', 'unit_price' => '25']]];
+
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.store'), $form + ['save_draft' => '1'])->assertRedirect(route('seller.business.purchases.index'));
+        BusinessContext::set($this->shop);
+        $draft = Doc::query()->where('kind', 'purchase')->sole();
+        $this->assertSame('draft', $draft->status);
+        $this->assertNull($draft->number);
+        $this->assertSame(0, $this->level()['qty'], 'Nothing moves in stock for a draft');
+        $this->assertSame(0, \App\Business\Models\Entry::query()->count(), 'Nothing is booked for a draft');
+
+        // It opens again in the form, filled in, and saving again replaces its lines
+        $this->actingAs($this->shop)->get(route('seller.business.purchases.show', $draft->id))->assertRedirect(route('seller.business.purchases.create', ['draft' => $draft->id]));
+        $this->actingAs($this->shop)->get(route('seller.business.purchases.create', ['draft' => $draft->id]))->assertOk()
+            ->assertSee('data-draft-note', false)->assertSee('value="B-77"', false)->assertSee('value="10"', false);
+        $this->actingAs($this->shop)->get(route('seller.business.purchases.index'))->assertOk()->assertSee('data-draft-row', false);
+        $form['lines'][0]['quantity'] = '12';
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.store'), $form + ['save_draft' => '1', 'draft_id' => $draft->id]);
+        BusinessContext::set($this->shop);
+        $this->assertSame('12.000', (string) $draft->lines()->sole()->quantity);
+
+        // Posting it makes the real purchase with its number; the draft goes
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.store'), $form + ['draft_id' => $draft->id])->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertNull(Doc::query()->find($draft->id));
+        $posted = Doc::query()->where('kind', 'purchase')->sole();
+        $this->assertSame(['posted', 'P-000001'], [$posted->status, $posted->number]);
+        $this->assertSame(12000, $this->level()['qty']);
+
+        // The same draft sent again (a second press) is not posted again
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.store'), $form + ['draft_id' => $draft->id])->assertNotFound();
+        BusinessContext::set($this->shop);
+        $this->assertSame(1, Doc::query()->count());
+        $this->assertBooksRight();
+    }
+
+    public function test_a_draft_invoice_is_never_printed_and_can_be_deleted(): void
+    {
+        $customer = Party::query()->create(['name' => 'Resort', 'is_customer' => true]);
+        $this->actingAs($this->shop)->post(route('seller.business.invoices.store'), ['party_id' => $customer->id, 'date' => today()->toDateString(), 'save_draft' => '1',
+            'lines' => [['description' => 'Fish', 'quantity' => '1', 'unit_price' => '100']]])->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $draft = Doc::query()->where('kind', 'sale')->sole();
+        $this->assertSame('draft', $draft->status);
+
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.print', $draft->id))->assertNotFound();
+        $this->actingAs($this->shop)->post(route('seller.business.invoices.void', $draft->id), ['reason' => 'x'])->assertSessionHasErrors();
+        $this->actingAs($this->shop)->post(route('seller.business.invoices.drafts.destroy', $draft->id))->assertRedirect(route('seller.business.invoices.index'));
+        BusinessContext::set($this->shop);
+        $this->assertSame(0, Doc::query()->count());
+        $this->assertBooksRight();
+    }
+
+    public function test_a_refused_post_keeps_the_draft(): void
+    {
+        $customer = Party::query()->create(['name' => 'Resort', 'is_customer' => true, 'credit_limit' => '10.00']);
+        $draft = $this->docs->saveDraft('sale', $customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 50000]]);
+
+        $this->actingAs($this->shop)->post(route('seller.business.invoices.store'), ['party_id' => $customer->id, 'date' => today()->toDateString(), 'draft_id' => $draft->id,
+            'lines' => [['description' => 'Fish', 'quantity' => '1', 'unit_price' => '500']]])->assertSessionHasErrors('over_limit');
+        BusinessContext::set($this->shop);
+        $this->assertSame('draft', $draft->fresh()->status, 'Refused over the limit: still a draft to finish');
+        $this->assertSame(1, Doc::query()->count());
+        $this->assertBooksRight();
+    }
 }

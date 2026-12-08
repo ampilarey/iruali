@@ -87,6 +87,7 @@ Route::middleware(['auth', 'role:seller', 'business:buying'])->prefix('seller/bu
     Route::post('/purchases', [BuyingController::class, 'store'])->name('purchases.store');
     Route::get('/purchases/{doc}', [BuyingController::class, 'show'])->name('purchases.show')->whereNumber('doc');
     Route::post('/purchases/{doc}/void', [BuyingController::class, 'void'])->name('purchases.void')->whereNumber('doc');
+    Route::post('/purchases/{doc}/delete-draft', [BuyingController::class, 'destroyDraft'])->name('purchases.drafts.destroy')->whereNumber('doc');
     Route::get('/pay-supplier', [BuyingController::class, 'pay'])->name('supplier-payments.create');
     Route::post('/pay-supplier', [BuyingController::class, 'storePayment'])->name('supplier-payments.store');
     Route::post('/supplier-payments/{payment}/void', [BuyingController::class, 'voidPayment'])->name('supplier-payments.void')->whereNumber('payment');
@@ -101,6 +102,7 @@ Route::middleware(['auth', 'role:seller', 'business:selling'])->prefix('seller/b
     Route::get('/invoices/{doc}', [SellingController::class, 'show'])->name('invoices.show')->whereNumber('doc');
     Route::get('/invoices/{doc}/print', [SellingController::class, 'print'])->name('invoices.print')->whereNumber('doc');
     Route::post('/invoices/{doc}/void', [SellingController::class, 'void'])->name('invoices.void')->whereNumber('doc');
+    Route::post('/invoices/{doc}/delete-draft', [SellingController::class, 'destroyDraft'])->name('invoices.drafts.destroy')->whereNumber('doc');
     Route::get('/get-paid', [SellingController::class, 'getPaid'])->name('customer-payments.create');
     Route::post('/get-paid', [SellingController::class, 'storePayment'])->name('customer-payments.store');
     Route::post('/customer-payments/{payment}/void', [SellingController::class, 'voidPayment'])->name('customer-payments.void')->whereNumber('payment');

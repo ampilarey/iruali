@@ -40,14 +40,19 @@ class SellingController extends BusinessController
     public function create(Request $request): View
     {
         $this->settings();
+        // A saved draft opens in the same form, to finish and post or save again
+        $draft = $request->query('draft') ? Doc::query()->where('kind', 'sale')->where('status', 'draft')->findOrFail((int) $request->query('draft')) : null;
+        $prefill = $draft !== null ? DocService::draftLines($draft) : [];
 
         return view('seller.business.selling.form', [
+            'draft' => $draft,
+            'prefill' => $prefill,
             'customers' => Party::query()->active()->where('is_customer', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->orderBy('name')->get(),
             'accounts' => $this->moneyAccounts(),
-            'rows' => min(30, max(3, (int) $request->query('lines', 5))),
+            'rows' => min(30, max(3, count($prefill) + 1, (int) $request->query('lines', 5))),
             'gst' => DocService::gstBasis(),
-            'party' => (int) $request->query('party', 0),
+            'party' => $draft !== null ? (int) $draft->party_id : (int) $request->query('party', 0),
         ]);
     }
 
@@ -69,11 +74,22 @@ class SellingController extends BusinessController
             'account_id' => ['nullable', 'integer'],
             'method' => ['nullable', 'in:'.implode(',', Payment::METHODS)],
             'over_limit_ok' => ['nullable', 'boolean'],
+            'draft_id' => ['nullable', 'integer'],
         ]);
         $customer = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
         $lines = $this->lines($data['lines']);
         if ($lines === []) {
             return back()->withInput()->withErrors(['lines' => __('Add at least one line: an item or words, a quantity and a price.')]);
+        }
+        $draft = ! empty($data['draft_id']) ? Doc::query()->where('kind', 'sale')->where('status', 'draft')->findOrFail($data['draft_id']) : null;
+        if ($request->boolean('save_draft')) {
+            try {
+                $saved = $docs->saveDraft('sale', $customer, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, null, $data['note'] ?? null, $draft, $request->user());
+            } catch (BooksException $e) {
+                return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+            }
+
+            return redirect()->route('seller.business.invoices.index')->with('success', __('Draft saved. Nothing is in your stock or books until you post it.'))->with('draft', $saved->getKey());
         }
         $paid = Num::toInt((string) ($data['paid'] ?? '0'), Num::MONEY);
         $account = Account::query()->where('is_money', true)->find($data['account_id'] ?? 0);
@@ -81,23 +97,45 @@ class SellingController extends BusinessController
             return back()->withInput()->withErrors(['account_id' => __('Pick the cash or bank account the money went into.')]);
         }
         try {
+            if ($draft !== null) {
+                $docs->claimDraft($draft);
+            }
             $doc = $docs->sale($customer, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, $data['note'] ?? null,
                 $account !== null && ($paid > 0 || $customer === null) ? ['paid' => $paid, 'account' => $account, 'method' => $data['method'] ?? 'cash'] : null,
                 // Over the credit limit only with the owner's or a manager's yes
                 $request->boolean('over_limit_ok') && self::maySayYesOverLimit(), $request->user());
         } catch (CreditLimitException $e) {
+            $this->giveBack($docs, $draft);
+
             return back()->withInput()->withErrors(['over_limit' => $e->getMessage()]);
         } catch (BooksException $e) {
+            $this->giveBack($docs, $draft);
+
             return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+        }
+        if ($draft !== null) {
+            $draft->lines()->delete();
+            $draft->delete();
         }
 
         return redirect()->route('seller.business.invoices.show', $doc)->with('success', __('Invoice :number saved.', ['number' => $doc->number]));
     }
 
-    public function show(int $doc, InvoiceReminders $reminders): View
+    /** A refused post gives a claimed draft back. */
+    protected function giveBack(DocService $docs, ?Doc $draft): void
+    {
+        if ($draft !== null && $draft->fresh()?->status === 'posting') {
+            $docs->claimDraft($draft, false);
+        }
+    }
+
+    public function show(int $doc, InvoiceReminders $reminders): View|RedirectResponse
     {
         $this->settings();
         $row = Doc::query()->where('kind', 'sale')->with(['lines.item', 'party', 'payments.payment'])->findOrFail($doc);
+        if ($row->status === 'draft') {
+            return redirect()->route('seller.business.invoices.create', ['draft' => $row->getKey()]);
+        }
 
         return view('seller.business.selling.show', [
             'doc' => $row,
@@ -112,7 +150,7 @@ class SellingController extends BusinessController
     {
         $this->settings();
 
-        return $this->document(Doc::query()->where('kind', 'sale')->with(['lines', 'party'])->findOrFail($doc), $this->shop(), route('seller.business.invoices.show', $doc));
+        return $this->document(Doc::query()->where('kind', 'sale')->where('status', '!=', 'draft')->with(['lines', 'party'])->findOrFail($doc), $this->shop(), route('seller.business.invoices.show', $doc));
     }
 
     /** The invoice opened by its signed link, without an account. */
@@ -120,7 +158,7 @@ class SellingController extends BusinessController
     {
         $owner = User::query()->findOrFail($shop);
 
-        return BusinessContext::for($owner, fn () => $this->document(Doc::query()->where('kind', 'sale')->with(['lines', 'party'])->findOrFail($doc), $owner, null));
+        return BusinessContext::for($owner, fn () => $this->document(Doc::query()->where('kind', 'sale')->where('status', '!=', 'draft')->with(['lines', 'party'])->findOrFail($doc), $owner, null));
     }
 
     public function void(Request $request, int $doc, DocService $docs): RedirectResponse
@@ -223,5 +261,19 @@ class SellingController extends BusinessController
     protected function document(Doc $doc, User $shop, ?string $back): View
     {
         return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'tax' => $doc->tax_sequence !== null ? ShopTaxProfile::forUser($shop->id) : null, 'back' => $back]);
+    }
+
+    /** Delete a draft (never posted, so nothing else changes). */
+    public function destroyDraft(int $doc, DocService $docs): RedirectResponse
+    {
+        $this->settings();
+        $row = Doc::query()->where('kind', 'sale')->where('status', 'draft')->findOrFail($doc);
+        try {
+            $docs->deleteDraft($row);
+        } catch (BooksException $e) {
+            return back()->withErrors(['lines' => $e->getMessage()]);
+        }
+
+        return redirect()->route('seller.business.invoices.index')->with('success', __('Draft deleted.'));
     }
 }

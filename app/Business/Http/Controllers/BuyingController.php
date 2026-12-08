@@ -35,14 +35,19 @@ class BuyingController extends BusinessController
     public function create(Request $request): View
     {
         $this->settings();
+        // A saved draft opens in the same form, to finish and post or save again
+        $draft = $request->query('draft') ? Doc::query()->where('kind', 'purchase')->where('status', 'draft')->findOrFail((int) $request->query('draft')) : null;
+        $prefill = $draft !== null ? DocService::draftLines($draft) : [];
 
         return view('seller.business.buying.form', [
+            'draft' => $draft,
+            'prefill' => $prefill,
             'suppliers' => Party::query()->active()->where('is_supplier', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->orderBy('name')->get(),
             'accounts' => $this->moneyAccounts(),
-            'rows' => min(30, max(3, (int) $request->query('lines', 5))),
+            'rows' => min(30, max(3, count($prefill) + 1, (int) $request->query('lines', 5))),
             'gst' => DocService::gstBasis(),
-            'party' => (int) $request->query('party', 0),
+            'party' => $draft !== null ? (int) $draft->party_id : (int) $request->query('party', 0),
         ]);
     }
 
@@ -64,11 +69,22 @@ class BuyingController extends BusinessController
             'paid' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'account_id' => ['nullable', 'integer'],
             'method' => ['nullable', 'in:'.implode(',', Payment::METHODS)],
+            'draft_id' => ['nullable', 'integer'],
         ]);
         $supplier = Party::query()->findOrFail($data['party_id']);
         $lines = $this->lines($data['lines']);
         if ($lines === []) {
             return back()->withInput()->withErrors(['lines' => __('Add at least one line: an item or words, a quantity and a price.')]);
+        }
+        $draft = ! empty($data['draft_id']) ? Doc::query()->where('kind', 'purchase')->where('status', 'draft')->findOrFail($data['draft_id']) : null;
+        if ($request->boolean('save_draft')) {
+            try {
+                $saved = $docs->saveDraft('purchase', $supplier, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, $data['supplier_ref'] ?? null, $data['note'] ?? null, $draft, $request->user());
+            } catch (BooksException $e) {
+                return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+            }
+
+            return redirect()->route('seller.business.purchases.index')->with('success', __('Draft saved. Nothing is in your stock or books until you post it.'))->with('draft', $saved->getKey());
         }
         $paid = Num::toInt((string) ($data['paid'] ?? '0'), Num::MONEY);
         $account = $paid > 0 ? Account::query()->where('is_money', true)->find($data['account_id'] ?? 0) : null;
@@ -76,19 +92,33 @@ class BuyingController extends BusinessController
             return back()->withInput()->withErrors(['account_id' => __('Pick the cash or bank account it was paid from.')]);
         }
         try {
+            if ($draft !== null) {
+                $docs->claimDraft($draft);
+            }
             $doc = $docs->purchase($supplier, $data['date'], $lines, isset($data['due_date']) ? Carbon::parse($data['due_date']) : null, $data['supplier_ref'] ?? null, $data['note'] ?? null,
                 $account ? ['paid' => $paid, 'account' => $account, 'method' => $data['method'] ?? 'cash'] : null, $request->user());
         } catch (BooksException $e) {
+            if ($draft !== null && $draft->fresh()?->status === 'posting') {
+                $docs->claimDraft($draft, false);
+            }
+
             return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+        }
+        if ($draft !== null) {
+            $draft->lines()->delete();
+            $draft->delete();
         }
 
         return redirect()->route('seller.business.purchases.show', $doc)->with('success', __('Purchase :number saved.', ['number' => $doc->number]));
     }
 
-    public function show(int $doc, Books $books): View
+    public function show(int $doc, Books $books): View|RedirectResponse
     {
         $this->settings();
         $row = Doc::query()->where('kind', 'purchase')->with(['lines.item', 'party', 'payments.payment'])->findOrFail($doc);
+        if ($row->status === 'draft') {
+            return redirect()->route('seller.business.purchases.create', ['draft' => $row->getKey()]);
+        }
 
         return view('seller.business.buying.show', ['doc' => $row, 'balance' => $row->party ? $books->partyBalanceIn('payable', $row->party) : 0]);
     }
@@ -165,5 +195,19 @@ class BuyingController extends BusinessController
         $rows = $balances->owedToSuppliers();
 
         return view('seller.business.buying.owe', ['rows' => $rows, 'total' => $rows->sum('owed'), 'credits' => $balances->supplierCredits()]);
+    }
+
+    /** Delete a draft (never posted, so nothing else changes). */
+    public function destroyDraft(int $doc, DocService $docs): RedirectResponse
+    {
+        $this->settings();
+        $row = Doc::query()->where('kind', 'purchase')->where('status', 'draft')->findOrFail($doc);
+        try {
+            $docs->deleteDraft($row);
+        } catch (BooksException $e) {
+            return back()->withErrors(['lines' => $e->getMessage()]);
+        }
+
+        return redirect()->route('seller.business.purchases.index')->with('success', __('Draft deleted.'));
     }
 }

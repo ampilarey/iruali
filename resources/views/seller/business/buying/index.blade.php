@@ -18,8 +18,8 @@
             <ul class="divide-y divide-gray-100">
                 @forelse($docs as $doc)
                     <li><a href="{{ route('seller.business.purchases.show', $doc) }}" class="flex min-h-11 items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50 sm:px-6" data-purchase="{{ $doc->id }}">
-                        <span class="min-w-0"><span class="block font-medium text-gray-900">{{ $doc->number }} · {{ $doc->party?->name }}</span>
-                            <span class="block text-xs text-gray-500">{{ $doc->date->format('j M Y') }}@if($doc->status === 'void') · {{ __('Voided') }}@elseif($doc->openLaari() > 0) · {{ __(':amount to pay', ['amount' => \App\Support\Money::format($doc->openLaari() / 100)]) }}@if($doc->daysLate() > 0) · <span class="text-red-700">{{ trans_choice(':count day late|:count days late', $doc->daysLate(), ['count' => $doc->daysLate()]) }}</span>@endif @else · {{ __('Paid') }}@endif</span></span>
+                        <span class="min-w-0"><span class="block font-medium text-gray-900">{{ $doc->status === 'draft' ? __('Draft') : $doc->number }} · {{ $doc->party?->name }}</span>
+                            <span class="block text-xs text-gray-500">{{ $doc->date->format('j M Y') }}@if($doc->status === 'draft') · <span class="text-amber-800" data-draft-row>{{ __('Not posted yet') }}</span>@elseif($doc->status === 'void') · {{ __('Voided') }}@elseif($doc->openLaari() > 0) · {{ __(':amount to pay', ['amount' => \App\Support\Money::format($doc->openLaari() / 100)]) }}@if($doc->daysLate() > 0) · <span class="text-red-700">{{ trans_choice(':count day late|:count days late', $doc->daysLate(), ['count' => $doc->daysLate()]) }}</span>@endif @else · {{ __('Paid') }}@endif</span></span>
                         <span class="shrink-0 font-semibold {{ $doc->status === 'void' ? 'text-gray-400 line-through' : 'text-gray-900' }}">{{ $money($doc->total) }}</span>
                     </a></li>
                 @empty

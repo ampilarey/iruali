@@ -73,6 +73,8 @@ class MoneyController extends BusinessController
             'date' => ['required', 'date', 'before_or_equal:today'],
             'note' => ['nullable', 'string', 'max:300'],
         ]);
+        // The owner's own money in and out is the owner's to record (part 11)
+        abort_if(in_array($data['kind'], ['owner_in', 'owner_out'], true) && ! $request->user()?->is($this->shop()), 403);
         $find = fn (?int $id) => $id ? Account::query()->where('is_money', true)->find($id) : null;
         try {
             $money->transfer($data['kind'], $find($data['from_account_id'] ?? null), $find($data['to_account_id'] ?? null), Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $data['note'] ?? null, $request->user());

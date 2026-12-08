@@ -185,7 +185,7 @@ class TelegramActions
             $lines[] = '/today - today\'s orders and sales';
             $lines[] = '/stock - your lowest stock; reply to a product with its new number (/stock mug to find one)';
             $lines[] = '/owe - Business tools: what you owe each supplier, the overdue first · /owed - who owes you · /business - the business today · /trips - open trips so far';
-            $lines[] = 'Business tools entries, step by step: /bought /sold /paid (a supplier) /gotpaid /expense /count';
+            $lines[] = 'Business tools entries, step by step: /bought /sold /paid (a supplier) /gotpaid /expense /count /paidworker';
             $lines[] = '/items - Business tools stock (raw materials, supplies), lowest first; /items ice to find one';
             $lines[] = '/preorders - pre-orders waiting for your yes · /holiday on, /holiday off';
             $lines[] = 'Send a product photo here to start a new listing with the listing helper (where it is on for your shop).';

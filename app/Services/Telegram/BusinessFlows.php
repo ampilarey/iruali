@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 
 /**
  * Business tools on Telegram, guided (docs/BUSINESS_TOOLS_BUILD.md, part 7): Bought, Sold, Paid a
- * supplier, Got paid, Expense and Count. One flow per chat asks one thing at a time, with buttons
+ * supplier, Got paid, Expense and Count; Paid a worker (part 11). One flow per chat asks one thing at a time, with buttons
  * where it can, shows the whole entry and posts only on "Confirm", through the same service call
  * the website makes. "Cancel" at every step. An answer that does not fit is asked again once, with
  * an example; a second one stops the flow. The person is checked with TelegramActions::shopActor()
@@ -44,9 +44,10 @@ class BusinessFlows
         'gotpaid' => ['selling', 'seller.business.customer-payments.store', ['party', 'amount', 'account', 'confirm']],
         'expense' => ['money', 'seller.business.expenses.store', ['category', 'amount', 'account', 'photo', 'confirm']],
         'count' => ['stock', 'seller.business.items.adjust', ['item', 'counted', 'confirm']],
+        'paidworker' => ['staff', 'seller.business.workers.pay', ['party', 'amount', 'account', 'confirm']],
     ];
 
-    public const NAMES = ['bought' => 'Bought', 'sold' => 'Sold', 'paid' => 'Paid a supplier', 'gotpaid' => 'Got paid', 'expense' => 'Expense', 'count' => 'Count'];
+    public const NAMES = ['bought' => 'Bought', 'sold' => 'Sold', 'paid' => 'Paid a supplier', 'gotpaid' => 'Got paid', 'expense' => 'Expense', 'count' => 'Count', 'paidworker' => 'Paid a worker'];
 
     public function __construct(protected TelegramActions $actions, protected Telegram $telegram) {}
 
@@ -216,7 +217,7 @@ class BusinessFlows
                     $data['party'] = $matches->first()->getKey();
                     break;
                 }
-                if (in_array($flow->flow, ['paid', 'gotpaid'], true)) {
+                if (in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
                     return 'No one by that name. Example: Ali Boat';
                 }
                 $data['new_party'] = mb_substr($text, 0, 150);
@@ -333,7 +334,7 @@ class BusinessFlows
             $buttons = [];
             $supplierSide = in_array($flow->flow, ['bought', 'paid'], true);
             $text = match ($flow->step) {
-                'party' => $supplierSide ? 'Which supplier? Pick one, or type a name.' : 'Which customer? Pick one, or type a name.',
+                'party' => $flow->flow === 'paidworker' ? 'Which worker? Pick one, or type a name.' : ($supplierSide ? 'Which supplier? Pick one, or type a name.' : 'Which customer? Pick one, or type a name.'),
                 'item' => $flow->flow === 'count' ? 'Which item did you count? Pick one, or type its name.' : 'What? Pick an item, or type what it was.',
                 'category' => 'What was it spent on?',
                 'quantity' => 'How much'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? Type a number, like 12.5',
@@ -347,7 +348,7 @@ class BusinessFlows
             };
 
             if ($flow->step === 'party') {
-                $parties = Party::query()->active()->where($supplierSide ? 'is_supplier' : 'is_customer', true)->latest('updated_at')->limit(6)->get();
+                $parties = Party::query()->active()->where($flow->flow === 'paidworker' ? 'is_worker' : ($supplierSide ? 'is_supplier' : 'is_customer'), true)->latest('updated_at')->limit(6)->get();
                 foreach ($parties->chunk(2) as $pair) {
                     $buttons[] = $pair->map(fn (Party $p) => ['text' => Str::limit($p->name, 28), 'data' => 'bf:p'.$p->id])->values()->all();
                 }
@@ -400,8 +401,8 @@ class BusinessFlows
             $lines[] = ($flow->flow === 'bought' ? 'From: ' : 'To: ').($party ?? 'Cash sale').(isset($data['new_party']) ? ' (new)' : '');
             $lines[] = $what.': '.Num::plain((int) $data['quantity'], Num::QUANTITY).($item ? ' '.$item->unit : '').' × '.Money::format(((int) $data['price']) / 100).' = '.Money::format($total / 100).(DocService::gstBasis() > 0 ? ' (before GST)' : '');
             $lines[] = $account !== null ? 'Paid now from/into: '.$account : 'Paid: later';
-        } elseif (in_array($flow->flow, ['paid', 'gotpaid'], true)) {
-            $lines[] = ($flow->flow === 'paid' ? 'To: ' : 'From: ').$party;
+        } elseif (in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
+            $lines[] = ($flow->flow === 'gotpaid' ? 'From: ' : 'To: ').$party;
             $lines[] = 'Amount: '.Money::format(((int) $data['amount']) / 100).' · '.$account;
         } elseif ($flow->flow === 'expense') {
             $lines[] = (string) Account::query()->find($data['category'] ?? 0)?->name.': '.Money::format(((int) $data['amount']) / 100).' from '.$account.(isset($data['photo']) ? ' · with the receipt' : '');
@@ -468,6 +469,12 @@ class BusinessFlows
                 $left = $flow->flow === 'paid' ? -$books->partyBalance($party) : $books->partyBalance($party);
 
                 return 'Saved: '.Money::format(((int) $data['amount']) / 100).($flow->flow === 'paid' ? ' paid to ' : ' from ').$party->name.'. Still owed: '.Money::format(max(0, $left) / 100).'.';
+            case 'paidworker':
+                $worker = $party ?? throw new BooksException('Pick the worker.');
+                app(PaymentService::class)->record($worker, 'out', (int) $data['amount'], today(), $account ?? throw new BooksException('Pick the account.'), 'cash', 'Telegram', null, [], $actor, 'wages_owed');
+                $owed = app(\App\Business\Services\WorkerService::class)->wagesOwed($worker);
+
+                return 'Saved: '.Money::format(((int) $data['amount']) / 100).' paid to '.$worker->name.'. '.($owed < 0 ? 'Advance they owe back: '.Money::format(-$owed / 100).'.' : 'Wages still owed: '.Money::format($owed / 100).'.');
             case 'expense':
                 $category = Account::query()->where('type', 'expense')->findOrFail($data['category']);
                 $receipt = isset($data['photo']) ? $this->download((string) $data['photo']) : null;
@@ -553,8 +560,11 @@ class BusinessFlows
     protected function owed(TelegramFlow $flow, array $data): int
     {
         $party = isset($data['party']) && $data['party'] ? Party::query()->find($data['party']) : null;
-        if ($party === null || ! in_array($flow->flow, ['paid', 'gotpaid'], true)) {
+        if ($party === null || ! in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
             return 0;
+        }
+        if ($flow->flow === 'paidworker') {
+            return app(\App\Business\Services\WorkerService::class)->wagesOwed($party);
         }
         $balance = app(Books::class)->partyBalance($party);
 

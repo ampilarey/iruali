@@ -10,6 +10,7 @@ use App\Business\Http\Controllers\SellingController;
 use App\Business\Http\Controllers\SetupController;
 use App\Business\Http\Controllers\StockController;
 use App\Business\Http\Controllers\TripsController;
+use App\Business\Http\Controllers\WorkersController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -128,6 +129,13 @@ Route::middleware(['auth', 'role:seller', 'business:processing'])->prefix('selle
     Route::post('/processing', [ProcessingController::class, 'store'])->name('batches.store');
     Route::get('/processing/{batch}', [ProcessingController::class, 'show'])->name('batches.show')->whereNumber('batch');
     Route::post('/processing/{batch}/undo', [ProcessingController::class, 'void'])->name('batches.void')->whereNumber('batch');
+});
+
+// Part 11: workers and pay
+Route::middleware(['auth', 'role:seller', 'business:staff'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/workers', [WorkersController::class, 'index'])->name('workers.index');
+    Route::post('/workers/{party}/entry', [WorkersController::class, 'entry'])->name('workers.entry')->whereNumber('party');
+    Route::post('/workers/{party}/pay', [WorkersController::class, 'pay'])->name('workers.pay')->whereNumber('party');
 });
 
 // A trip's settlement sheet by its signed link, for the crew (no sign-in)

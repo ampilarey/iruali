@@ -59,6 +59,14 @@ by hand around jobs, console commands and Telegram handlers with
 a create throws.** There is no "all shops" switch for seller code; admin reports use their own
 query classes that name the shop.
 
+Models extend `App\Business\Models\BusinessModel` (which uses the trait). The write rules sit in the
+insert and in the "which row" part of every save and delete, so `saveQuietly()` and
+`withoutEvents()` cannot skip them. Writing round the models can: Business tools code does not use
+`withoutGlobalScope`, query-builder `insert()` / `upsert()`, or `DB::table()` / `DB::statement()`
+(`ShopIsolationTest` fails on them; one that is truly needed goes on that test's `ALLOWED` list
+with the reason). The `business` middleware clears `BusinessContext` when the response has been
+sent, so a test making several requests never carries one shop into the next.
+
 **Numbers.** Money columns are `decimal(14,2)` MVR, quantities `decimal(14,3)`, unit costs
 `decimal(14,4)`. In PHP, sums are done in whole laari and whole thousandths of a unit (integers)
 through `App\Business\Support\Num`; floats are never added up. Display uses `App\Support\Money`.

@@ -98,14 +98,20 @@ class ReadyCheckTest extends TestCase
         Storage::disk('local')->put('iruali/iruali-backup-2026-01-01-00-00-00.zip', 'zip');
         Storage::fake('offsite');
         config(['backup.backup.destination.disks' => ['local', 'offsite'], 'filesystems.disks.local.driver' => 'local', 'filesystems.disks.offsite.driver' => 's3']);
+        $backup = fn (bool $offline) => (fn () => $this->checkBackup())->call(new ReadyChecks(offline: $offline));
 
         // The copy on this server is fine; the off-server one never arrived
-        $check = collect((new ReadyChecks(offline: true))->run())->keyBy('name')['Database backup'];
+        $check = $backup(false);
         $this->assertSame('fail', $check['status']);
         $this->assertStringContainsString("No backup on off-server disk 'offsite' yet", $check['detail']);
 
+        // The admin dashboard's copy of the checks never waits on a remote disk, and says so
+        $check = $backup(true);
+        $this->assertSame('pass', $check['status']);
+        $this->assertStringContainsString('Not asked from this page: offsite', $check['detail']);
+
         Storage::disk('offsite')->put('iruali/iruali-backup-2026-01-01-00-00-00.zip', 'zip');
-        $check = collect((new ReadyChecks(offline: true))->run())->keyBy('name')['Database backup'];
+        $check = $backup(false);
         $this->assertSame('pass', $check['status']);
         $this->assertStringContainsString('off the server: offsite', $check['detail']);
     }

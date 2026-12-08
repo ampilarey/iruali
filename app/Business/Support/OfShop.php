@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Model;
  * - a new record takes that shop, and cannot be made with no shop set or for another shop;
  * - a record cannot be saved or deleted while another shop is set, nor moved to another shop.
  *
+ * The write rules sit in the insert and in the "which row" part of every save and delete, not in
+ * model events: saveQuietly(), deleteQuietly() and withoutEvents() skip events, and must not skip
+ * these. Query-builder inserts (insert(), upsert()) skip models altogether, so Business tools code
+ * does not use them (ShopIsolationTest checks).
+ *
  * tests/Feature/Business/ShopIsolationTest fails for any model in app/Business/Models without it.
  *
  * @mixin Model
@@ -28,31 +33,43 @@ trait OfShop
                 ? $query->whereRaw('1 = 0')
                 : $query->where($query->getModel()->qualifyColumn('shop_id'), $shop);
         });
-
-        static::creating(function (Model $record): void {
-            $shop = BusinessContext::requireShopId();
-            $given = $record->getAttribute('shop_id');
-            if ($given !== null && (int) $given !== $shop) {
-                throw new ShopMismatch('Business tools: a record cannot be made for another shop.');
-            }
-            $record->setAttribute('shop_id', $shop);
-        });
-
-        static::updating(function (Model $record): void {
-            if ($record->isDirty('shop_id')) {
-                throw new ShopMismatch('Business tools: a record cannot move to another shop.');
-            }
-            self::mustBeCurrentShop($record);
-        });
-
-        static::deleting(fn (Model $record) => self::mustBeCurrentShop($record));
     }
 
-    /** A record loaded for one shop is never written while another shop is set (saves skip the query scope). */
-    protected static function mustBeCurrentShop(Model $record): void
+    /**
+     * A new record takes the shop that is set; none set, or another shop given, throws.
+     */
+    protected function performInsert(Builder $query)
     {
-        if ((int) $record->getOriginal('shop_id') !== BusinessContext::requireShopId()) {
+        $shop = BusinessContext::requireShopId();
+        $given = $this->getAttribute('shop_id');
+        if ($given !== null && (int) $given !== $shop) {
+            throw new ShopMismatch('Business tools: a record cannot be made for another shop.');
+        }
+        $this->setAttribute('shop_id', $shop);
+
+        return parent::performInsert($query);
+    }
+
+    /**
+     * Every update and delete of one record names its row through here: a record of another shop,
+     * or one being moved to another shop, throws, and the statement itself is kept to the shop.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        $shop = BusinessContext::requireShopId();
+        if ((int) $this->getOriginal('shop_id') !== $shop) {
             throw new ShopMismatch('Business tools: this record belongs to another shop.');
         }
+        if ($this->isDirty('shop_id')) {
+            throw new ShopMismatch('Business tools: a record cannot move to another shop.');
+        }
+
+        parent::setKeysForSaveQuery($query); // adds "where id = …" to this same query
+        $query->where($this->qualifyColumn('shop_id'), $shop);
+
+        return $query;
     }
 }

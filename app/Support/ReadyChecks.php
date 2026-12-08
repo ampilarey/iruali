@@ -317,8 +317,16 @@ class ReadyChecks
 
         // Every disk is checked, not only the first: an off-server copy that stopped arriving is the one that matters
         $newestOverall = null;
+        $notAsked = [];
         foreach ($disks as $disk) {
             $where = $this->isOffServer($disk) ? "off-server disk '{$disk}'" : "disk '{$disk}'";
+            // The admin dashboard's copy of these checks never waits on the network: a real remote
+            // disk is asked only by `php artisan iruali:ready`
+            if ($this->offline && $this->isRemote($disk)) {
+                $notAsked[] = $disk;
+
+                continue;
+            }
             try {
                 $destination = BackupDestination::create($disk, (string) config('backup.backup.name'));
                 $reachable = $destination->isReachable();
@@ -351,7 +359,14 @@ class ReadyChecks
             return app()->isProduction() ? $this->fail($detail, $offFix) : $this->warn($detail, $offFix);
         }
 
-        return $this->pass('Newest backup '.$newestOverall->diffForHumans().', on '.count($disks).' disk(s): '.implode(', ', $disks).' (off the server: '.implode(', ', $offServer).')');
+        return $this->pass(($newestOverall === null ? 'Backups' : 'Newest backup '.$newestOverall->diffForHumans()).', on '.count($disks).' disk(s): '.implode(', ', $disks).' (off the server: '.implode(', ', $offServer).')'
+            .($notAsked === [] ? '' : '. Not asked from this page: '.implode(', ', $notAsked).' (php artisan iruali:ready does)'));
+    }
+
+    /** A disk reached over the network (anything but local files and the in-memory test disks) */
+    protected function isRemote(string $disk): bool
+    {
+        return in_array(config("filesystems.disks.{$disk}.driver"), ['s3', 'ftp', 'sftp'], true);
     }
 
     /** A backup disk that does not live on this server's own disk */

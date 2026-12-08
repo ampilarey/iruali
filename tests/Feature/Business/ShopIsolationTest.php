@@ -47,6 +47,35 @@ class ShopIsolationTest extends TestCase
         $this->assertTrue(true); // passes with no models yet (part 0)
     }
 
+    /**
+     * Ways of writing that go round the models, and so round OfShop. Business tools code does not use
+     * them; one that is truly needed is added to ALLOWED with the reason, and reviewed.
+     */
+    protected const ROUND_THE_MODELS = ['withoutGlobalScope', '->insert(', '->insertOrIgnore(', '->insertUsing(', '->upsert(', 'DB::table(', 'DB::statement(', 'DB::update(', 'DB::delete(', 'DB::insert(', 'DB::unprepared('];
+
+    /** @var array<string, string> "relative/file.php|construct" => why it is safe there */
+    protected const ALLOWED = [];
+
+    public function test_business_code_never_writes_round_the_models(): void
+    {
+        $found = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Business'), \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+            $relative = ltrim(str_replace(app_path('Business'), '', $file->getPathname()), '/');
+            // Comments may name them; code may not
+            $code = implode('', array_map(fn ($t) => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all((string) file_get_contents($file->getPathname()))));
+            foreach (self::ROUND_THE_MODELS as $construct) {
+                if (str_contains($code, $construct) && ! isset(self::ALLOWED[$relative.'|'.$construct])) {
+                    $found[] = $relative.' uses '.$construct;
+                }
+            }
+        }
+        $this->assertSame([], $found);
+    }
+
     protected function standIn(): Model
     {
         Schema::create('biz_isolation_probe', function (Blueprint $table) {
@@ -88,6 +117,21 @@ class ShopIsolationTest extends TestCase
             $this->assertThrows(fn () => $mine->delete(), ShopMismatch::class);
         });
         $this->assertSame('Shop 1 fish', DB::table('biz_isolation_probe')->where('id', $mine->getKey())->value('name'));
+
+        // The "quiet" saves and deletes skip model events, not these rules
+        BusinessContext::for(2, function () use ($model, $mine) {
+            $mine->setAttribute('name', 'taken quietly');
+            $this->assertThrows(fn () => $mine->saveQuietly(), ShopMismatch::class);
+            $this->assertThrows(fn () => $mine->deleteQuietly(), ShopMismatch::class);
+            $this->assertThrows(fn () => $model::withoutEvents(fn () => $mine->delete()), ShopMismatch::class);
+            $this->assertThrows(fn () => $model::withoutEvents(fn () => $model->newInstance(['name' => 'sneaky', 'shop_id' => 1])->save()), ShopMismatch::class);
+            $this->assertThrows(fn () => $model->newInstance(['name' => 'sneaky', 'shop_id' => 1])->saveQuietly(), ShopMismatch::class);
+        });
+        BusinessContext::clear();
+        $this->assertThrows(fn () => $mine->saveQuietly(), MissingShop::class);
+        $this->assertSame(['Shop 1 fish', 'Shop 2 fish'], DB::table('biz_isolation_probe')->orderBy('id')->pluck('name')->all());
+        $mine->setAttribute('name', 'Shop 1 fish');
+        $mine->syncOriginal();
 
         // Nor moved to another shop, nor made for another shop
         BusinessContext::for(1, function () use ($model, $mine) {

@@ -111,6 +111,8 @@ Schedule::call(fn () => \App\Services\FunnelService::prune())->dailyAt('03:30')-
 Schedule::call(fn () => \App\Services\VisitorStats::prune())->dailyAt('03:35')->name('prune-page-views');
 // Business tools fees: charges made, settled from payouts, features paused or resumed (docs/BUSINESS_TOOLS_BUILD.md)
 Schedule::command('business:bill')->dailyAt('06:20')->timezone('Indian/Maldives')->withoutOverlapping(30);
+// Business tools books: every shop's proofs, nightly (a failure is reported)
+Schedule::command('business:check')->dailyAt('04:10')->timezone('Indian/Maldives')->withoutOverlapping(60);
 
 // Brand followers get one email a day with what those brands put on sale (only when there is news)
 Schedule::command('brands:notify-followers')->dailyAt('09:00')->timezone('Indian/Maldives')->withoutOverlapping(120);

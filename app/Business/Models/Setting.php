@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Business\Models;
+
+/**
+ * A shop's Business tools settings (one row): its kind of business (config('business.kinds'): the words,
+ * units and examples it sees), the day its books are closed through, and stock options (part 3).
+ */
+class Setting extends BusinessModel
+{
+    protected $table = 'biz_settings';
+
+    protected $fillable = ['kind', 'closed_through', 'allow_negative_stock', 'default_location_id'];
+
+    protected $casts = ['closed_through' => 'date', 'allow_negative_stock' => 'boolean'];
+
+    /** The current shop's settings, or null before its set-up page is done. */
+    public static function current(): ?self
+    {
+        return self::query()->first();
+    }
+
+    /** A word for this shop's kind of business: word('trip') is "Trip", "Harvest"... */
+    public function word(string $key): string
+    {
+        return (string) (config('business.kinds.'.$this->kind.'.words.'.$key) ?? config('business.kinds.other.words.'.$key) ?? $key);
+    }
+}

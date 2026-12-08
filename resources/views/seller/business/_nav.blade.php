@@ -1,0 +1,16 @@
+{{-- Business tools: the pages of the tools this shop has (docs/BUSINESS_TOOLS_BUILD.md) --}}
+@php
+    $bizShop = \App\Support\CurrentShop::get();
+    $bizLinks = ['seller.business.home' => [__('Overview'), 'seller.business.home']];
+    if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'people')) {
+        $bizLinks['seller.business.people.index'] = [__('People'), 'seller.business.people.*'];
+        $bizLinks['seller.business.books'] = [__('Books'), 'seller.business.books*'];
+    }
+@endphp
+@if(count($bizLinks) > 1)
+    <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>
+        @foreach($bizLinks as $route => [$label, $pattern])
+            <a href="{{ route($route) }}" class="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold {{ request()->routeIs($pattern) ? 'bg-primary-600 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50' }}" @if(request()->routeIs($pattern)) aria-current="page" @endif>{{ $label }}</a>
+        @endforeach
+    </nav>
+@endif

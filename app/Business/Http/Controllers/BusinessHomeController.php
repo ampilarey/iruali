@@ -44,6 +44,8 @@ class BusinessHomeController extends Controller
             'ownShop' => OwnShop::is($shop),
             'charges' => ShopFeatureCharge::where('shop_id', $shop->id)->latest('period_from')->latest('id')->limit(24)->get(),
             'due' => (float) ShopFeatureCharge::where('shop_id', $shop->id)->where('status', ShopFeatureCharge::DUE)->sum('amount'),
+            // A shop with a tool switched on that has not chosen its kind of business yet is asked to
+            'needsSetup' => BusinessAccess::readable($shop, 'people') && \App\Business\Models\Setting::current() === null,
         ]);
     }
 

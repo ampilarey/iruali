@@ -13,6 +13,13 @@
     @include('seller.partials.header', ['title' => __('Business tools')])
 
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
+        @include('seller.business._nav')
+        @if($needsSetup)
+            <a href="{{ route('seller.business.setup') }}" class="block rounded-lg border border-primary-300 bg-primary-50 p-4 text-sm text-primary-900 shadow-sm hover:bg-primary-100" data-business-setup-prompt>
+                <span class="font-semibold">{{ __('Start here: set up Business tools') }}</span>
+                <span class="mt-1 block">{{ __('Tell iruali what kind of business this is, then add your suppliers, customers and workers.') }}</span>
+            </a>
+        @endif
         <section class="rounded-lg bg-white p-4 shadow sm:p-6">
             <p class="text-sm text-gray-700">{{ __('Run your whole business on iruali: stock, buying, selling on invoice, money and reports, workers, and more. Each tool is switched on for your shop by iruali.') }}</p>
             @if($ownShop)

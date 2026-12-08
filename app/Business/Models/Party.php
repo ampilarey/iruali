@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Business\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A person or business the shop deals with: a supplier, a customer, a worker, or several of these
+ * (docs/BUSINESS_TOOLS_BUILD.md, part 2). What they owe the shop, or the shop owes them, comes from
+ * the books (Books::partyBalance()).
+ */
+class Party extends BusinessModel
+{
+    protected $table = 'biz_parties';
+
+    protected $fillable = ['name', 'phone', 'address', 'id_number', 'notes', 'is_supplier', 'is_customer', 'is_worker', 'terms_days', 'credit_limit', 'archived'];
+
+    protected $casts = [
+        'is_supplier' => 'boolean',
+        'is_customer' => 'boolean',
+        'is_worker' => 'boolean',
+        'archived' => 'boolean',
+        'terms_days' => 'integer',
+        'credit_limit' => 'decimal:2',
+    ];
+
+    /** @return HasMany<EntryLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(EntryLine::class);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('archived', false);
+    }
+
+    /** "Supplier, customer" */
+    public function roles(): string
+    {
+        return collect(['is_supplier' => __('Supplier'), 'is_customer' => __('Customer'), 'is_worker' => __('Worker')])
+            ->filter(fn ($label, $flag) => (bool) $this->getAttribute($flag))->implode(', ');
+    }
+}

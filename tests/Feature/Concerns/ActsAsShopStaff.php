@@ -42,6 +42,12 @@ trait ActsAsShopStaff
         return \App\Business\Billing\ShopFeatureCharge::create(['shop_id' => $shop->id, 'shop_feature_id' => $feature->id, 'feature' => 'stock', 'period_from' => now()->toDateString(), 'period_to' => now()->addMonth()->toDateString(), 'amount' => 100, 'status' => 'paid', 'due_on' => now()->toDateString(), 'paid_on' => now()->toDateString(), 'paid_by' => 'transfer'])->id;
     }
 
+    /** One of the shop's Business tools people (made in the shop's own books). */
+    protected function businessPartyFor(User $shop): int
+    {
+        return \App\Business\Support\BusinessContext::for($shop, fn () => \App\Business\Models\Party::query()->create(['name' => 'Ali Boat', 'is_supplier' => true])->getKey());
+    }
+
     /** An approved shop: the owner's account, with the seller role. */
     protected function staffedShop(string $name = 'Lagoon Traders', array $attributes = []): User
     {
@@ -162,6 +168,9 @@ trait ActsAsShopStaff
                 // Business tools (docs/BUSINESS_TOOLS_BUILD.md): a feature's key, and one of the shop's fees
                 'feature' => 'stock',
                 'charge' => $this->businessChargeFor($shop),
+                // One of the shop's people and an entry about them (Business tools → People, part 2)
+                'party' => $this->businessPartyFor($shop),
+                'entry' => 1,
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

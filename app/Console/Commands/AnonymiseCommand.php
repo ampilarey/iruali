@@ -56,6 +56,8 @@ class AnonymiseCommand extends Command
         'newsletter_subscribers.email', 'newsletter_deliveries.email', 'stock_alerts.email', 'ordering_back_requests.email',
         'shop_discount_redemptions.email', 'seller_waitlist.email', 'shop_staff_invitations.email',
         'seller_verifications.national_id_number',
+        // Business tools: a shop's suppliers, customers and workers (docs/BUSINESS_TOOLS_BUILD.md, part 2)
+        'biz_parties.name', 'biz_parties.phone', 'biz_parties.address', 'biz_parties.id_number', 'biz_parties.notes',
         'business_profiles.company_name', 'business_profiles.tin', 'business_profiles.business_address',
         'quote_requests.business_name', 'quote_requests.business_tin', 'quote_requests.business_address', 'quote_requests.notes',
         'quote_messages.body',
@@ -89,6 +91,7 @@ class AnonymiseCommand extends Command
             'seller waiting list emails replaced' => DB::table('seller_waitlist')->count(),
             'business details (profiles, orders, quote requests) replaced' => DB::table('business_profiles')->count() + DB::table('orders')->whereNotNull('buyer_business_name')->count() + DB::table('quote_requests')->count(),
             'quote request messages replaced' => DB::table('quote_messages')->count(),
+            'Business tools people (suppliers, customers, workers) replaced' => DB::table('biz_parties')->count(),
             'saved addresses replaced' => DB::table('addresses')->count(),
             'shop bank accounts replaced' => DB::table('seller_bank_accounts')->count(),
             'texts sent (numbers and wording) replaced' => DB::table('sms_messages')->count(),
@@ -198,6 +201,7 @@ class AnonymiseCommand extends Command
         $chunked('orders', fn (int $id) => ['buyer_business_name' => "Business {$id}", 'buyer_tin' => null, 'buyer_business_address' => "Test business address {$id}"], fn ($q) => $q->whereNotNull('buyer_business_name'));
         $chunked('quote_requests', fn (int $id) => ['business_name' => "Business {$id}", 'business_tin' => null, 'business_address' => "Test business address {$id}", 'notes' => null]);
         $chunked('quote_messages', fn (int $id) => ['body' => "Message {$id}"]);
+        $chunked('biz_parties', fn (int $id) => ['name' => self::fakeName($id), 'phone' => (string) (7000000 + $id), 'address' => "Test address {$id}", 'id_number' => null, 'notes' => null]);
 
         $chunked('seller_orders', fn (int $id) => ['gst_business_name' => "Business {$id}", 'gst_tin' => null, 'gst_business_address' => "Test business address {$id}"], fn ($q) => $q->whereNotNull('gst_business_name'));
 

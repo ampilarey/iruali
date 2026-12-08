@@ -96,6 +96,7 @@ class AnonymiseTest extends TestCase
     protected const NOT_PERSONAL = [
         // Business tools fees (docs/BUSINESS_TOOLS_BUILD.md): iruali staff's note about a shop's feature, and a charge's last day
         'shop_features.note', 'shop_feature_charges.period_to',
+        'biz_accounts.name', // the names of a shop's accounts ("Bank", "Boat insurance"): not about a person
         // Shop and catalogue text that is public anyway
         'brands.name', 'brands.name_dv', 'campaigns.name', 'categories.name', 'islands.name', 'multibuy_offers.name',
         'esim_locations.name', 'esim_packages.name', 'esim_locations.note', // countries, travel eSIM plans and the team's public coverage note

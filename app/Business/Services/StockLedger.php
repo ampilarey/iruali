@@ -165,8 +165,9 @@ class StockLedger
 
         $shop = BusinessContext::requireShopId();
         DB::afterCommit(fn () => BusinessContext::for($shop, fn () => $this->lowStockAlert($item)));
-        // A linked listing follows the item (part 10); a failure there never undoes the move
-        if (ItemListing::query()->where('item_id', $item->getKey())->exists()) {
+        // A linked listing follows the item (part 10), only while the stock feature is on (read-only or off,
+        // orders no longer follow the item, so the listing is the shop's); a failure there never undoes the move
+        if (ItemListing::query()->where('item_id', $item->getKey())->exists() && \App\Business\Billing\BusinessAccess::on(User::query()->find($shop), 'stock')) {
             try {
                 SyncListingStock::dispatch($shop, (int) $item->getKey())->afterCommit();
             } catch (\Throwable $e) {

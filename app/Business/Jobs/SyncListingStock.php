@@ -28,8 +28,8 @@ class SyncListingStock implements ShouldQueue
     public function handle(StockEdits $edits): void
     {
         $shop = User::query()->find($this->shopId);
-        if ($shop === null) {
-            return;
+        if ($shop === null || ! \App\Business\Billing\BusinessAccess::on($shop, 'stock')) {
+            return; // read-only or off: the listing is the shop's to set (StockEdits::linked())
         }
         $targets = BusinessContext::for($shop, fn () => ItemListing::query()->with('item')->where('item_id', $this->itemId)->get()
             ->map(fn (ItemListing $l) => [$l, self::fits($l)])->all());

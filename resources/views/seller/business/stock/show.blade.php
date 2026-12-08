@@ -15,6 +15,7 @@
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
         @error('stock')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror
+        @error('units')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror
 
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-item-card>
             <dl class="grid grid-cols-3 gap-3 text-center">
@@ -62,6 +63,9 @@
             <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-item-listings>
                 <h2 class="text-base font-semibold text-gray-900">{{ __('Listed on iruali') }}</h2>
                 <p class="text-sm text-gray-600">{{ __('A linked listing shows as many as this stock allows, and online orders take from this stock.') }}</p>
+                @unless(\App\Business\Billing\BusinessAccess::on(\App\Support\CurrentShop::get(), 'stock'))
+                    <p class="mt-1 text-sm text-amber-800" data-links-paused>{{ __('Stock is read-only now, so these listings do not follow this item: their stock is set in Seller Centre as before.') }}</p>
+                @endunless
                 <ul class="mt-2 divide-y divide-gray-100 text-sm">
                     @foreach($listings as $listing)
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-listing="{{ $listing->id }}">

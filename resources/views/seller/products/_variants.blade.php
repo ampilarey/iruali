@@ -28,6 +28,8 @@
         ])->values()->all();
     }
     $small = 'block w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary-500 focus:ring-primary-500';
+    // Options that follow a Business tools stock item (part 10): their stock is set there only
+    $bizLinked = $product->exists ? \App\Services\StockEdits::linkedItems((int) $product->seller_id) : [];
 @endphp
 <section data-variant-editor class="rounded-lg border border-gray-200 p-4 space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -166,7 +168,9 @@
                                 @error("variants.$i.smallest")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
                             <td class="px-2 py-2 align-top {{ $own }}" data-own-stock-cell>
-                                <input type="number" name="variants[{{ $i }}][stock_quantity]" aria-label="{{ __('Stock') }}" value="{{ $row['stock_quantity'] ?? 0 }}" min="0" required class="{{ $small }} w-20" dir="ltr">
+                                @php $followsItem = ! empty($row['id']) ? ($bizLinked[$product->id.':'.(int) $row['id']] ?? null) : null; @endphp
+                                <input type="number" name="variants[{{ $i }}][stock_quantity]" aria-label="{{ __('Stock') }}" value="{{ $row['stock_quantity'] ?? 0 }}" min="0" required @readonly($followsItem !== null) @if($followsItem !== null) data-follows-item @endif class="{{ $small }} w-20 {{ $followsItem !== null ? 'bg-gray-100' : '' }}" dir="ltr">
+                                @if($followsItem !== null)<a href="{{ route('seller.business.items.show', $followsItem) }}" class="block text-xs text-primary-700 underline">{{ __('Set by Business tools stock') }}</a>@endif
                                 @error("variants.$i.stock_quantity")<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                             </td>
                             <td class="px-2 py-2 align-top {{ $own }}" data-own-stock-cell>

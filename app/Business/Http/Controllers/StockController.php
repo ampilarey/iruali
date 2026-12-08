@@ -78,10 +78,23 @@ class StockController extends BusinessController
         if (! $row->tracks_stock) {
             return back()->withErrors(['stock' => __(':item does not keep stock.', ['item' => $row->name])]);
         }
-        if (\App\Business\Models\ItemListing::query()->where('product_id', $product->id)->where('product_variant_id', $variant?->id)->exists()) {
+        // Only a number the listing really has can follow the item: a product's own stock (no options, or
+        // options sharing one stock), or an option that keeps its own
+        if ($variant === null && $product->has_variants && ! $product->sharesStock()) {
+            return back()->withErrors(['stock' => __('Each option of this product keeps its own stock: link the options one by one.')]);
+        }
+        if ($variant !== null && $product->sharesStock()) {
+            return back()->withErrors(['stock' => __('The options of this product share one stock: link the product.')]);
+        }
+        $units = \App\Business\Support\Num::toInt((string) $data['units'], \App\Business\Support\Num::QUANTITY);
+        if ($units <= 0) {
+            return back()->withErrors(['units' => __('One listing unit must be at least 0.001 :unit.', ['unit' => $row->unit])]);
+        }
+        // One item per listing: the product as a whole, or its options, never both
+        if (\App\Business\Models\ItemListing::query()->where('product_id', $product->id)->where(fn ($q) => $variant === null ? $q : $q->where('product_variant_id', $variant->id)->orWhereNull('product_variant_id'))->exists()) {
             return back()->withErrors(['stock' => __('That listing already follows an item.')]);
         }
-        \App\Business\Models\ItemListing::query()->create(['item_id' => $row->getKey(), 'product_id' => $product->id, 'product_variant_id' => $variant?->id, 'units' => \App\Business\Support\Num::toDecimal(\App\Business\Support\Num::toInt((string) $data['units'], \App\Business\Support\Num::QUANTITY), \App\Business\Support\Num::QUANTITY)]);
+        \App\Business\Models\ItemListing::query()->create(['item_id' => $row->getKey(), 'product_id' => $product->id, 'product_variant_id' => $variant?->id, 'units' => \App\Business\Support\Num::toDecimal($units, \App\Business\Support\Num::QUANTITY)]);
         \App\Business\Jobs\SyncListingStock::dispatch($this->shop()->id, (int) $row->getKey())->afterCommit();
 
         return back()->with('success', __('Linked: the listing\'s stock now follows this item.'));

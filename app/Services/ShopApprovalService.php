@@ -35,7 +35,7 @@ class ShopApprovalService
             $seller->roles()->detach($sellerRole->id);
         }
         $seller->forceFill(['is_seller' => false, 'seller_approved' => false, 'seller_approved_at' => null])->save();
-        \App\Business\Billing\BusinessAccess::shopClosed($seller); // its Business tools records stay downloadable for 90 days
+        \App\Events\ShopClosed::dispatch((int) $seller->id); // its Business tools records stay downloadable for 90 days
         // No seller access, so nothing of theirs stays on sale (as for a suspension)
         $deactivated = Product::where('seller_id', $seller->id)->where('is_active', true)->update(['is_active' => false]);
         $this->audit('seller.rejected', $seller, ['business_name' => $seller->business_name, 'products_deactivated' => $deactivated], $admin, $source);

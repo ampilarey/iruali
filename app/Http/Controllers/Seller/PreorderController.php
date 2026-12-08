@@ -125,6 +125,18 @@ class PreorderController extends Controller
             }
         }
 
+        // A listing that follows a Business tools stock item gets its stock there (part 10): the delivery
+        // is received on the item, the listing follows it and waiting pre-orders get their units first
+        foreach (array_keys($received) as $key) {
+            if (\App\Services\StockEdits::linked((int) $product->id, $key ?: null)) {
+                if (! empty($data['submission'])) {
+                    \Illuminate\Support\Facades\Cache::forget('preorders.arrived.'.$data['submission']);
+                }
+
+                return back()->withErrors(['received' => __('This listing\'s stock is set by Business tools: record the delivery on its stock item there.')]);
+            }
+        }
+
         if ($received === [] && $product->effectiveStock() <= 0) {
             return back()->withErrors(['received' => __('Enter how many units arrived.')]);
         }

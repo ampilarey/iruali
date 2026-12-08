@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Party extends BusinessModel
 {
+    /** system_key of "iruali (online sales)", who owes the shop for its online sales until the payout (part 10) */
+    public const ONLINE_SALES = 'iruali';
+
     protected $table = 'biz_parties';
 
     protected $fillable = ['name', 'phone', 'address', 'id_number', 'notes', 'is_supplier', 'is_customer', 'is_worker', 'terms_days', 'credit_limit', 'archived'];

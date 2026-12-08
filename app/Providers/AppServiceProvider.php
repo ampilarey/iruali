@@ -88,6 +88,8 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Spatie\Backup\Events\BackupHasFailed::class, function ($event) {
             \App\Support\TeamAlerts::send('backup_failed', 'iruali: the backup failed: '.\Illuminate\Support\Str::limit($event->exception->getMessage(), 150));
         });
+        // Business tools hears orders, payments and payouts only through events (app/Events), after commit
+        \Illuminate\Support\Facades\Event::subscribe(\App\Business\Listings\ListingFollower::class);
         // Admin → Sample data keeps finding the generic demo products when admin@example.com is renamed
         User::updated(fn (User $user) => \App\Support\DemoData::rememberRenamedAdmin($user));
 

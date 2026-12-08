@@ -46,6 +46,22 @@ class Doc extends BusinessModel
         return $this->hasMany(PaymentDoc::class);
     }
 
+    /**
+     * The shop's part of a marketplace order, for an online sale (part 10).
+     *
+     * @return BelongsTo<\App\Models\SellerOrder, $this>
+     */
+    public function sellerOrder(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\SellerOrder::class, 'source_id');
+    }
+
+    /** An online sale (part 10): made from a paid marketplace order, changed only by its order. */
+    public function isOnline(): bool
+    {
+        return $this->source_type === \App\Business\Listings\OnlineSales::SOURCE;
+    }
+
     public function totalLaari(): int
     {
         return Num::toInt((string) $this->total, Num::MONEY);

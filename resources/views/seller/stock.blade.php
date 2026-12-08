@@ -38,9 +38,9 @@
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
                             @php
-                                // Listings that follow a Business tools stock item (part 10): set only there
-                                $bizLinked = \Illuminate\Support\Facades\DB::table('biz_item_listings')->where('shop_id', \App\Support\CurrentShop::get()->id)->get(['item_id', 'product_id', 'product_variant_id']);
-                                $bizItemFor = fn (int $productId, ?int $variantId = null) => $bizLinked->first(fn ($l) => (int) $l->product_id === $productId && ($l->product_variant_id === null ? $variantId === null : (int) $l->product_variant_id === $variantId))?->item_id;
+                                // Listings that follow a Business tools stock item (part 10): set only there, while its stock feature is on
+                                $bizLinked = \App\Services\StockEdits::linkedItems((int) \App\Support\CurrentShop::get()->id);
+                                $bizItemFor = fn (int $productId, ?int $variantId = null) => $bizLinked[$productId.':'.($variantId ?? 0)] ?? null;
                             @endphp
                             @forelse($products as $product)
                                 @php $low = $product->isLowStock(); @endphp

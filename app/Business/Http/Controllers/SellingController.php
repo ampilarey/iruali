@@ -29,7 +29,7 @@ class SellingController extends BusinessController
     public function index(Request $request): View
     {
         $this->settings();
-        $docs = Doc::query()->where('kind', 'sale')->with('party')
+        $docs = Doc::query()->where('kind', 'sale')->with(['party', 'sellerOrder.order.user'])
             ->when($request->query('party'), fn ($q, $party) => $q->where('party_id', (int) $party))
             ->when($request->boolean('open'), fn ($q) => $q->where('status', 'posted')->whereColumn('paid', '<', 'total'))
             ->latest('date')->latest('id')->paginate(30)->withQueryString();
@@ -132,7 +132,7 @@ class SellingController extends BusinessController
     public function show(int $doc, InvoiceReminders $reminders): View|RedirectResponse
     {
         $this->settings();
-        $row = Doc::query()->where('kind', 'sale')->with(['lines.item', 'party', 'payments.payment'])->findOrFail($doc);
+        $row = Doc::query()->where('kind', 'sale')->with(['lines.item', 'party', 'payments.payment', 'sellerOrder.order.user'])->findOrFail($doc);
         if ($row->status === 'draft') {
             return redirect()->route('seller.business.invoices.create', ['draft' => $row->getKey()]);
         }
@@ -140,8 +140,9 @@ class SellingController extends BusinessController
         return view('seller.business.selling.show', [
             'doc' => $row,
             'profit' => DocService::profit($row),
-            'shareUrl' => $reminders->link($row),
-            'whatsApp' => $row->party && $row->party->phone && $row->openLaari() > 0 && $row->daysLate() > 0 ? $reminders->whatsApp($row->party, $row, $this->shop()) : null,
+            // An online sale is the marketplace's order: its invoice is the order's, and nobody is reminded
+            'shareUrl' => $row->isOnline() ? null : $reminders->link($row),
+            'whatsApp' => ! $row->isOnline() && $row->party && $row->party->phone && $row->openLaari() > 0 && $row->daysLate() > 0 ? $reminders->whatsApp($row->party, $row, $this->shop()) : null,
         ]);
     }
 
@@ -165,6 +166,9 @@ class SellingController extends BusinessController
     {
         $this->settings();
         $row = Doc::query()->where('kind', 'sale')->findOrFail($doc);
+        if ($row->isOnline()) {
+            return back()->withErrors(['void' => __('An online sale follows its order: a cancel or a return changes it by itself.')]);
+        }
         $data = $request->validate(['reason' => ['required', 'string', 'max:200']]);
         try {
             $docs->void($row, $data['reason'], $request->user());

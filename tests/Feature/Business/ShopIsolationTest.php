@@ -48,10 +48,66 @@ class ShopIsolationTest extends TestCase
     }
 
     /**
+     * The proofs below run on a stand-in model; this proves each real model has the same rules: none
+     * overrides how records are inserted, which row a save or delete names, or how its queries are
+     * built, and each one's queries, inserts, saves and deletes keep to the shop that is set.
+     */
+    public function test_each_real_model_keeps_the_shop_rules(): void
+    {
+        $kept = ['performInsert', 'setKeysForSaveQuery', 'newQuery', 'newModelQuery', 'newQueryWithoutScopes', 'newEloquentBuilder', 'newBaseQueryBuilder', 'registerGlobalScopes', 'performUpdate', 'performDeleteOnModel'];
+        foreach ($this->businessModels() as $class) {
+            foreach ($kept as $method) {
+                $declared = (new \ReflectionMethod($class, $method))->getDeclaringClass()->getName();
+                $this->assertContains($declared, [\App\Business\Models\BusinessModel::class, Model::class, \Illuminate\Database\Eloquent\Model::class], "{$class} must not override {$method}()");
+            }
+            new $class; // boots it, which adds its scopes
+            $this->assertTrue($class::hasGlobalScope('shop'), "{$class} has the shop scope");
+
+            [$sql, $bindings] = BusinessContext::for(4242, fn () => [$class::query()->toSql(), $class::query()->getBindings()]);
+            $this->assertStringContainsString('shop_id', $sql, "{$class} queries name the shop");
+            $this->assertContains(4242, $bindings, "{$class} queries are kept to the shop that is set");
+            $this->assertStringContainsString('1 = 0', $class::query()->toSql(), "{$class} finds nothing with no shop set");
+
+            try {
+                (new $class)->forceFill([])->save();
+                $this->fail("{$class} was made with no shop set");
+            } catch (\App\Business\Support\MissingShop) {
+            }
+
+            $other = (new $class)->newFromBuilder(['id' => 1, 'shop_id' => 1]);
+            foreach (['save' => fn () => $other->setAttribute('id', 2)->save(), 'delete' => fn () => $other->delete()] as $what => $act) {
+                try {
+                    BusinessContext::for(2, $act);
+                    $this->fail("{$class}: shop 2 could {$what} shop 1's record");
+                } catch (\App\Business\Support\ShopMismatch) {
+                }
+            }
+        }
+    }
+
+    /** docs/BUSINESS_TOOLS_BUILD.md: every biz_ table has shop_id, first in every composite index. */
+    public function test_shop_id_comes_first_in_every_composite_index(): void
+    {
+        $rows = DB::select("SELECT TABLE_NAME AS t, INDEX_NAME AS i, SEQ_IN_INDEX AS s, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE 'biz\\_%' ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX");
+        $indexes = [];
+        foreach ($rows as $row) {
+            $indexes[$row->t.'.'.$row->i][(int) $row->s] = $row->c;
+        }
+        $wrong = [];
+        foreach ($indexes as $name => $columns) {
+            if (count($columns) > 1 && $columns[1] !== 'shop_id') {
+                $wrong[] = $name.' ('.implode(', ', $columns).')';
+            }
+        }
+        $this->assertSame([], $wrong);
+        $this->assertNotEmpty($indexes);
+    }
+
+    /**
      * Ways of writing that go round the models, and so round OfShop. Business tools code does not use
      * them; one that is truly needed is added to ALLOWED with the reason, and reviewed.
      */
-    protected const ROUND_THE_MODELS = ['withoutGlobalScope', '->insert(', '->insertOrIgnore(', '->insertUsing(', '->upsert(', 'DB::table(', 'DB::statement(', 'DB::update(', 'DB::delete(', 'DB::insert(', 'DB::unprepared('];
+    protected const ROUND_THE_MODELS = ['withoutGlobalScope', '->insert(', '->insertOrIgnore(', '->insertUsing(', '->insertOrIgnoreUsing(', '->insertGetId(', '->updateOrInsert(', '->upsert(', 'DB::table(', 'DB::statement(', 'DB::update(', 'DB::delete(', 'DB::insert(', 'DB::unprepared('];
 
     /** @var array<string, string> "relative/file.php|construct" => why it is safe there */
     protected const ALLOWED = [];

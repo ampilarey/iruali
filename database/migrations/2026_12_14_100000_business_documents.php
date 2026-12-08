@@ -85,7 +85,7 @@ return new class extends Migration
             $table->foreignId('doc_id')->constrained('biz_docs')->cascadeOnDelete();
             $table->decimal('amount', 14, 2);
 
-            $table->unique(['payment_id', 'doc_id']);
+            $table->unique(['shop_id', 'payment_id', 'doc_id']);
         });
     }
 

@@ -22,7 +22,8 @@ return new class extends Migration
             $table->decimal('units', 14, 3); // the item's units in one listing unit: a 5 kg box of an item in kg is 5.000
             $table->timestamps();
 
-            $table->unique(['product_id', 'product_variant_id']);
+            $table->unique(['shop_id', 'product_id', 'product_variant_id']); // a product is one shop's, so this is still one link per listing
+            $table->index('product_id'); // the marketplace looks a listing up by product
             $table->index(['shop_id', 'item_id']);
         });
     }

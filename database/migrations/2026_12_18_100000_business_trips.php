@@ -59,7 +59,7 @@ return new class extends Migration
             $table->decimal('amount', 14, 2)->nullable(); // the share at settlement
             $table->timestamps();
 
-            $table->unique(['trip_id', 'party_id']);
+            $table->unique(['shop_id', 'trip_id', 'party_id']);
         });
 
         Schema::create('biz_trip_outputs', function (Blueprint $table) {

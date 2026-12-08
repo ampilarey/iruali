@@ -26,7 +26,7 @@ return new class extends Migration
 
             $table->unique('code_hash');
             $table->index(['shop_id', 'status']);
-            $table->index(['other_shop_id', 'status']);
+            $table->index('other_shop_id'); // the other side of a link looks it up (BusinessInvites); not a composite, so shop_id-first does not apply
         });
 
         Schema::create('biz_inbox', function (Blueprint $table) {

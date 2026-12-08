@@ -55,7 +55,7 @@ return new class extends Migration
             $table->decimal('quantity', 14, 3)->default(0);
             $table->timestamps();
 
-            $table->unique(['item_id', 'location_id']);
+            $table->unique(['shop_id', 'item_id', 'location_id']);
             $table->index(['shop_id', 'item_id']);
         });
 
@@ -103,7 +103,7 @@ return new class extends Migration
             $table->decimal('expected', 14, 3); // what the books said when the count was started
             $table->decimal('counted', 14, 3)->nullable(); // empty: not counted, left as it is
 
-            $table->unique(['stock_count_id', 'item_id']);
+            $table->unique(['shop_id', 'stock_count_id', 'item_id']);
         });
     }
 

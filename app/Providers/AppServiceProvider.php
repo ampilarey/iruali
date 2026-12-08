@@ -131,6 +131,20 @@ class AppServiceProvider extends ServiceProvider
             'severity' => 'info',
         ]);
 
+        // Admin inbox: shops asking for a Business tools feature, and features read-only for an unpaid fee
+        \App\Support\AdminInbox::register('business_requests', fn () => [
+            'label' => 'Shops asking for Business tools',
+            'count' => \App\Business\Billing\ShopFeature::where('state', 'off')->whereNotNull('asked_at')->count(),
+            'route' => 'admin.business.index',
+            'severity' => 'info',
+        ]);
+        \App\Support\AdminInbox::register('business_unpaid', fn () => [
+            'label' => 'Business tools paused for an unpaid fee',
+            'count' => \App\Business\Billing\ShopFeature::whereNotNull('held_at')->count(),
+            'route' => 'admin.business.index',
+            'severity' => 'warn',
+        ]);
+
         // Temporarily disabled for debugging
         // $this->app->register(\App\Providers\ViteServiceProvider::class);
     }

@@ -13,6 +13,7 @@
         'seller.questions' => ['Questions', 'seller.questions'],
         'seller.reviews' => [__('Reviews'), 'seller.reviews'],
         'seller.earnings' => ['Earnings', 'seller.earnings'],
+        'seller.business.home' => [__('Business tools'), 'seller.business*'],
         'seller.analytics' => ['Analytics', 'seller.analytics'],
         'seller.performance' => [__('Performance'), 'seller.performance'],
         'seller.profile' => ['Profile', 'seller.profile*'],

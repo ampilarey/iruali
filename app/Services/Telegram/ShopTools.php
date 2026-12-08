@@ -128,6 +128,9 @@ class ShopTools
         if (! $actor = $this->shops->shopActor($from, (int) $product->seller_id, 'seller.stock.update')) {
             return [$this->connectFirst(), false];
         }
+        if (StockEdits::linked((int) $product->id)) {
+            return [$this->followsBusinessStock($product), true];
+        }
         if (! $yes) {
             return ['Mark '.$this->name($product).' as sold out (stock 0)?', false, [[['text' => 'Yes, sold out', 'data' => 's0:'.$product->id.':y']]]];
         }
@@ -184,9 +187,11 @@ class ShopTools
         }
         $cards = [['text' => ($search !== '' ? 'Matching "'.Str::limit($search, 40).'"' : 'Your products lowest on stock').'. Reply to a product\'s message with its new stock number. For others: /stock mug', 'buttons' => [[['text' => 'All stock (website)', 'url' => route('seller.stock')]]], 'card' => null]];
         foreach ($products as $product) {
+            // A listing linked to a Business tools item follows the item's stock: shown, not changed here
+            $linked = StockEdits::linked((int) $product->id);
             $cards[] = [
-                'text' => $this->name($product).': '.(int) $product->stock_quantity.' in stock.',
-                'buttons' => (int) $product->stock_quantity > 0 ? [[['text' => 'Sold out', 'data' => 's0:'.$product->id]]] : [],
+                'text' => $this->name($product).': '.(int) $product->stock_quantity.' in stock.'.($linked ? ' It follows your Business tools stock: change it there.' : ''),
+                'buttons' => ! $linked && (int) $product->stock_quantity > 0 ? [[['text' => 'Sold out', 'data' => 's0:'.$product->id]]] : [],
                 'card' => 'stock:'.$product->id,
             ];
         }
@@ -201,11 +206,11 @@ class ShopTools
     protected function itemsList(User $shop, string $search): string
     {
         return \App\Business\Support\BusinessContext::for($shop, function () use ($search): string {
+            // Low ones first (Item::isLow()), then the least in stock: ten, picked by the database
             $items = \App\Business\Models\Item::active()->where('tracks_stock', true)
-                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$search.'%')->orWhere('code', $search)))
-                ->get()
-                ->sortBy(fn ($item) => [$item->isLow() ? 0 : 1, (float) $item->stock_qty])
-                ->take(10);
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$search.'%')->orWhere('name_dv', 'like', '%'.$search.'%')->orWhere('code', $search)))
+                ->orderByRaw('CASE WHEN reorder_level IS NOT NULL AND stock_qty <= reorder_level THEN 0 ELSE 1 END')
+                ->orderBy('stock_qty')->orderBy('name')->limit(10)->get();
             if ($items->isEmpty()) {
                 return $search !== '' ? 'No item matches "'.Str::limit($search, 40).'".' : 'No stock items yet. Add them in Business tools → Stock.';
             }
@@ -264,10 +269,20 @@ class ShopTools
             }
             $books = app(\App\Business\Services\Books::class);
             $money = fn (int $laari) => \App\Support\Money::format($laari / 100);
+            // Real money in and out: each entry's net change over the cash and bank accounts, so money moved between
+            // the shop's own accounts nets to nothing, and an entry undone (with the entry undoing it) is left out
             $in = $out = 0;
-            foreach (app(\App\Business\Services\Reports::class)->money(today(), today()) as $row) {
-                $in += $row['in'];
-                $out += $row['out'];
+            $entries = \App\Business\Models\EntryLine::query()->join('biz_entries', 'biz_entries.id', '=', 'biz_entry_lines.entry_id')
+                ->join('biz_accounts', 'biz_accounts.id', '=', 'biz_entry_lines.account_id')->where('biz_accounts.is_money', true)
+                ->whereDate('biz_entries.date', today()->toDateString())->whereNull('biz_entries.reverses_id')->whereNull('biz_entries.reversed_by_id')
+                ->groupBy('biz_entry_lines.entry_id')->toBase()->selectRaw('SUM(biz_entry_lines.debit) AS d, SUM(biz_entry_lines.credit) AS c')->get();
+            foreach ($entries as $entry) {
+                $net = \App\Business\Support\Num::toInt((string) $entry->d, 2) - \App\Business\Support\Num::toInt((string) $entry->c, 2);
+                if ($net > 0) {
+                    $in += $net;
+                } else {
+                    $out -= $net;
+                }
             }
             $due = fn (string $kind) => \App\Business\Models\Doc::query()->where('kind', $kind)->where('status', 'posted')->whereColumn('paid', '<', 'total')
                 ->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->get()->sum(fn ($doc) => $doc->openLaari());
@@ -313,6 +328,9 @@ class ShopTools
         }
         if (! $actor = $this->shops->shopActor($from, (int) $link->shop_id, 'seller.stock.update')) {
             return $this->connectFirst();
+        }
+        if (StockEdits::linked((int) $product->id)) {
+            return $this->followsBusinessStock($product);
         }
         if (! preg_match('/^\d{1,5}$/', trim($text))) {
             return 'Reply with the number in stock now, like 12.';
@@ -475,6 +493,12 @@ class ShopTools
         } finally {
             @unlink((string) $tmp);
         }
+    }
+
+    /** Said for a listing linked to a Business tools item (part 10): only Business tools sets its stock. */
+    protected function followsBusinessStock(Product $product): string
+    {
+        return $this->name($product).' follows your Business tools stock (it is linked to an item), so its stock is not changed here. Change the item\'s stock in Business tools: '.route('seller.business.items.index');
     }
 
     protected function connectFirst(): string

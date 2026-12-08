@@ -30,6 +30,9 @@ class TelegramMenu
         '🏖 Holiday' => '/holiday',
     ];
 
+    /** Shown to a shop whose Business tools stock can be read (part 3) */
+    public const BUSINESS = ['📋 Items' => '/items'];
+
     /** What a customer's buttons send */
     public const CUSTOMER = ['🛍 My orders' => '/myorders', '🚚 Track order' => '/track'];
 
@@ -40,7 +43,7 @@ class TelegramMenu
     /** The command a button's words stand for; null for anything else typed. */
     public static function command(string $text): ?string
     {
-        return (self::TEAM + self::SHOP + self::CUSTOMER + self::HELP)[trim($text)] ?? null;
+        return (self::TEAM + self::SHOP + self::BUSINESS + self::CUSTOMER + self::HELP)[trim($text)] ?? null;
     }
 
     /**
@@ -61,6 +64,9 @@ class TelegramMenu
         }
         if ($links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true))) {
             $labels += self::SHOP;
+            if ($links->contains(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true) && \App\Business\Billing\BusinessAccess::readable($l->shop, 'stock'))) {
+                $labels += self::BUSINESS;
+            }
         }
         if ($links->contains(fn (TelegramLink $l) => $l->scope === TelegramLink::CUSTOMER)) {
             $labels += self::CUSTOMER;

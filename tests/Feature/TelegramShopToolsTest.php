@@ -76,6 +76,25 @@ class TelegramShopToolsTest extends TestCase
         return $sellerOrder->fresh();
     }
 
+    public function test_items_lists_business_stock_only_while_the_stock_feature_is_readable(): void
+    {
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            (new \App\Business\Models\Item)->forceFill(['name' => 'Block ice', 'unit' => 'kg', 'kind' => 'supply', 'reorder_level' => '10.000', 'stock_qty' => '4.000'])->save();
+            (new \App\Business\Models\Item)->forceFill(['name' => 'Bait', 'unit' => 'kg', 'kind' => 'supply', 'stock_qty' => '40.000'])->save();
+        });
+        $this->says('/items', '500');
+        $this->assertTrue($this->told('500', 'The bot does not know /items'));
+
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'stock', 'state' => 'read_only', 'billing_from' => now()->toDateString()]);
+        $this->says('📋 Items', '500');
+        $this->assertTrue($this->told('500', "⚠️ Block ice: 4 kg\n• Bait: 40 kg"));
+        $this->says('/items bait', '500');
+        $this->assertTrue($this->told('500', 'Items matching "bait"'));
+        // A packer has no Business tools
+        $this->says('/items', '601');
+        $this->assertFalse($this->told('601', 'Block ice'));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);

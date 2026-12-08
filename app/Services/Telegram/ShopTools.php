@@ -153,6 +153,8 @@ class ShopTools
 
         return match ($command) {
             'stock' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.stock.update') ? $this->stockList($link->shop, trim($argument)) : $say($this->connectFirst()),
+            'items' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'stock') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.items.index')
+                ? $say($this->itemsList($link->shop, trim($argument))) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -182,6 +184,31 @@ class ShopTools
         }
 
         return $cards;
+    }
+
+    /**
+     * Business tools stock (part 3): the items lowest against their reorder level, or those matching a word.
+     * Read only; changes are made on the website, where a reason is asked for.
+     */
+    protected function itemsList(User $shop, string $search): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function () use ($search): string {
+            $items = \App\Business\Models\Item::active()->where('tracks_stock', true)
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$search.'%')->orWhere('code', $search)))
+                ->get()
+                ->sortBy(fn ($item) => [$item->isLow() ? 0 : 1, (float) $item->stock_qty])
+                ->take(10);
+            if ($items->isEmpty()) {
+                return $search !== '' ? 'No item matches "'.Str::limit($search, 40).'".' : 'No stock items yet. Add them in Business tools → Stock.';
+            }
+            $lines = [$search !== '' ? 'Items matching "'.Str::limit($search, 40).'":' : 'Your items, lowest first:'];
+            foreach ($items as $item) {
+                $lines[] = ($item->isLow() ? '⚠️ ' : '• ').$item->name.': '.\App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $item->stock_qty, 3), 3).' '.$item->unit;
+            }
+            $lines[] = 'Business stock: '.route('seller.business.items.index');
+
+            return implode("\n", $lines);
+        });
     }
 
     /** A reply to a product's /stock message: the new number. */

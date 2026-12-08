@@ -10,9 +10,15 @@ class Setting extends BusinessModel
 {
     protected $table = 'biz_settings';
 
-    protected $fillable = ['kind', 'closed_through', 'allow_negative_stock', 'default_location_id'];
+    protected $fillable = ['kind', 'closed_through', 'allow_negative_stock', 'default_location_id', 'units'];
 
-    protected $casts = ['closed_through' => 'date', 'allow_negative_stock' => 'boolean'];
+    protected $casts = ['closed_through' => 'date', 'allow_negative_stock' => 'boolean', 'units' => 'array'];
+
+    /** @return list<string> the units every shop starts with and the shop's own */
+    public function unitList(): array
+    {
+        return array_values(array_unique(array_merge((array) config('business.units'), array_map('strval', (array) $this->units))));
+    }
 
     /** The current shop's settings, or null before its set-up page is done. */
     public static function current(): ?self

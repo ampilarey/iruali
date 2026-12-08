@@ -57,6 +57,14 @@ final class Num
         return $scale === 0 ? $sign.$digits : $sign.substr($digits, 0, -$scale).'.'.substr($digits, -$scale);
     }
 
+    /** A quantity for people to read, without trailing zeros: plain(2500, 3) is "2.5", plain(4000, 3) is "4". */
+    public static function plain(int $value, int $scale): string
+    {
+        $decimal = self::toDecimal($value, $scale);
+
+        return str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal;
+    }
+
     /**
      * Price × quantity in laari: a unit price in laari times a quantity in thousandths, rounded half
      * away from zero to the laari. lineTotal(1250, 2500) is 3125 (MVR 12.50 × 2.5 = MVR 31.25).

@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Business\Http\Controllers;
+
+use App\Business\Models\Item;
+use App\Business\Models\StockCount;
+use App\Business\Models\StockMove;
+use App\Business\Services\BooksException;
+use App\Business\Services\StockService;
+use App\Business\Support\Num;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * Business tools → Stock (docs/BUSINESS_TOOLS_BUILD.md, part 3): items and units, the stock list with
+ * its value, an item's history, opening stock, adjustments, waste and stock counts.
+ */
+class StockController extends BusinessController
+{
+    public function index(Request $request): View
+    {
+        $settings = $this->settings();
+        $search = trim((string) $request->query('q', ''));
+        $items = Item::query()->where('archived', $request->boolean('archived'))
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('name_dv', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%')))
+            ->when($request->boolean('low'), fn ($q) => $q->whereNotNull('reorder_level')->whereColumn('stock_qty', '<=', 'reorder_level'))
+            ->orderBy('name')->paginate(40)->withQueryString();
+        $total = Num::toInt((string) (Item::query()->toBase()->selectRaw('COALESCE(SUM(stock_value), 0) AS v')->value('v') ?? '0'), Num::MONEY);
+
+        return view('seller.business.stock.index', ['items' => $items, 'total' => $total, 'search' => $search, 'settings' => $settings]);
+    }
+
+    public function create(): View
+    {
+        $settings = $this->settings();
+
+        return view('seller.business.stock.form', ['item' => new Item(['unit' => 'kg', 'kind' => 'goods', 'tracks_stock' => true, 'gst_applies' => true]), 'units' => $settings->unitList(), 'examples' => (array) config('business.kinds.'.$settings->kind.'.examples', [])]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $settings = $this->settings();
+        $item = Item::query()->create($this->validated($request, $settings->unitList()));
+
+        return redirect()->route('seller.business.items.show', $item)->with('success', __(':name was added.', ['name' => $item->name]));
+    }
+
+    public function show(int $item): View
+    {
+        $this->settings();
+        $row = Item::query()->findOrFail($item);
+
+        return view('seller.business.stock.show', [
+            'item' => $row,
+            'moves' => StockMove::query()->where('item_id', $row->getKey())->orderByDesc('date')->orderByDesc('id')->paginate(30),
+            'hasOpening' => StockMove::query()->where('item_id', $row->getKey())->where('kind', 'opening')->exists(),
+        ]);
+    }
+
+    public function edit(int $item): View
+    {
+        $settings = $this->settings();
+
+        return view('seller.business.stock.form', ['item' => Item::query()->findOrFail($item), 'units' => $settings->unitList(), 'examples' => []]);
+    }
+
+    public function update(Request $request, int $item): RedirectResponse
+    {
+        $settings = $this->settings();
+        $row = Item::query()->findOrFail($item);
+        $data = $this->validated($request, $settings->unitList());
+        // An item's unit and stock-keeping cannot change once stock has moved: its history is in that unit
+        if (StockMove::query()->where('item_id', $row->getKey())->exists()) {
+            unset($data['unit'], $data['tracks_stock']);
+        }
+        $row->fill($data)->save();
+
+        return redirect()->route('seller.business.items.show', $row)->with('success', __('Saved.'));
+    }
+
+    public function opening(Request $request, int $item, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $row = Item::query()->findOrFail($item);
+        $data = $request->validate([
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'unit_cost' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'date' => ['required', 'date', 'before_or_equal:today'],
+        ]);
+
+        return $this->done(fn () => $stock->opening($row, Num::toInt((string) $data['quantity'], Num::QUANTITY), Num::toInt((string) $data['unit_cost'], Num::COST), $data['date'], $request->user()), __('Opening stock saved.'));
+    }
+
+    public function adjust(Request $request, int $item, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $row = Item::query()->findOrFail($item);
+        $data = $request->validate([
+            'direction' => ['required', 'in:add,remove,waste'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:99999999'],
+            'unit_cost' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'reason' => ['required', 'string', 'max:200'],
+            'date' => ['required', 'date', 'before_or_equal:today'],
+        ]);
+        $quantity = Num::toInt((string) $data['quantity'], Num::QUANTITY);
+        $cost = isset($data['unit_cost']) ? Num::toInt((string) $data['unit_cost'], Num::COST) : null;
+
+        return $this->done(fn () => match ($data['direction']) {
+            'add' => $stock->adjust($row, $quantity, $data['reason'], $data['date'], $cost, 'adjust', $request->user()),
+            'remove' => $stock->adjust($row, -$quantity, $data['reason'], $data['date'], null, 'adjust', $request->user()),
+            default => $stock->waste($row, $quantity, $data['reason'], $data['date'], $request->user()),
+        }, __('Stock updated.'));
+    }
+
+    /** A unit of the shop's own (bundle, crate, string of fish...). */
+    public function storeUnit(Request $request): RedirectResponse
+    {
+        $settings = $this->settings();
+        $data = $request->validate(['unit' => ['required', 'string', 'max:20', 'regex:/^[\pL\pN .\-]+$/u']]);
+        $unit = mb_strtolower(trim($data['unit']));
+        if (! in_array($unit, $settings->unitList(), true)) {
+            $settings->forceFill(['units' => array_values(array_merge((array) $settings->units, [$unit]))])->save();
+        }
+
+        return back()->with('success', __('Unit :unit added.', ['unit' => $unit]));
+    }
+
+    public function counts(): View
+    {
+        $this->settings();
+
+        return view('seller.business.stock.counts', ['counts' => StockCount::query()->withCount('lines')->latest('date')->latest('id')->paginate(20)]);
+    }
+
+    public function startCount(Request $request, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $data = $request->validate(['date' => ['required', 'date', 'before_or_equal:today']]);
+        $count = $stock->startCount($data['date'], null, $request->user());
+
+        return redirect()->route('seller.business.counts.show', $count);
+    }
+
+    public function showCount(int $count): View
+    {
+        $this->settings();
+        $row = StockCount::query()->findOrFail($count);
+
+        return view('seller.business.stock.count', ['count' => $row, 'lines' => $row->lines()->with('item')->get()->sortBy(fn ($line) => $line->item?->name)->values()]);
+    }
+
+    public function saveCount(Request $request, int $count): RedirectResponse
+    {
+        $this->settings();
+        $row = StockCount::query()->findOrFail($count);
+        abort_unless($row->status === 'draft', 404);
+        $data = $request->validate(['counted' => ['array'], 'counted.*' => ['nullable', 'numeric', 'min:0', 'max:99999999']]);
+        foreach ($row->lines()->get() as $line) {
+            $value = $data['counted'][$line->getKey()] ?? null;
+            $line->forceFill(['counted' => $value === null || $value === '' ? null : Num::toDecimal(Num::toInt((string) $value, Num::QUANTITY), Num::QUANTITY)])->save();
+        }
+
+        return $request->boolean('review')
+            ? redirect()->route('seller.business.counts.show', ['count' => $row, 'review' => 1])
+            : back()->with('success', __('Saved.'));
+    }
+
+    public function postCount(Request $request, int $count, StockService $stock): RedirectResponse
+    {
+        $this->settings();
+        $row = StockCount::query()->findOrFail($count);
+        try {
+            $changed = $stock->postCount($row, $request->user());
+        } catch (BooksException $e) {
+            return back()->withErrors(['count' => $e->getMessage()]);
+        }
+
+        return redirect()->route('seller.business.counts.show', $row)->with('success', trans_choice('Count posted: :count item changed.|Count posted: :count items changed.', $changed, ['count' => $changed]));
+    }
+
+    protected function done(\Closure $action, string $message): RedirectResponse
+    {
+        try {
+            $action();
+        } catch (BooksException $e) {
+            return back()->withInput()->withErrors(['stock' => $e->getMessage()]);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /**
+     * @param  list<string>  $units
+     * @return array<string, mixed>
+     */
+    protected function validated(Request $request, array $units): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'name_dv' => ['nullable', 'string', 'max:150'],
+            'code' => ['nullable', 'string', 'max:60'],
+            'unit' => ['required', Rule::in($units)],
+            'kind' => ['required', Rule::in(Item::KINDS)],
+            'reorder_level' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'sale_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ]);
+        $data['tracks_stock'] = $request->boolean('tracks_stock');
+        $data['gst_applies'] = $request->boolean('gst_applies');
+
+        return $data;
+    }
+}

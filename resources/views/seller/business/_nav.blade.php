@@ -6,6 +6,9 @@
         $bizLinks['seller.business.people.index'] = [__('People'), 'seller.business.people.*'];
         $bizLinks['seller.business.books'] = [__('Books'), 'seller.business.books*'];
     }
+    if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'stock')) {
+        $bizLinks['seller.business.items.index'] = [__('Stock'), ['seller.business.items.*', 'seller.business.counts.*']];
+    }
 @endphp
 @if(count($bizLinks) > 1)
     <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>

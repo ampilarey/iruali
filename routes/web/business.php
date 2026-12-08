@@ -4,6 +4,7 @@ use App\Business\Http\Controllers\BooksController;
 use App\Business\Http\Controllers\BusinessHomeController;
 use App\Business\Http\Controllers\PeopleController;
 use App\Business\Http\Controllers\SetupController;
+use App\Business\Http\Controllers\StockController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -37,6 +38,24 @@ Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/bu
     Route::get('/books', [BooksController::class, 'index'])->name('books');
     Route::post('/books/accounts', [BooksController::class, 'storeAccount'])->name('books.accounts.store');
     Route::post('/books/close', [BooksController::class, 'close'])->name('books.close');
+});
+
+// Part 3: stock
+Route::middleware(['auth', 'role:seller', 'business:stock'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/stock', [StockController::class, 'index'])->name('items.index');
+    Route::get('/stock/new', [StockController::class, 'create'])->name('items.create');
+    Route::post('/stock', [StockController::class, 'store'])->name('items.store');
+    Route::get('/stock/{item}', [StockController::class, 'show'])->name('items.show')->whereNumber('item');
+    Route::get('/stock/{item}/edit', [StockController::class, 'edit'])->name('items.edit')->whereNumber('item');
+    Route::put('/stock/{item}', [StockController::class, 'update'])->name('items.update')->whereNumber('item');
+    Route::post('/stock/{item}/opening', [StockController::class, 'opening'])->name('items.opening')->whereNumber('item');
+    Route::post('/stock/{item}/adjust', [StockController::class, 'adjust'])->name('items.adjust')->whereNumber('item');
+    Route::post('/stock/units', [StockController::class, 'storeUnit'])->name('units.store');
+    Route::get('/stock-counts', [StockController::class, 'counts'])->name('counts.index');
+    Route::post('/stock-counts', [StockController::class, 'startCount'])->name('counts.store');
+    Route::get('/stock-counts/{count}', [StockController::class, 'showCount'])->name('counts.show')->whereNumber('count');
+    Route::put('/stock-counts/{count}', [StockController::class, 'saveCount'])->name('counts.update')->whereNumber('count');
+    Route::post('/stock-counts/{count}/post', [StockController::class, 'postCount'])->name('counts.post')->whereNumber('count');
 });
 
 // A person's statement shared by its signed link (no sign-in; the link names the shop)

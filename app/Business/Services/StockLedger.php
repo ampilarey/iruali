@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Business\Services;
+
+use App\Business\Models\Item;
+use App\Business\Models\Location;
+use App\Business\Models\Setting;
+use App\Business\Models\StockLevel;
+use App\Business\Models\StockMove;
+use App\Business\Notifications\BusinessLowStock;
+use App\Business\Support\BusinessContext;
+use App\Business\Support\Num;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * The only code that changes stock (docs/BUSINESS_TOOLS_BUILD.md → "One writer for stock"). Each move
+ * locks the item and its level, refuses a key it has seen (the earlier move is returned and nothing
+ * moves again), writes a biz_stock_moves row and updates the level and the item's totals.
+ *
+ * Cost is a moving average per item: stock coming in at a cost changes the average; stock going out
+ * takes its share of the stock's value (all of it when the last unit goes, so nothing is left over
+ * from rounding). Quantities are thousandths (integers), costs ten-thousandths, values laari.
+ */
+class StockLedger
+{
+    public function __construct(protected Books $books) {}
+
+    /**
+     * Move stock: $quantity above zero in, below zero out (thousandths of the item's unit). $unitCost
+     * (ten-thousandths of MVR) for stock coming in at a known cost; without it, stock coming in takes
+     * the item's average cost. Stock going out never takes a cost: it takes its share of the value.
+     */
+    public function move(
+        Item $item,
+        int $quantity,
+        string $kind,
+        CarbonInterface|string $date,
+        ?int $unitCost = null,
+        ?string $key = null,
+        ?string $reason = null,
+        ?string $sourceType = null,
+        ?int $sourceId = null,
+        ?Location $location = null,
+        ?User $by = null,
+    ): StockMove {
+        if ($quantity === 0) {
+            throw new BooksException('A stock move needs a quantity.');
+        }
+        if ($unitCost !== null && $unitCost < 0) {
+            throw new BooksException('A cost cannot be below zero.');
+        }
+        $day = Carbon::parse($date)->startOfDay();
+        if ($this->books->isClosed($day)) {
+            throw new BooksException('The books are closed through '.Setting::current()?->closed_through?->format('j M Y').': no stock can move on or before that day.');
+        }
+
+        $move = DB::transaction(function () use ($item, $quantity, $kind, $day, $unitCost, $key, $reason, $sourceType, $sourceId, $location, $by) {
+            $locked = Item::query()->whereKey($item->getKey())->lockForUpdate()->first();
+            if ($locked === null) {
+                throw new BooksException('That item is not one of this shop\'s.');
+            }
+            if ($key !== null && ($done = StockMove::query()->where('key', $key)->first()) !== null) {
+                return $done; // already moved: once only
+            }
+            if (! $locked->tracks_stock) {
+                throw new BooksException(__(':item does not keep stock.', ['item' => $locked->name]));
+            }
+            $place = $location ?? $this->defaultLocation();
+            if (Location::query()->whereKey($place->getKey())->doesntExist()) {
+                throw new BooksException('That place is not one of this shop\'s.');
+            }
+            $level = StockLevel::query()->firstOrCreate(['item_id' => $locked->getKey(), 'location_id' => $place->getKey()]);
+            $level = StockLevel::query()->whereKey($level->getKey())->lockForUpdate()->firstOrFail();
+
+            $totalQty = Num::toInt((string) $locked->stock_qty, Num::QUANTITY);
+            $totalValue = Num::toInt((string) $locked->stock_value, Num::MONEY);
+            $average = Num::toInt((string) $locked->avg_cost, Num::COST);
+            $here = Num::toInt((string) $level->quantity, Num::QUANTITY);
+
+            if ($quantity > 0) {
+                $cost = $unitCost ?? $average;
+                $value = self::value($quantity, $cost);
+            } else {
+                $out = -$quantity;
+                if ($here - $out < 0 && ! (bool) Setting::current()?->allow_negative_stock) {
+                    throw new BooksException(__('Not enough :item in stock: :have :unit there, :want :unit asked for.', [
+                        'item' => $locked->name, 'have' => Num::plain($here, Num::QUANTITY), 'want' => Num::plain($out, Num::QUANTITY), 'unit' => $locked->unit,
+                    ]));
+                }
+                // Its share of what the stock cost; the last of it takes all that is left
+                $value = match (true) {
+                    $totalQty > 0 && $out >= $totalQty => -$totalValue - ($out > $totalQty ? self::value($out - $totalQty, $average) : 0),
+                    $totalQty > 0 => -Num::divideRounded($totalValue * $out, $totalQty),
+                    default => -self::value($out, $average),
+                };
+                $cost = Num::divideRounded(abs($value) * 100000, $out);
+            }
+
+            $newQty = $totalQty + $quantity;
+            $newValue = $totalValue + $value;
+            $newAverage = $newQty > 0 ? Num::divideRounded($newValue * 100000, $newQty) : ($quantity > 0 ? $cost : $average);
+            $locked->forceFill([
+                'stock_qty' => Num::toDecimal($newQty, Num::QUANTITY),
+                'stock_value' => Num::toDecimal($newValue, Num::MONEY),
+                'avg_cost' => Num::toDecimal($newAverage, Num::COST),
+            ])->save();
+            $level->forceFill(['quantity' => Num::toDecimal($here + $quantity, Num::QUANTITY)])->save();
+
+            return StockMove::query()->create([
+                'item_id' => $locked->getKey(),
+                'location_id' => $place->getKey(),
+                'date' => $day->toDateString(),
+                'kind' => $kind,
+                'quantity' => Num::toDecimal($quantity, Num::QUANTITY),
+                'unit_cost' => Num::toDecimal($cost, Num::COST),
+                'value' => Num::toDecimal($value, Num::MONEY),
+                'balance_after' => Num::toDecimal($here + $quantity, Num::QUANTITY),
+                'reason' => $reason !== null ? mb_substr($reason, 0, 255) : null,
+                'source_type' => $sourceType,
+                'source_id' => $sourceId,
+                'key' => $key,
+                'created_by' => $by?->getKey() ?? auth()->id(),
+            ]);
+        });
+
+        $shop = BusinessContext::requireShopId();
+        DB::afterCommit(fn () => BusinessContext::for($shop, fn () => $this->lowStockAlert($item)));
+
+        return $move;
+    }
+
+    /** What a quantity costs at a unit cost: thousandths × ten-thousandths → laari. */
+    public static function value(int $quantity, int $unitCost): int
+    {
+        return Num::divideRounded($quantity * $unitCost, 100000);
+    }
+
+    /** The shop's place for stock: its first one, made ("Main store") when it has none. */
+    public function defaultLocation(): Location
+    {
+        $settings = Setting::current();
+        $place = $settings?->default_location_id ? Location::query()->find($settings->default_location_id) : null;
+        $place ??= Location::query()->where('archived', false)->orderBy('id')->first();
+        if ($place === null) {
+            $place = Location::query()->create(['name' => 'Main store']);
+        }
+        if ($settings !== null && $settings->default_location_id !== $place->getKey()) {
+            $settings->forceFill(['default_location_id' => $place->getKey()])->save();
+        }
+
+        return $place;
+    }
+
+    /** The low-stock alert, once per item until it is back above its level. Never stops a move. */
+    protected function lowStockAlert(Item $item): void
+    {
+        try {
+            $fresh = Item::query()->find($item->getKey());
+            if ($fresh === null) {
+                return;
+            }
+            if ($fresh->isLow() && $fresh->low_alerted_at === null) {
+                $fresh->forceFill(['low_alerted_at' => now()])->save();
+                User::query()->find(BusinessContext::requireShopId())?->notify(new BusinessLowStock($fresh));
+            } elseif (! $fresh->isLow() && $fresh->low_alerted_at !== null) {
+                $fresh->forceFill(['low_alerted_at' => null])->save();
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+}

@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Business\Services;
+
+use App\Business\Models\Item;
+use App\Business\Models\Location;
+use App\Business\Models\StockCount;
+use App\Business\Models\StockCountLine;
+use App\Business\Models\StockLevel;
+use App\Business\Support\Num;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Stock changes made on the Stock pages (docs/BUSINESS_TOOLS_BUILD.md, part 3), each a stock move and
+ * its book entry in one transaction: opening stock against the owner's money; adjustments, waste and
+ * a count's differences against "stock gain or loss".
+ */
+class StockService
+{
+    public function __construct(protected StockLedger $ledger, protected Books $books) {}
+
+    /** Stock the shop had before Business tools, at what it cost. */
+    public function opening(Item $item, int $quantity, int $unitCost, CarbonInterface|string $date, ?User $by = null): void
+    {
+        if ($quantity <= 0) {
+            throw new BooksException('Opening stock needs a quantity above zero.');
+        }
+        DB::transaction(function () use ($item, $quantity, $unitCost, $date, $by) {
+            $move = $this->ledger->move($item, $quantity, 'opening', $date, $unitCost, null, __('Opening stock'), 'item', $item->getKey(), null, $by);
+            $value = Num::toInt((string) $move->value, Num::MONEY);
+            if ($value > 0) {
+                $this->books->post($date, __('Opening stock: :item', ['item' => $item->name]), [['account' => 'stock', 'debit' => $value], ['account' => 'owner', 'credit' => $value]], 'stock_move', $move->getKey(), $by);
+            }
+        });
+    }
+
+    /**
+     * More or less than the books say (found, damaged, given away...): $quantity above zero adds (at
+     * the average cost unless one is given), below zero takes away.
+     */
+    public function adjust(Item $item, int $quantity, string $reason, CarbonInterface|string $date, ?int $unitCost = null, string $kind = 'adjust', ?User $by = null): void
+    {
+        if (trim($reason) === '') {
+            throw new BooksException(__('Say why the stock changed.'));
+        }
+        DB::transaction(function () use ($item, $quantity, $reason, $date, $unitCost, $kind, $by) {
+            $move = $this->ledger->move($item, $quantity, $kind, $date, $quantity > 0 ? $unitCost : null, null, $reason, 'item', $item->getKey(), null, $by);
+            $this->postDifference(Num::toInt((string) $move->value, Num::MONEY), $date, ($kind === 'waste' ? __('Waste') : __('Stock adjusted')).': '.$item->name.' ('.$reason.')', 'stock_move', $move->getKey(), $by);
+        });
+    }
+
+    /** Thrown away or spoiled: always out, always a loss. */
+    public function waste(Item $item, int $quantity, string $reason, CarbonInterface|string $date, ?User $by = null): void
+    {
+        $this->adjust($item, -abs($quantity), $reason, $date, null, 'waste', $by);
+    }
+
+    /** A new count at a place: one line per item that keeps stock, with what the books say is there now. */
+    public function startCount(CarbonInterface|string $date, ?Location $location = null, ?User $by = null): StockCount
+    {
+        $place = $location ?? $this->ledger->defaultLocation();
+
+        return DB::transaction(function () use ($date, $place, $by) {
+            $count = StockCount::query()->create(['location_id' => $place->getKey(), 'date' => Carbon::parse($date)->toDateString(), 'status' => 'draft', 'created_by' => $by?->getKey() ?? auth()->id()]);
+            $levels = StockLevel::query()->where('location_id', $place->getKey())->pluck('quantity', 'item_id');
+            Item::query()->active()->where('tracks_stock', true)->orderBy('name')->get()->each(fn (Item $item) => $count->lines()->create([
+                'item_id' => $item->getKey(),
+                'expected' => (string) ($levels[$item->getKey()] ?? '0'),
+            ]));
+
+            return $count;
+        });
+    }
+
+    /**
+     * Post a count's differences, once: each counted item is set to what was counted (against what is
+     * there now, so a sale during the count is not lost), in one book entry. Items left empty stay.
+     *
+     * @return int how many items changed
+     */
+    public function postCount(StockCount $count, ?User $by = null): int
+    {
+        return DB::transaction(function () use ($count, $by) {
+            $locked = StockCount::query()->whereKey($count->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== 'draft') {
+                throw new BooksException(__('This count has already been posted.'));
+            }
+            $gains = $losses = $changed = 0;
+            $locked->lines()->whereNotNull('counted')->with('item')->get()->each(function (StockCountLine $line) use ($locked, $by, &$gains, &$losses, &$changed) {
+                $here = Num::toInt((string) StockLevel::query()->where('item_id', $line->item_id)->where('location_id', $locked->location_id)->value('quantity'), Num::QUANTITY);
+                $difference = Num::toInt((string) $line->counted, Num::QUANTITY) - $here;
+                if ($difference === 0 || $line->item === null) {
+                    return;
+                }
+                $move = $this->ledger->move($line->item, $difference, 'count', $locked->date, null, 'count:'.$locked->getKey().':'.$line->item_id, __('Stock count'), 'stock_count', $locked->getKey(), Location::query()->find($locked->location_id), $by);
+                $value = Num::toInt((string) $move->value, Num::MONEY);
+                $value > 0 ? $gains += $value : $losses -= $value;
+                $changed++;
+            });
+
+            $lines = [];
+            if ($gains > 0) {
+                $lines[] = ['account' => 'stock', 'debit' => $gains];
+                $lines[] = ['account' => 'stock_change', 'credit' => $gains];
+            }
+            if ($losses > 0) {
+                $lines[] = ['account' => 'stock_change', 'debit' => $losses];
+                $lines[] = ['account' => 'stock', 'credit' => $losses];
+            }
+            $entry = $lines === [] ? null : $this->books->post($locked->date, __('Stock count'), $lines, 'stock_count', $locked->getKey(), $by);
+            $locked->forceFill(['status' => 'posted', 'posted_at' => now(), 'entry_id' => $entry?->getKey()])->save();
+
+            return $changed;
+        });
+    }
+
+    /** A stock move's value into the books: a gain (above zero) or a loss (below). Nothing for zero. */
+    protected function postDifference(int $value, CarbonInterface|string $date, string $description, string $sourceType, int $sourceId, ?User $by): void
+    {
+        if ($value === 0) {
+            return;
+        }
+        $lines = $value > 0
+            ? [['account' => 'stock', 'debit' => $value], ['account' => 'stock_change', 'credit' => $value]]
+            : [['account' => 'stock_change', 'debit' => -$value], ['account' => 'stock', 'credit' => -$value]];
+        $this->books->post($date, $description, $lines, $sourceType, $sourceId, $by);
+    }
+}

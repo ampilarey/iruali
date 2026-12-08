@@ -783,4 +783,28 @@ class TelegramFlowsTest extends TestCase
         // Twenty messages a minute per chat, the two typed above included
         $this->assertSame(18, count($this->texts('500')) - $before);
     }
+
+    public function test_forgotten_entries_are_pruned_and_the_anonymiser_clears_them(): void
+    {
+        $this->says('➕ Sold', '500');
+        $this->says('Some Name Typed', '500');
+        $this->says('/count', '601'); // refused (a packer): starts nothing
+        $this->assertSame(1, TelegramFlow::query()->count());
+
+        // Still in progress: kept
+        $this->artisan('telegram:poll --prune')->assertSuccessful();
+        $this->assertSame(1, TelegramFlow::query()->count());
+
+        // Past its 30 minutes, with what was typed in it: gone at the nightly prune
+        Carbon::setTestNow(now()->addDays(10));
+        $this->artisan('telegram:poll --prune')->assertSuccessful();
+        $this->assertSame(0, TelegramFlow::query()->count());
+
+        // A staging copy keeps no entry in progress either
+        Carbon::setTestNow('2027-03-15 10:00:00');
+        $this->says('➕ Sold', '500');
+        $this->assertSame(1, TelegramFlow::query()->count());
+        $this->artisan('iruali:anonymise --force')->assertSuccessful();
+        $this->assertSame(0, TelegramFlow::query()->count());
+    }
 }

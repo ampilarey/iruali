@@ -36,7 +36,7 @@ class AnonymiseCommand extends Command
         'users.banned_reason', 'users.remember_token', 'users.avatar',
         'personal_access_tokens.*', 'sessions.*', 'password_reset_tokens.*', 'otps.*',
         'push_subscriptions.*', 'social_accounts.*',
-        'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', // a staging copy must never message real chats
+        'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', 'telegram_flows.*', // a staging copy must never message real chats
         'esim_orders.*', // customers' eSIMs (activation codes): never on a staging copy
         'orders.shipping_address', 'orders.shipping_city', 'orders.shipping_phone', 'orders.shipping_zip',
         'orders.guest_email', 'orders.guest_name', 'orders.gift_receiver_name', 'orders.gift_receiver_phone', 'orders.gift_message',
@@ -243,7 +243,7 @@ class AnonymiseCommand extends Command
         DB::table('sessions')->delete();
         DB::table('password_reset_tokens')->delete();
         DB::table('push_subscriptions')->whereNotIn('user_id', $staffIds)->delete();
-        foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_links'] as $table) {
+        foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_flows', 'telegram_links'] as $table) {
             DB::table($table)->delete();
         }
         // ...nor post as the live bot or to the team's real group

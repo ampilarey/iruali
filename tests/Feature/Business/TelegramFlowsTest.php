@@ -312,7 +312,7 @@ class TelegramFlowsTest extends TestCase
         $this->press('bf:w'.$ali->id, '500');
         $this->press('bf:w'.$ali->id, '500'); // pressed again: not going
         $this->press('bf:w'.$ali->id, '500');
-        $this->assertStringContainsString('Going: Ali, Hassan', $this->lastText('500'));
+        $this->assertStringContainsString('Crew: Ali, Hassan', $this->lastText('500'));
         $this->press('bf:done', '500');
         $this->press('bf:ok', '500');
         $this->assertStringContainsString('Saved: trip 15 Mar with Hiyala', $this->lastText('500'));
@@ -646,5 +646,111 @@ class TelegramFlowsTest extends TestCase
             $this->assertSame(110000, Num::toInt((string) Item::query()->where('name', 'Block ice')->value('stock_qty'), Num::QUANTITY));
             $this->assertSame([], app(BooksCheck::class)->problems());
         });
+    }
+
+    /** @return list<string> the panel's buttons in a chat, in order */
+    protected function panel(string $chat): array
+    {
+        $rows = app(\App\Services\Telegram\TelegramMenu::class)->rows($chat, 'private', TelegramLink::active()->where('chat_id', $chat)->with(['user', 'shop'])->get());
+
+        return array_merge(...($rows ?? []));
+    }
+
+    protected function staffMember(string $role, string $chat): User
+    {
+        $user = User::factory()->create(['name' => ucfirst($role).' Person']);
+        (new ShopStaff)->forceFill(['shop_id' => $this->shop->id, 'user_id' => $user->id, 'role' => $role, 'invited_by' => $this->shop->id])->save();
+        $this->link($user, TelegramLink::SHOP_STAFF, $chat);
+
+        return $user;
+    }
+
+    public function test_the_panel_shows_what_the_feature_and_the_persons_role_allow(): void
+    {
+        foreach (['staff', 'trips'] as $feature) {
+            ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => $feature, 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        }
+        $owner = $this->panel('500');
+        foreach (['📋 Stock', '🏷 Listing stock', '💸 What I owe', '➕ Bought', '➕ Sold', '💵 Paid supplier', '💰 Got paid', '🧮 Expense', '✅ Count', '👷 Paid a worker', '⛵ New trip', '🤝 Settle'] as $button) {
+            $this->assertContains($button, $owner);
+        }
+        $this->assertNotContains('🔢 Stock', $owner, 'with Business tools stock, the Stock button shows it');
+
+        // A packer: the shop's own buttons, no Business tools
+        $this->assertSame(['📦 Orders', '📊 Today', '🔢 Stock', '⏳ Pre-orders', '🏖 Holiday', '❓ Help'], $this->panel('601'));
+
+        // An accountant: money and wages, the lists read-only, never an entry of another role nor the owner's Settle
+        $this->staffMember('accountant', '603');
+        $accountant = $this->panel('603');
+        foreach (['📋 Stock', '💸 What I owe', '📒 Business today', '🧮 Expense', '👷 Paid a worker', '⛵ Trips'] as $button) {
+            $this->assertContains($button, $accountant);
+        }
+        foreach (['➕ Bought', '➕ Sold', '✅ Count', '🤝 Settle', '⛵ New trip', '🏷 Listing stock'] as $button) {
+            $this->assertNotContains($button, $accountant);
+        }
+
+        // A buyer: buying only
+        $this->staffMember('buyer', '604');
+        $buyer = $this->panel('604');
+        $this->assertContains('➕ Bought', $buyer);
+        $this->assertContains('💵 Paid supplier', $buyer);
+        foreach (['➕ Sold', '🧮 Expense', '🤝 Settle', '💰 Got paid'] as $button) {
+            $this->assertNotContains($button, $buyer);
+        }
+
+        // Buying read-only: what I owe can still be seen, nothing can be added
+        ShopFeature::where('shop_id', $this->shop->id)->where('feature', 'buying')->update(['state' => 'read_only']);
+        $owner = $this->panel('500');
+        $this->assertContains('💸 What I owe', $owner);
+        $this->assertNotContains('➕ Bought', $owner);
+        $this->assertNotContains('💵 Paid supplier', $owner);
+
+        // The help says which stock is which
+        $this->says('/help', '500');
+        $this->assertStringContainsString('A listing linked to a Business tools item follows that item\'s stock', $this->lastText('500'));
+        $this->says('📋 Stock', '500');
+        $this->assertStringContainsString('Block ice: 100 kg', $this->lastText('500'));
+    }
+
+    public function test_trip_flows_and_buttons_use_the_shops_own_words(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $field = $this->in(function () {
+            Setting::current()->forceFill(['kind' => 'farming'])->save();
+            Party::query()->create(['name' => 'Aminath', 'is_worker' => true]);
+
+            return \App\Business\Models\Asset::query()->create(['name' => 'North field', 'kind' => 'field', 'share_plan' => ['asset' => 1, 'crew' => 1]]);
+        });
+        $panel = $this->panel('500');
+        foreach (['🌾 Harvests', '🌾 New harvest', '⛽ Harvest expense', '🧺 Crop', '🤝 Settle'] as $button) {
+            $this->assertContains($button, $panel);
+        }
+        $this->assertNotContains('⛵ New trip', $panel);
+
+        $this->says('🌾 New harvest', '500');
+        $this->assertStringContainsString('Which field?', $this->lastText('500'));
+        $this->assertSame('New harvest: press Cancel at any time.', $this->texts('500')[count($this->texts('500')) - 2]);
+        $this->press('bf:as'.$field->id, '500');
+        $this->press('bf:w'.$this->id(Party::class, 'Aminath'), '500');
+        $this->assertStringContainsString('Who took part in this harvest? Press each name, then Done. Workers: Aminath.', $this->lastText('500'));
+        $this->press('bf:done', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: harvest 15 Mar with North field. Add expenses and the crop as you go.', $this->lastText('500'));
+        $this->says('🧺 Crop', '500');
+        $this->assertStringContainsString('Which harvest?', $this->lastText('500'));
+    }
+
+    public function test_a_chat_linked_to_two_shops_enters_for_the_shop_it_can(): void
+    {
+        // Someone who owns another shop (its buying read-only) and is the buyer of this one
+        $other = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Other Shop', 'name' => 'Other Owner']);
+        ShopFeature::create(['shop_id' => $other->id, 'feature' => 'buying', 'state' => 'read_only', 'billing_from' => now()->toDateString()]);
+        (new TelegramLink)->forceFill(['user_id' => $other->id, 'shop_id' => $other->id, 'scope' => TelegramLink::SHOP_OWNER, 'chat_id' => '700', 'chat_type' => 'private', 'active' => true])->save();
+        (new ShopStaff)->forceFill(['shop_id' => $this->shop->id, 'user_id' => $other->id, 'role' => 'buyer', 'invited_by' => $this->shop->id])->save();
+        $this->link($other, TelegramLink::SHOP_STAFF, '700');
+
+        $this->says('/bought', '700');
+        $this->assertSame('Bought for Catch N Go: press Cancel at any time.', $this->texts('700')[count($this->texts('700')) - 2]);
+        $this->assertSame($this->shop->id, (int) TelegramFlow::query()->value('shop_id'));
     }
 }

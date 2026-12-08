@@ -216,7 +216,7 @@ class PayoutService
             foreach ($payouts as $payout) {
                 $payout->update(['status' => 'paid', 'paid_at' => $paidAt, 'reference' => BankFileFormat::remark($batch, $payout->id)]);
                 app(GstService::class)->payoutPaid($payout); // iruali's commission invoice
-                \App\Business\Listings\ListingFollower::payoutPaid($payout); // Business tools: online sales owed by iruali are cleared
+                \App\Events\PayoutPaid::dispatch((int) $payout->id); // heard once committed (Business tools clears what iruali owed)
             }
 
             $locked->update(['status' => 'paid', 'paid_at' => $paidAt, 'bank_reference' => $bankReference]);
@@ -314,7 +314,7 @@ class PayoutService
         SellerAdjustment::whereIn('id', $adjustments->pluck('id'))->update(['payout_id' => $payout->id]);
         app(GstService::class)->payoutPaid($payout); // numbers iruali's commission invoice once the payout is paid
         if ($payout->status === 'paid') {
-            \App\Business\Listings\ListingFollower::payoutPaid($payout); // Business tools: online sales owed by iruali are cleared
+            \App\Events\PayoutPaid::dispatch((int) $payout->id); // heard once committed (Business tools clears what iruali owed)
         }
         \App\Support\Audit::record('payout.created', $payout, ['seller_id' => $seller->id, 'shop' => $seller->business_name ?: $seller->name, 'amount' => $amount, 'reference' => $reference, 'batch' => $batch?->reference, 'parts' => $parts->count()]);
 

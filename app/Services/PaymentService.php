@@ -323,6 +323,7 @@ class PaymentService
         DB::afterCommit(fn () => app(PreorderService::class)->allocateShelfStock($order));
         FunnelService::orderPaid($order);
         app(GstService::class)->orderPaid($order); // each shop's invoice number, once the payment is committed
+        \App\Events\OrderPaid::dispatch((int) $order->id); // heard once committed (Business tools books its online sales)
 
         app(OrderService::class)->awardRewards($order->fresh());
         app(GiftCardService::class)->issueForOrder($order); // a paid gift-card order sends the card

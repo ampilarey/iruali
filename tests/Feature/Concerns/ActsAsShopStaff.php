@@ -177,6 +177,10 @@ trait ActsAsShopStaff
                 // A purchase and a payment (Business tools → Buying, part 4)
                 'doc' => 1,
                 'payment' => 1,
+                // Business tools → Money (part 6)
+                'transfer' => 1,
+                'expense' => 1,
+                'report' => 'profit',
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

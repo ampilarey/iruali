@@ -127,6 +127,19 @@ class TelegramShopToolsTest extends TestCase
         $this->assertTrue($this->told('500', "Customers owe you MVR 300.00:\n⚠️ Resort Kitchen: MVR 300.00 (3 days late)"));
     }
 
+    public function test_business_today_sums_the_day_while_money_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'money', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'shop']);
+            $books = app(\App\Business\Services\Books::class);
+            app(\App\Business\Services\DocService::class)->sale(null, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 20000]], null, null, ['paid' => 0, 'account' => $books->account('cash')]);
+            app(\App\Business\Services\MoneyService::class)->expense($books->account('expense.fuel'), 5000, today(), $books->account('cash'));
+        });
+        $this->says('📒 Business today', '500');
+        $this->assertTrue($this->told('500', "Sales: MVR 200.00\nMoney in: MVR 200.00 · out: MVR 50.00"));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);

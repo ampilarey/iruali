@@ -31,10 +31,10 @@ class TelegramMenu
     ];
 
     /** Business tools buttons, each shown to a shop while its feature can be read (BUSINESS_FEATURE) */
-    public const BUSINESS = ['📋 Items' => '/items', '💸 What I owe' => '/owe', '🧾 Who owes me' => '/owed'];
+    public const BUSINESS = ['📋 Items' => '/items', '💸 What I owe' => '/owe', '🧾 Who owes me' => '/owed', '📒 Business today' => '/business'];
 
     /** The Business tools feature each of those buttons needs */
-    public const BUSINESS_FEATURE = ['/items' => 'stock', '/owe' => 'buying', '/owed' => 'selling'];
+    public const BUSINESS_FEATURE = ['/items' => 'stock', '/owe' => 'buying', '/owed' => 'selling', '/business' => 'money'];
 
     /** What a customer's buttons send */
     public const CUSTOMER = ['🛍 My orders' => '/myorders', '🚚 Track order' => '/track'];

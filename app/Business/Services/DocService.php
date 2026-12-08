@@ -39,7 +39,7 @@ class DocService
     /**
      * Post a purchase.
      *
-     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines  quantity in thousandths, price in laari before GST (entered every time)
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool, account?: ?Account}>  $lines  quantity in thousandths, price in laari before GST (entered every time)
      * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
      */
     public function purchase(Party $supplier, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $supplierRef = null, ?string $note = null, ?array $paidNow = null, ?User $by = null): Doc
@@ -64,7 +64,8 @@ class DocService
                 'due_date' => $paid >= $built['total'] ? null : ($due ?? $day->copy()->addDays((int) ($supplier->terms_days ?? 0)))->toDateString(),
             ])->save();
 
-            $stock = $other = 0;
+            $stock = 0;
+            $others = []; // account id => [account, laari]: plain lines, each to its expense account
             foreach ($built['lines'] as $i => $line) {
                 $row = $doc->lines()->create($line['row'] + ['sort' => $i]);
                 $item = $line['item'];
@@ -73,7 +74,8 @@ class DocService
                     $row->forceFill(['stock_move_id' => $move->getKey()])->save();
                     $stock += $line['total'];
                 } else {
-                    $other += $line['total'];
+                    $account = $line['account'] ?? $this->books->account('expense.other');
+                    $others[$account->getKey()] = [$account, ($others[$account->getKey()][1] ?? 0) + $line['total']];
                 }
             }
 
@@ -81,8 +83,10 @@ class DocService
             if ($stock > 0) {
                 $entryLines[] = ['account' => 'stock', 'debit' => $stock];
             }
-            if ($other > 0) {
-                $entryLines[] = ['account' => 'expense.other', 'debit' => $other];
+            foreach ($others as [$account, $laari]) {
+                if ($laari > 0) {
+                    $entryLines[] = ['account' => $account, 'debit' => $laari];
+                }
             }
             if ($built['gst'] > 0) {
                 $entryLines[] = ['account' => 'gst_purchases', 'debit' => $built['gst']];
@@ -143,7 +147,7 @@ class DocService
     }
 
     /**
-     * @param  array{lines: list<array{row: array<string, mixed>, item: ?Item, quantity: int, total: int}>, subtotal: int, gst: int, total: int}  $built
+     * @param  array{lines: list<array{row: array<string, mixed>, item: ?Item, account: ?Account, quantity: int, total: int}>, subtotal: int, gst: int, total: int}  $built
      * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
      */
     protected function postSale(?Party $customer, Carbon $day, array $built, ?CarbonInterface $due, ?string $note, ?array $paidNow, ?int $taxSequence, ?string $taxNumber, ?User $by): Doc
@@ -259,8 +263,8 @@ class DocService
      * Lines checked and priced: each line's total before GST, its GST, and the document's totals. A
      * sale line without a price takes the item's sale price; a purchase line always needs one.
      *
-     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines
-     * @return array{lines: list<array{row: array<string, mixed>, item: ?Item, quantity: int, total: int}>, subtotal: int, gst: int, total: int}
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool, account?: ?Account}>  $lines
+     * @return array{lines: list<array{row: array<string, mixed>, item: ?Item, account: ?Account, quantity: int, total: int}>, subtotal: int, gst: int, total: int}
      */
     protected function build(array $lines, bool $salePrices): array
     {
@@ -296,6 +300,7 @@ class DocService
                     'gst' => Num::toDecimal($lineGst, Num::MONEY),
                 ],
                 'item' => $item,
+                'account' => $line['account'] ?? null,
                 'quantity' => $line['quantity'],
                 'total' => $total,
             ];

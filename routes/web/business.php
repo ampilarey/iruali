@@ -3,6 +3,7 @@
 use App\Business\Http\Controllers\BooksController;
 use App\Business\Http\Controllers\BusinessHomeController;
 use App\Business\Http\Controllers\BuyingController;
+use App\Business\Http\Controllers\MoneyController;
 use App\Business\Http\Controllers\PeopleController;
 use App\Business\Http\Controllers\SellingController;
 use App\Business\Http\Controllers\SetupController;
@@ -88,6 +89,19 @@ Route::middleware(['auth', 'role:seller', 'business:selling'])->prefix('seller/b
     Route::post('/who-owes-me/{party}/remind', [SellingController::class, 'remind'])->name('owed.remind')->whereNumber('party')
         ->middleware('throttle:20,60,seller.business.remind');
     Route::post('/who-owes-me/auto', [SellingController::class, 'autoRemind'])->name('owed.auto');
+});
+
+// Part 6: money and reports
+Route::middleware(['auth', 'role:seller', 'business:money'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/dashboard', [MoneyController::class, 'dashboard'])->name('dashboard');
+    Route::get('/money', [MoneyController::class, 'accounts'])->name('money.accounts');
+    Route::post('/money/transfers', [MoneyController::class, 'storeTransfer'])->name('money.transfers.store');
+    Route::post('/money/transfers/{transfer}/undo', [MoneyController::class, 'voidTransfer'])->name('money.transfers.void')->whereNumber('transfer');
+    Route::get('/expenses', [MoneyController::class, 'expenses'])->name('expenses.index');
+    Route::post('/expenses', [MoneyController::class, 'storeExpense'])->name('expenses.store');
+    Route::post('/expenses/{expense}/undo', [MoneyController::class, 'voidExpense'])->name('expenses.void')->whereNumber('expense');
+    Route::get('/expenses/{expense}/receipt', [MoneyController::class, 'receipt'])->name('expenses.receipt')->whereNumber('expense');
+    Route::get('/reports/{report}', [MoneyController::class, 'report'])->name('reports.show')->where('report', '[a-z]+');
 });
 
 // An invoice opened by its signed link (no sign-in; the link names the shop)

@@ -159,6 +159,8 @@ class ShopTools
                 ? $say($this->oweList($link->shop)) : null,
             'owed' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'selling') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owed')
                 ? $say($this->owedList($link->shop)) : null,
+            'business' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'money') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.dashboard')
+                ? $say($this->businessToday($link->shop)) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -248,6 +250,34 @@ class ShopTools
             $lines[] = 'Remind or record a payment: '.route('seller.business.owed');
 
             return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → today (part 6): sales, money in and out, and what is due this week. */
+    protected function businessToday(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            if (\App\Business\Models\Setting::current() === null) {
+                return 'Set up Business tools first: '.route('seller.business.setup');
+            }
+            $books = app(\App\Business\Services\Books::class);
+            $money = fn (int $laari) => \App\Support\Money::format($laari / 100);
+            $in = $out = 0;
+            foreach (app(\App\Business\Services\Reports::class)->money(today(), today()) as $row) {
+                $in += $row['in'];
+                $out += $row['out'];
+            }
+            $due = fn (string $kind) => \App\Business\Models\Doc::query()->where('kind', $kind)->where('status', 'posted')->whereColumn('paid', '<', 'total')
+                ->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->get()->sum(fn ($doc) => $doc->openLaari());
+
+            return implode("\n", [
+                'Business today ('.today()->format('j M').'):',
+                'Sales: '.$money(-$books->balance('sales', today(), today())),
+                'Money in: '.$money($in).' · out: '.$money($out),
+                'Customers to pay you this week: '.$money($due('sale')),
+                'Bills to pay this week: '.$money($due('purchase')),
+                'Dashboard: '.route('seller.business.dashboard'),
+            ]);
         });
     }
 

@@ -176,10 +176,15 @@ class ShopIsolationTest extends TestCase
         $this->assertNull(BusinessContext::shopId());
     }
 
-    public function test_nothing_is_open_to_sellers_yet(): void
+    public function test_the_business_middleware_and_feature_list_are_in_place(): void
     {
-        $this->assertSame([], collect(app('router')->getRoutes()->getRoutesByName())->keys()->filter(fn ($name) => str_starts_with($name, 'seller.business.') || str_starts_with($name, 'admin.business.'))->values()->all());
         $this->assertArrayHasKey('business', app('router')->getMiddleware());
         $this->assertSame(['people', 'stock', 'buying', 'selling', 'money', 'staff', 'processing', 'trips', 'connections'], array_keys(config('business.features')));
+        // Every Seller Centre Business tools route runs behind the business middleware
+        foreach (app('router')->getRoutes() as $route) {
+            if (str_starts_with((string) $route->getName(), 'seller.business.')) {
+                $this->assertTrue(collect($route->gatherMiddleware())->contains(fn ($m) => $m === 'business' || str_starts_with($m, 'business:')), $route->getName().' must use the business middleware');
+            }
+        }
     }
 }

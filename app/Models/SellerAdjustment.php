@@ -12,7 +12,8 @@ class SellerAdjustment extends Model
 {
     // seller_order_id: a booking fee kept for the shop when the order was cancelled (BookingFeeService)
     // ai_listing_id: the listing helper's fee for one listing (App\Services\Ai\AiFees)
-    protected $fillable = ['seller_id', 'amount', 'reason', 'return_request_id', 'dispute_id', 'seller_order_id', 'payout_id', 'ai_listing_id'];
+    // shop_feature_charge_id: a Business tools fee (App\Business\Billing\BusinessBilling)
+    protected $fillable = ['seller_id', 'amount', 'reason', 'return_request_id', 'dispute_id', 'seller_order_id', 'payout_id', 'ai_listing_id', 'shop_feature_charge_id'];
 
     protected $casts = ['amount' => 'decimal:2'];
 

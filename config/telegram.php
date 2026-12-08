@@ -31,6 +31,7 @@ return [
         'quotes' => ['label' => 'Bulk quotes', 'hint' => 'A new bulk quote request, a reply, or a customer\'s answer.', 'roles' => ['manager']],
         'payout' => ['label' => 'Payouts', 'hint' => 'iruali sent a payout to your bank account.', 'roles' => [], 'owner_only' => true],
         'verification' => ['label' => 'Business verification', 'hint' => 'Your business documents were reviewed.', 'roles' => [], 'owner_only' => true],
+        'business' => ['label' => 'Business tools', 'hint' => 'A Business tools fee, and a feature turning read-only when a fee is unpaid.', 'roles' => [], 'owner_only' => true],
     ],
 
     'customer_events' => ['order_updates', 'delivery_updates', 'wishlist'],

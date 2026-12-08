@@ -34,6 +34,14 @@ use Illuminate\Testing\TestResponse;
  */
 trait ActsAsShopStaff
 {
+    /** A paid Business tools fee of the shop (Seller Centre → Business tools → its receipt). */
+    protected function businessChargeFor(User $shop): int
+    {
+        $feature = \App\Business\Billing\ShopFeature::firstOrCreate(['shop_id' => $shop->id, 'feature' => 'stock'], ['state' => 'on', 'billing' => 'monthly', 'price' => 100, 'billing_from' => now()->toDateString()]);
+
+        return \App\Business\Billing\ShopFeatureCharge::create(['shop_id' => $shop->id, 'shop_feature_id' => $feature->id, 'feature' => 'stock', 'period_from' => now()->toDateString(), 'period_to' => now()->addMonth()->toDateString(), 'amount' => 100, 'status' => 'paid', 'due_on' => now()->toDateString(), 'paid_on' => now()->toDateString(), 'paid_by' => 'transfer'])->id;
+    }
+
     /** An approved shop: the owner's account, with the seller role. */
     protected function staffedShop(string $name = 'Lagoon Traders', array $attributes = []): User
     {
@@ -151,6 +159,9 @@ trait ActsAsShopStaff
                 // A listing helper draft (Seller Centre → Products → Add from photos): a 404 while the helper is off
                 'listing' => \App\Models\AiListing::create(['seller_id' => $shop->id, 'status' => \App\Models\AiListing::READY, 'photos' => []]),
                 'n' => 0,
+                // Business tools (docs/BUSINESS_TOOLS_BUILD.md): a feature's key, and one of the shop's fees
+                'feature' => 'stock',
+                'charge' => $this->businessChargeFor($shop),
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

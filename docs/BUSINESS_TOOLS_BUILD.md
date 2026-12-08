@@ -128,8 +128,11 @@ the neutral names (`trip`, `asset`, `output`).
 Tables:
 
 - `shop_features`: shop, feature, state (`on`, `read_only`, `off`), billing (`one_time`,
-  `monthly`), price, `trial_until`, `paid_until`, note, who changed it. One row per shop and
-  feature.
+  `monthly`), price, `trial_until`, `billing_from` (the day it started to be charged for),
+  `billed_until` (the last day charged for, monthly fees being charged in advance), `held_at`
+  (read-only for an unpaid fee), `asked_at`, note, who changed it. One row per shop and feature.
+  **A shop is never charged for days a feature was free, off or set read-only by an admin, nor
+  twice for a month:** `billing_from` moves to today whenever fees start to run for it.
 - `shop_feature_charges`: shop, feature, period from and to, amount, status (`due`, `paid`,
   `waived`, `void`), due date, paid date, paid by (`payout`, `transfer`), the `SellerAdjustment`
   it was taken with, reference, who recorded it.

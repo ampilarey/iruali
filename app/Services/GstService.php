@@ -499,6 +499,39 @@ class GstService
         }
     }
 
+    /** The series of iruali's receipts for Business tools fees (docs/BUSINESS_TOOLS_BUILD.md, part 1) */
+    public const BUSINESS_SERIES = 'business';
+
+    /**
+     * A Business tools charge has been paid: give iruali's receipt its number ("INV-B-000001") from a
+     * series of its own. Never blocks the payment; a receipt left without a number is numbered when
+     * it is opened.
+     */
+    public function numberBusinessReceipt(\App\Business\Billing\ShopFeatureCharge $charge): void
+    {
+        try {
+            if ($charge->status !== \App\Business\Billing\ShopFeatureCharge::PAID || $charge->receipt_number) {
+                return;
+            }
+
+            $this->ensureSeries(self::BUSINESS_SERIES);
+            DB::transaction(function () use ($charge) {
+                $last = $this->lockCounter(self::BUSINESS_SERIES); // first, before any other read
+                $locked = \App\Business\Billing\ShopFeatureCharge::whereKey($charge->getKey())->lockForUpdate()->first();
+                if (! $locked || $locked->status !== \App\Business\Billing\ShopFeatureCharge::PAID || $locked->receipt_number) {
+                    return;
+                }
+
+                $sequence = $this->takeNumber(self::BUSINESS_SERIES, $last, fn () => \App\Business\Billing\ShopFeatureCharge::max('receipt_sequence'));
+                $values = ['receipt_sequence' => $sequence, 'receipt_number' => sprintf('%s-B-%06d', $this->invoicePrefix(), $sequence)];
+                $this->persist($locked, $values);
+                $charge->forceFill($values)->syncOriginalAttributes(array_keys($values));
+            });
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
     /**
      * What iruali's commission invoice for a payout shows: one line per order part with its
      * commission and the GST in it (fixed when each order was placed), one per booking fee kept for

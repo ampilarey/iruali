@@ -8,6 +8,7 @@ use App\Business\Models\Party;
 use App\Business\Models\Setting;
 use App\Business\Services\Books;
 use App\Business\Services\DocService;
+use App\Business\Services\PaymentService;
 use App\Business\Services\WorkerService;
 use App\Business\Support\BusinessContext;
 use App\Models\TelegramLink;
@@ -97,5 +98,25 @@ class AccountLinksTest extends TestCase
         $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $theirs->id]), ['status' => 'confirmed'])->assertNotFound();
         // A tampered link does nothing
         $this->actingAs($this->person)->get(route('business.account.link', ['shop' => $this->shop->id, 'party' => $other->id]))->assertForbidden();
+    }
+
+    public function test_my_pay_shows_an_advance_owed_back_and_stays_when_the_worker_is_archived(): void
+    {
+        $worker = BusinessContext::for($this->shop, fn () => Party::query()->create(['name' => 'Hassan', 'is_worker' => true]));
+        BusinessContext::for($this->shop, fn () => app(PaymentService::class)->record($worker, 'out', 300000, today(), app(Books::class)->account('cash'), 'cash', null, null, [], null, 'wages_owed'));
+        $this->linkFor($worker);
+        $this->actingAs($this->person)->get(route('account.business'))->assertOk()
+            ->assertSee('Advance you owe back: MVR 3,000.00')->assertDontSee('-3,000.00');
+
+        config(['services.telegram.bot_token' => '123:abc']);
+        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => 1]]));
+        $link = new TelegramLink;
+        $link->forceFill(['user_id' => $this->person->id, 'scope' => TelegramLink::CUSTOMER, 'chat_id' => '901', 'chat_type' => 'private', 'active' => true])->save();
+        app(TelegramInbox::class)->receive(['update_id' => 2, 'message' => ['text' => '💼 My pay', 'chat' => ['id' => 901, 'type' => 'private'], 'from' => ['id' => 901]]]);
+        $this->assertTrue(Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && str_contains((string) $r['text'], '• Catch N Go: advance you owe back MVR 3,000.00, shares owed MVR 0.00'))->isNotEmpty());
+
+        // Archived and no longer ticked as a worker, but still owing it back: still shown
+        BusinessContext::for($this->shop, fn () => $worker->forceFill(['archived' => true, 'is_worker' => false])->save());
+        $this->actingAs($this->person)->get(route('account.business'))->assertOk()->assertSee('Advance you owe back: MVR 3,000.00');
     }
 }

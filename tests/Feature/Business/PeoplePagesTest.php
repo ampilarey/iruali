@@ -3,9 +3,12 @@
 namespace Tests\Feature\Business;
 
 use App\Business\Billing\ShopFeature;
+use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\Setting;
 use App\Business\Services\Books;
+use App\Business\Services\BooksCheck;
+use App\Business\Services\WorkerService;
 use App\Business\Support\BusinessContext;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -173,7 +176,21 @@ class PeoplePagesTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.books.accounts.store'), ['kind' => 'money', 'name' => 'MIB account'])->assertSessionHasNoErrors();
         $this->actingAs($this->shop)->post(route('seller.business.books.accounts.store'), ['kind' => 'expense', 'name' => 'Boat insurance'])->assertSessionHasNoErrors();
         $this->actingAs($this->shop)->post(route('seller.business.books.accounts.store'), ['kind' => 'expense', 'name' => 'boat INSURANCE'])->assertSessionHasErrors('name');
-        $this->actingAs($this->shop)->get(route('seller.business.books'))->assertSee('MIB account')->assertSee('Boat insurance');
+        // Listed with their balances ("MIB account" is also the form's example, so its list line is looked for)
+        $this->actingAs($this->shop)->get(route('seller.business.books'))->assertSee('<span>MIB account</span>', false)->assertSee('Boat insurance')->assertSee('data-money-account', false);
+
+        // Not the owner's alone (part 11 does not list it): a manager and the accountant add them too,
+        // and see the form; closing the books stays the owner's and its form is not shown to them
+        foreach (['manager' => 'BML savings', 'accountant' => 'Engine repairs'] as $role => $name) {
+            $staff = $this->staffMember($this->shop, $role);
+            $this->actingAs($staff)->get(route('seller.business.books'))->assertOk()->assertSee('data-add-account', false)->assertDontSee('data-close-books', false);
+            $this->actingAs($staff)->post(route('seller.business.books.accounts.store'), ['kind' => $role === 'manager' ? 'money' : 'expense', 'name' => $name])->assertSessionHasNoErrors();
+        }
+        $this->actingAs($this->shop)->get(route('seller.business.books'))->assertSee('BML savings')->assertSee('Engine repairs')->assertSee('data-close-books', false);
+        foreach (['storekeeper', 'buyer', 'sales', 'packer'] as $role) {
+            $this->actingAs($this->staffMember($this->shop, $role))->post(route('seller.business.books.accounts.store'), ['kind' => 'money', 'name' => 'Not mine'])->assertForbidden();
+        }
+        $this->assertFalse(BusinessContext::for($this->shop, fn () => \App\Business\Models\Account::query()->where('name', 'Not mine')->exists()));
     }
 
     public function test_the_pages_open_for_a_dhivehi_reader_and_the_shared_statement_is_in_dhivehi(): void
@@ -190,5 +207,97 @@ class PeoplePagesTest extends TestCase
         $link = URL::temporarySignedRoute('business.statement.shared', now()->addDay(), ['shop' => $this->shop->id, 'party' => $ali->id]);
         auth()->logout();
         $this->withSession(['locale' => 'dv'])->get($link)->assertOk()->assertSee('dir="rtl"', false)->assertSee('ސްޓޭޓްމަންޓް');
+    }
+
+    public function test_a_buyer_sees_suppliers_and_sales_see_customers_and_neither_sees_workers_pay(): void
+    {
+        $this->switchOn();
+        $this->setUpShop();
+        [$ali, $resort, $hassan, $moosa] = BusinessContext::for($this->shop, fn () => [
+            Party::query()->create(['name' => 'Ali Boat', 'is_supplier' => true]),
+            Party::query()->create(['name' => 'Resort Kitchen', 'is_customer' => true]),
+            Party::query()->create(['name' => 'Hassan Worker', 'is_worker' => true]),
+            Party::query()->create(['name' => 'Moosa Crew', 'is_worker' => true, 'is_supplier' => true]),
+        ]);
+        BusinessContext::for($this->shop, function () use ($hassan, $moosa) {
+            app(WorkerService::class)->entry($hassan, 'wage', 1234500, today(), 'March wages');
+            app(WorkerService::class)->entry($moosa, 'wage', 777700, today(), 'Crew wages');
+        });
+        $this->actingAs($this->shop)->post(route('seller.business.people.opening', $moosa), ['direction' => 'we_owe', 'amount' => '300', 'date' => '2027-03-01'])->assertSessionHasNoErrors();
+        $this->actingAs($this->shop)->post(route('seller.business.people.opening', $resort), ['direction' => 'they_owe', 'amount' => '1500', 'date' => '2027-03-01'])->assertSessionHasNoErrors();
+
+        // A buyer: suppliers only, and only what is owed to them as suppliers
+        $buyer = $this->staffMember($this->shop, 'buyer');
+        foreach (['', 'worker', 'customer'] as $role) {
+            $this->actingAs($buyer)->get(route('seller.business.people.index', ['role' => $role]))->assertOk()
+                ->assertSee('Ali Boat')->assertSee('Moosa Crew')->assertSee('You owe MVR 300.00')
+                ->assertDontSee('Hassan Worker')->assertDontSee('Resort Kitchen')->assertDontSee('8,077.00')->assertDontSee('7,777.00');
+        }
+        foreach ([$hassan, $resort] as $person) {
+            $this->actingAs($buyer)->get(route('seller.business.people.show', $person))->assertNotFound();
+            $this->actingAs($buyer)->get(route('seller.business.people.statement', $person))->assertNotFound();
+        }
+        $page = $this->actingAs($buyer)->get(route('seller.business.people.show', $moosa))->assertOk()
+            ->assertSee('data-person-balance="-30000"', false)->assertSee('Opening balance: Moosa Crew')
+            ->assertDontSee('Crew wages')->assertDontSee('7,777.00')->assertDontSee('data-opening-entry', false)
+            ->assertDontSee(route('seller.business.people.edit', $moosa))->assertDontSee(route('seller.business.people.opening', $moosa));
+        $this->actingAs($buyer)->get(route('seller.business.people.statement', $moosa))->assertOk()->assertSee('Opening balance: Moosa Crew')->assertDontSee('Crew wages');
+        // The statement link they can send opens only the same part, and cannot be changed to show more
+        preg_match('/data-copy="([^"]+)"/', (string) $page->getContent(), $m);
+        $shared = html_entity_decode($m[1] ?? '');
+        $this->assertStringContainsString('only=payable', $shared);
+        auth()->logout();
+        $this->get($shared)->assertOk()->assertSee('Opening balance: Moosa Crew')->assertDontSee('Crew wages');
+        $this->get(str_replace('only=payable', 'only=', $shared))->assertForbidden();
+
+        // Sales: customers only
+        $sales = $this->staffMember($this->shop, 'sales');
+        $this->actingAs($sales)->get(route('seller.business.people.index', ['role' => 'worker']))->assertOk()
+            ->assertSee('Resort Kitchen')->assertSee('Owes you MVR 1,500.00')->assertDontSee('Ali Boat')->assertDontSee('Hassan Worker')->assertDontSee('Moosa Crew');
+        foreach ([$hassan, $ali, $moosa] as $person) {
+            $this->actingAs($sales)->get(route('seller.business.people.show', $person))->assertNotFound();
+        }
+        $this->actingAs($sales)->get(route('seller.business.people.show', $resort))->assertOk()->assertSee('data-person-balance="150000"', false);
+
+        // Neither adds a worker: a buyer's new person is a supplier, a sales person's a customer
+        $this->actingAs($buyer)->get(route('seller.business.people.create'))->assertOk()->assertDontSee('name="is_worker"', false);
+        $this->actingAs($buyer)->post(route('seller.business.people.store'), ['name' => 'New Crew', 'is_worker' => 1])->assertRedirect();
+        $this->actingAs($sales)->post(route('seller.business.people.store'), ['name' => 'New Buyer', 'is_worker' => 1])->assertRedirect();
+        $this->assertSame([[true, false, false], [false, true, false]], BusinessContext::for($this->shop, fn () => Party::query()->whereIn('name', ['New Crew', 'New Buyer'])->orderBy('name', 'desc')->get()
+            ->map(fn (Party $p) => [$p->is_supplier, $p->is_customer, $p->is_worker])->all()));
+
+        // The accountant and a manager see everyone, workers' pay included
+        foreach (['accountant', 'manager'] as $role) {
+            $staff = $this->staffMember($this->shop, $role);
+            $this->actingAs($staff)->get(route('seller.business.people.index'))->assertSee('Hassan Worker')->assertSee('Resort Kitchen');
+            $this->actingAs($staff)->get(route('seller.business.people.show', $hassan))->assertOk()->assertSee('March wages');
+        }
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+    }
+
+    public function test_opening_balances_are_the_owners_or_a_managers(): void
+    {
+        $this->switchOn();
+        $this->setUpShop();
+        [$ali, $ice] = BusinessContext::for($this->shop, fn () => [
+            Party::query()->create(['name' => 'Ali Boat', 'is_supplier' => true]),
+            Item::query()->create(['name' => 'Ice', 'unit' => 'kg', 'kind' => 'supply', 'tracks_stock' => true]),
+        ]);
+        $stock = ['quantity' => '1000', 'unit_cost' => '500', 'date' => today()->toDateString()];
+        $owed = ['direction' => 'we_owe', 'amount' => '1000', 'date' => today()->toDateString()];
+        foreach (['storekeeper', 'accountant', 'buyer', 'sales'] as $role) {
+            $staff = $this->staffMember($this->shop, $role);
+            $this->actingAs($staff)->post(route('seller.business.items.opening', $ice), $stock)->assertForbidden();
+            $this->actingAs($staff)->post(route('seller.business.people.opening', $ali), $owed)->assertForbidden();
+        }
+        $this->actingAs($this->staffMember($this->shop, 'storekeeper'))->get(route('seller.business.items.show', $ice))->assertOk()->assertDontSee('data-opening-stock', false);
+        $this->assertSame(0, BusinessContext::for($this->shop, fn () => app(Books::class)->balance('owner')));
+
+        $manager = $this->staffMember($this->shop, 'manager');
+        $this->actingAs($manager)->get(route('seller.business.items.show', $ice))->assertOk()->assertSee('data-opening-stock', false);
+        $this->actingAs($manager)->post(route('seller.business.items.opening', $ice), $stock)->assertSessionHasNoErrors();
+        $this->actingAs($manager)->post(route('seller.business.people.opening', $ali), $owed)->assertSessionHasNoErrors();
+        $this->assertSame(-50000000 + 100000, BusinessContext::for($this->shop, fn () => app(Books::class)->balance('owner')));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 }

@@ -26,10 +26,11 @@
         <section class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="rounded-lg bg-white p-4 shadow" data-feature-usage>
                 <h2 class="text-base font-semibold text-gray-900">Shops using each feature</h2>
+                <p class="text-xs text-gray-500">As the shops have them: People and businesses is on with a paid feature on, read-only otherwise; a feature switched off counts as read-only for its {{ \App\Business\Billing\BusinessAccess::KEEP_DAYS }} days; suspended shops are not counted.</p>
                 <ul class="mt-2 space-y-1 text-sm">
                     @foreach((array) config('business.features') as $key => $feature)
                         @php $states = $usage[$key] ?? []; @endphp
-                        <li class="flex justify-between gap-2"><span>{{ $feature['name'] }}</span><span class="text-gray-700" data-usage="{{ $key }}">{{ ($states['on'] ?? 0) + ($states['trial'] ?? 0) }} on @if(($states['read_only'] ?? 0) > 0)· {{ $states['read_only'] }} read-only @endif</span></li>
+                        <li class="flex justify-between gap-2"><span>{{ $feature['name'] }}</span><span class="text-gray-700" data-usage="{{ $key }}">{{ $states['on'] ?? 0 }} on @if(($states['trial'] ?? 0) > 0)({{ $states['trial'] }} on trial) @endif @if(($states['read_only'] ?? 0) > 0)· {{ $states['read_only'] }} read-only @endif</span></li>
                     @endforeach
                 </ul>
             </div>

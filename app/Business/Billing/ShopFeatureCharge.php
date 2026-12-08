@@ -22,7 +22,7 @@ class ShopFeatureCharge extends Model
 
     public const VOID = 'void';
 
-    protected $fillable = ['shop_id', 'shop_feature_id', 'feature', 'period_from', 'period_to', 'amount', 'gst_amount', 'status', 'due_on', 'paid_on', 'paid_by', 'seller_adjustment_id', 'reference', 'receipt_sequence', 'receipt_number', 'warned_at', 'recorded_by'];
+    protected $fillable = ['shop_id', 'shop_feature_id', 'feature', 'period_from', 'period_to', 'amount', 'gst_amount', 'status', 'due_on', 'paid_on', 'paid_by', 'seller_adjustment_id', 'reference', 'receipt_sequence', 'receipt_number', 'receipt_details', 'warned_at', 'recorded_by'];
 
     protected $casts = [
         'period_from' => 'date',
@@ -32,6 +32,7 @@ class ShopFeatureCharge extends Model
         'due_on' => 'date',
         'paid_on' => 'date',
         'warned_at' => 'datetime',
+        'receipt_details' => 'array',
     ];
 
     /** @return BelongsTo<User, $this> */
@@ -67,9 +68,22 @@ class ShopFeatureCharge extends Model
         return $this->period_from->format('j M').' – '.$this->period_to->format('j M Y');
     }
 
-    /** The last day it may stay unpaid before its feature turns read-only */
+    /**
+     * The last day it may stay unpaid before its feature turns read-only: the grace days after its due
+     * day, or later while its feature has more time (ShopFeature::$grace_until: an admin switched it on
+     * while a fee was unpaid, or the shop was suspended).
+     */
     public function lastDay(): \Carbon\CarbonInterface
     {
-        return $this->due_on->copy()->addDays((int) config('business.grace_days', 14));
+        $last = $this->due_on->copy()->addDays((int) config('business.grace_days', 14));
+        $grace = $this->shopFeature?->grace_until;
+
+        return $grace !== null && $grace->gt($last) ? $grace->copy()->startOfDay() : $last;
+    }
+
+    /** The day "turns read-only in three days" is sent: three days before the day it would turn read-only */
+    public function warnFrom(): \Carbon\CarbonInterface
+    {
+        return $this->lastDay()->copy()->addDay()->subDays(3);
     }
 }

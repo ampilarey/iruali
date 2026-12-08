@@ -116,6 +116,30 @@ class ReadyCheckTest extends TestCase
         $this->assertStringContainsString('off the server: offsite', $check['detail']);
     }
 
+    public function test_an_unreachable_off_server_disk_says_why(): void
+    {
+        $this->configureEverything();
+        Storage::fake('local');
+        Storage::disk('local')->put('iruali/iruali-backup-2026-01-01-00-00-00.zip', 'zip');
+        $s3 = ['driver' => 's3', 'key' => 'test-key-id', 'secret' => 'test-secret', 'region' => 'auto', 'bucket' => '', 'endpoint' => 'http://127.0.0.1:9', 'use_path_style_endpoint' => true, 'retries' => 0, 'throw' => false, 'report' => false];
+        config(['backup.backup.destination.disks' => ['local', 's3'], 'filesystems.disks.local.driver' => 'local', 'filesystems.disks.s3' => $s3]);
+        $backup = fn () => (fn () => $this->checkBackup())->call(new ReadyChecks(offline: false));
+
+        // A setting left empty is named, without asking the network
+        $check = $backup();
+        $this->assertSame('fail', $check['status']);
+        $this->assertStringContainsString("off-server disk 's3' is not reachable", $check['detail']);
+        $this->assertStringContainsString('empty: AWS_BUCKET', $check['detail']);
+
+        // Everything filled in but the disk does not answer: the reason is given, never the keys
+        app('filesystem')->forgetDisk('s3');
+        config(['filesystems.disks.s3.bucket' => 'iruali-backups']);
+        $check = $backup();
+        $this->assertSame('fail', $check['status']);
+        $this->assertMatchesRegularExpression('/not reachable: .*(cURL error|Connection refused|Failed to connect)/i', $check['detail']);
+        $this->assertStringNotContainsString('test-secret', json_encode($check));
+    }
+
     public function test_unrotated_logs_and_texts_to_the_log_fail_on_the_live_site(): void
     {
         $this->configureEverything();

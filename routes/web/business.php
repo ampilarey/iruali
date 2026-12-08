@@ -8,6 +8,7 @@ use App\Business\Http\Controllers\PeopleController;
 use App\Business\Http\Controllers\SellingController;
 use App\Business\Http\Controllers\SetupController;
 use App\Business\Http\Controllers\StockController;
+use App\Business\Http\Controllers\TripsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -103,6 +104,24 @@ Route::middleware(['auth', 'role:seller', 'business:money'])->prefix('seller/bus
     Route::get('/expenses/{expense}/receipt', [MoneyController::class, 'receipt'])->name('expenses.receipt')->whereNumber('expense');
     Route::get('/reports/{report}', [MoneyController::class, 'report'])->name('reports.show')->where('report', '[a-z]+');
 });
+
+// Part 8: trips and shares (harvests, jobs: the words follow the kind of business)
+Route::middleware(['auth', 'role:seller', 'business:trips'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/trips', [TripsController::class, 'index'])->name('trips.index');
+    Route::post('/trips', [TripsController::class, 'store'])->name('trips.store');
+    Route::post('/assets', [TripsController::class, 'storeAsset'])->name('assets.store');
+    Route::get('/trips/{trip}', [TripsController::class, 'show'])->name('trips.show')->whereNumber('trip');
+    Route::post('/trips/{trip}/members', [TripsController::class, 'member'])->name('trips.members')->whereNumber('trip');
+    Route::post('/trips/{trip}/expenses', [TripsController::class, 'expense'])->name('trips.expenses')->whereNumber('trip');
+    Route::post('/trips/{trip}/outputs', [TripsController::class, 'output'])->name('trips.outputs')->whereNumber('trip');
+    Route::post('/trips/{trip}/settle', [TripsController::class, 'settle'])->name('trips.settle')->whereNumber('trip');
+    Route::post('/trips/{trip}/pay', [TripsController::class, 'payShare'])->name('trips.pay')->whereNumber('trip');
+    Route::get('/trips/{trip}/sheet', [TripsController::class, 'sheet'])->name('trips.sheet')->whereNumber('trip');
+});
+
+// A trip's settlement sheet by its signed link, for the crew (no sign-in)
+Route::get('/business/trips/{shop}/{trip}', [TripsController::class, 'shared'])->name('business.trip.shared')
+    ->whereNumber('shop')->whereNumber('trip')->middleware(['signed', 'throttle:60,1,business.trip.shared']);
 
 // An invoice opened by its signed link (no sign-in; the link names the shop)
 Route::get('/business/invoices/{shop}/{doc}', [SellingController::class, 'shared'])->name('business.invoice.shared')

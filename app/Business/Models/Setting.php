@@ -10,7 +10,7 @@ class Setting extends BusinessModel
 {
     protected $table = 'biz_settings';
 
-    protected $fillable = ['kind', 'closed_through', 'allow_negative_stock', 'default_location_id', 'units', 'auto_remind'];
+    protected $fillable = ['kind', 'closed_through', 'allow_negative_stock', 'default_location_id', 'units', 'auto_remind', 'loss_rule'];
 
     protected $casts = ['closed_through' => 'date', 'allow_negative_stock' => 'boolean', 'units' => 'array', 'auto_remind' => 'boolean'];
 

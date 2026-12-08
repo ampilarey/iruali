@@ -259,7 +259,7 @@ class TelegramInbox
             foreach ($cards as $card) {
                 $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
             }
-        } elseif (preg_match('/^\/(stock|items|owed|owe|business|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
+        } elseif (preg_match('/^\/(stock|items|owed|owe|business|trips|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
             && ($cards = app(ShopTools::class)->command($m[1], (string) ($m[2] ?? ''), $links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get(), (string) ($message['from']['id'] ?? $chatId))) !== null) {
             // A shop's own tools. A message that can be replied to (a product's stock) is kept in the log with what it is about
             $link = $links->first(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true));

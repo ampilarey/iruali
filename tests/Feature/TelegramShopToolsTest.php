@@ -140,6 +140,21 @@ class TelegramShopToolsTest extends TestCase
         $this->assertTrue($this->told('500', "Sales: MVR 200.00\nMoney in: MVR 200.00 · out: MVR 50.00"));
     }
 
+    public function test_trips_lists_open_trips_while_trips_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            app(\App\Business\Services\Books::class)->ensureAccounts();
+            $boat = \App\Business\Models\Asset::query()->create(['name' => 'Hiyala', 'kind' => 'boat', 'share_plan' => ['asset' => 1]]);
+            $trip = app(\App\Business\Services\TripService::class)->start($boat, '12 Mar', today());
+            $buyer = \App\Business\Models\Party::query()->create(['name' => 'Market', 'is_customer' => true]);
+            app(\App\Business\Services\TripService::class)->output($trip, null, 'Tuna', 1000, 50000, 'sold', $buyer);
+        });
+        $this->says('⛵ Trips', '500');
+        $this->assertTrue($this->told('500', "Open trips:\n• 12 Mar (Hiyala): in MVR 500.00, out MVR 0.00, profit MVR 500.00"));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);

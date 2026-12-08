@@ -13,7 +13,7 @@ class Payment extends BusinessModel
 
     protected $table = 'biz_payments';
 
-    protected $fillable = ['party_id', 'direction', 'amount', 'date', 'account_id', 'method', 'reference', 'note', 'created_by'];
+    protected $fillable = ['party_id', 'direction', 'against', 'amount', 'date', 'account_id', 'method', 'reference', 'note', 'created_by'];
 
     protected $casts = ['date' => 'date', 'amount' => 'decimal:2', 'voided_at' => 'datetime'];
 

@@ -186,6 +186,12 @@ class Books
         return $this->sum(EntryLine::query()->where('party_id', $party->getKey()), null, $to);
     }
 
+    /** A person's balance in one account (debit − credit, laari): e.g. the shares or wages owed to them. */
+    public function partyBalanceIn(string $key, Party $party): int
+    {
+        return $this->sum(EntryLine::query()->where('party_id', $party->getKey())->where('account_id', $this->account($key)->getKey()), null, null);
+    }
+
     /**
      * A person's statement between two days: the balance brought forward, each line with the balance
      * after it, and the balance at the end, all in laari.

@@ -161,6 +161,8 @@ class ShopTools
                 ? $say($this->owedList($link->shop)) : null,
             'business' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'money') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.dashboard')
                 ? $say($this->businessToday($link->shop)) : null,
+            'trips' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'trips') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.trips.index')
+                ? $say($this->tripsSoFar($link->shop)) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -278,6 +280,27 @@ class ShopTools
                 'Bills to pay this week: '.$money($due('purchase')),
                 'Dashboard: '.route('seller.business.dashboard'),
             ]);
+        });
+    }
+
+    /** Business tools → trips (part 8): each open trip (harvest) with its figures so far. */
+    protected function tripsSoFar(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $word = (string) (\App\Business\Models\Setting::current()?->word('trips') ?? 'Trips');
+            $open = \App\Business\Models\Trip::query()->with('asset')->where('status', 'open')->latest('started_on')->limit(10)->get();
+            if ($open->isEmpty()) {
+                return 'No open '.mb_strtolower($word).'.';
+            }
+            $service = app(\App\Business\Services\TripService::class);
+            $lines = ['Open '.mb_strtolower($word).':'];
+            foreach ($open as $trip) {
+                $f = $service->figures($trip);
+                $lines[] = '• '.$trip->name.' ('.$trip->asset?->name.'): in '.\App\Support\Money::format($f['income'] / 100).', out '.\App\Support\Money::format($f['expenses'] / 100).', profit '.\App\Support\Money::format($f['profit'] / 100);
+            }
+            $lines[] = 'Settle on the website: '.route('seller.business.trips.index');
+
+            return implode("\n", $lines);
         });
     }
 

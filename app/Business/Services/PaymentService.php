@@ -25,8 +25,10 @@ class PaymentService
     /**
      * @param  string  $direction  out: to a supplier; in: from a customer
      * @param  list<int>  $docIds  documents to pay first, in this order
+     * @param  string|null  $against  an account the person is owed in other than for documents (shares_owed,
+     *                                wages_owed): such a payment pays no document
      */
-    public function record(Party $party, string $direction, int $amount, CarbonInterface|string $date, Account $account, string $method = 'cash', ?string $reference = null, ?string $note = null, array $docIds = [], ?User $by = null): Payment
+    public function record(Party $party, string $direction, int $amount, CarbonInterface|string $date, Account $account, string $method = 'cash', ?string $reference = null, ?string $note = null, array $docIds = [], ?User $by = null, ?string $against = null): Payment
     {
         if (! in_array($direction, ['in', 'out'], true)) {
             throw new BooksException('A payment is in or out.');
@@ -37,11 +39,15 @@ class PaymentService
         if (! $account->is_money || Account::query()->whereKey($account->getKey())->doesntExist()) {
             throw new BooksException(__('Pay from or into a money account (cash or bank).'));
         }
+        if ($against !== null && ! in_array($against, ['shares_owed', 'wages_owed'], true)) {
+            throw new BooksException('A payment is against documents, shares owed or wages owed.');
+        }
 
-        return DB::transaction(function () use ($party, $direction, $amount, $date, $account, $method, $reference, $note, $docIds, $by) {
+        return DB::transaction(function () use ($party, $direction, $amount, $date, $account, $method, $reference, $note, $docIds, $by, $against) {
             $payment = Payment::query()->create([
                 'party_id' => $party->getKey(),
                 'direction' => $direction,
+                'against' => $against,
                 'amount' => Num::toDecimal($amount, Num::MONEY),
                 'date' => Carbon::parse($date)->toDateString(),
                 'account_id' => $account->getKey(),
@@ -51,12 +57,15 @@ class PaymentService
                 'created_by' => $by?->getKey() ?? auth()->id(),
             ]);
             $label = $direction === 'out' ? __('Paid :name', ['name' => $party->name]) : __('Received from :name', ['name' => $party->name]);
+            $side = $against ?? ($direction === 'out' ? 'payable' : 'receivable');
             $lines = $direction === 'out'
-                ? [['account' => 'payable', 'party' => $party, 'debit' => $amount], ['account' => $account, 'credit' => $amount]]
-                : [['account' => $account, 'debit' => $amount], ['account' => 'receivable', 'party' => $party, 'credit' => $amount]];
+                ? [['account' => $side, 'party' => $party, 'debit' => $amount], ['account' => $account, 'credit' => $amount]]
+                : [['account' => $account, 'debit' => $amount], ['account' => $side, 'party' => $party, 'credit' => $amount]];
             $entry = $this->books->post($date, $label.($reference ? ' ('.$reference.')' : ''), $lines, 'payment', $payment->getKey(), $by);
             $payment->forceFill(['entry_id' => $entry->getKey()])->save();
-            $this->applyCredit($party, $direction, $docIds);
+            if ($against === null) {
+                $this->applyCredit($party, $direction, $docIds);
+            }
 
             return $payment->refresh();
         });
@@ -78,7 +87,7 @@ class PaymentService
                 $share->delete();
             }
             $locked->forceFill(['voided_at' => now()])->save();
-            if (($party = Party::query()->find($locked->party_id)) !== null) {
+            if ($locked->against === null && ($party = Party::query()->find($locked->party_id)) !== null) {
                 $this->applyCredit($party, $locked->direction);
             }
         });
@@ -94,7 +103,7 @@ class PaymentService
     {
         $kind = $direction === 'out' ? 'purchase' : 'sale';
         DB::transaction(function () use ($party, $direction, $kind, $docIds) {
-            $payments = Payment::query()->where('party_id', $party->getKey())->where('direction', $direction)->whereNull('voided_at')
+            $payments = Payment::query()->where('party_id', $party->getKey())->where('direction', $direction)->whereNull('voided_at')->whereNull('against')
                 ->orderBy('date')->orderBy('id')->lockForUpdate()->get();
             $docs = Doc::query()->where('party_id', $party->getKey())->where('kind', $kind)->where('status', 'posted')
                 ->orderBy('date')->orderBy('id')->lockForUpdate()->get()

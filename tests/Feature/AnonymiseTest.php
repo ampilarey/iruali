@@ -129,7 +129,7 @@ class AnonymiseTest extends TestCase
 
     public function test_every_column_that_looks_personal_is_covered_or_explained(): void
     {
-        $pattern = '/(^|_)(name|phone|email|address|account_number|message|body|tin|ip|ip_address|comment|note|notes|details|reason|title|to)$|birth|recipient|guest_|gift_receiver|national_id/';
+        $pattern = '/(^|_)(name|phone|email|address|account_number|message|body|tin|ip|ip_address|comment|note|notes|details|reason|title|to|memo)$|birth|recipient|guest_|gift_receiver|national_id/';
         $covered = array_merge(AnonymiseCommand::COVERED, self::NOT_PERSONAL);
         $deletedTables = collect(AnonymiseCommand::COVERED)->filter(fn ($c) => str_ends_with($c, '.*'))->map(fn ($c) => substr($c, 0, -2))->all();
 

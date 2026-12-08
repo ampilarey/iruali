@@ -197,9 +197,12 @@ class StockController extends BusinessController
             $line->forceFill(['counted' => $value === null || $value === '' ? null : Num::toDecimal(Num::toInt((string) $value, Num::QUANTITY), Num::QUANTITY)])->save();
         }
 
-        return $request->boolean('review')
-            ? redirect()->route('seller.business.counts.show', ['count' => $row, 'review' => 1])
-            : back()->with('success', __('Saved.'));
+        if (! $request->boolean('review')) {
+            return back()->with('success', __('Saved.'));
+        }
+        $moved = app(StockService::class)->reviewCount($row);
+
+        return redirect()->route('seller.business.counts.show', ['count' => $row, 'review' => 1])->with('moved', $moved);
     }
 
     public function postCount(Request $request, int $count, StockService $stock): RedirectResponse

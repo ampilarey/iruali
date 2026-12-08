@@ -76,8 +76,33 @@ class StockService
     }
 
     /**
-     * Post a count's differences, once: each counted item is set to what was counted (against what is
-     * there now, so a sale during the count is not lost), in one book entry. Items left empty stay.
+     * Before the differences are shown: each line's "books say" becomes what the books say now, so the
+     * review shows exactly what will be posted. Returns the items whose stock moved since the count was
+     * started (a sale or a purchase during the count), for the seller to check.
+     *
+     * @return list<array{item: string, was: string, now: string}>
+     */
+    public function reviewCount(StockCount $count): array
+    {
+        return DB::transaction(function () use ($count) {
+            $moved = [];
+            foreach ($count->lines()->with('item')->get() as $line) {
+                $now = Num::toInt((string) StockLevel::query()->where('item_id', $line->item_id)->where('location_id', $count->location_id)->value('quantity'), Num::QUANTITY);
+                $was = Num::toInt((string) $line->expected, Num::QUANTITY);
+                if ($now !== $was) {
+                    $moved[] = ['item' => (string) $line->item?->label(), 'was' => Num::plain($was, Num::QUANTITY), 'now' => Num::plain($now, Num::QUANTITY)];
+                    $line->forceFill(['expected' => Num::toDecimal($now, Num::QUANTITY)])->save();
+                }
+            }
+
+            return $moved;
+        });
+    }
+
+    /**
+     * Post a count's differences, once, in one book entry: each counted item moves by what was counted
+     * less what the books said at the review. If its stock moved since the review, nothing is posted and
+     * the count is reviewed again, so what is posted is always what the seller saw. Items left empty stay.
      *
      * @return int how many items changed
      */
@@ -91,6 +116,9 @@ class StockService
             $gains = $losses = $changed = 0;
             $locked->lines()->whereNotNull('counted')->with('item')->get()->each(function (StockCountLine $line) use ($locked, $by, &$gains, &$losses, &$changed) {
                 $here = Num::toInt((string) StockLevel::query()->where('item_id', $line->item_id)->where('location_id', $locked->location_id)->value('quantity'), Num::QUANTITY);
+                if ($here !== Num::toInt((string) $line->expected, Num::QUANTITY)) {
+                    throw new BooksException(__('The stock of :item changed since you reviewed the count. Review the differences again.', ['item' => (string) $line->item?->label()]));
+                }
                 $difference = Num::toInt((string) $line->counted, Num::QUANTITY) - $here;
                 if ($difference === 0 || $line->item === null) {
                     return;

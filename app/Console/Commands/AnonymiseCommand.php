@@ -59,6 +59,7 @@ class AnonymiseCommand extends Command
         // Business tools: a shop's suppliers, customers and workers (docs/BUSINESS_TOOLS_BUILD.md, part 2)
         'biz_parties.name', 'biz_parties.phone', 'biz_parties.address', 'biz_parties.id_number', 'biz_parties.notes',
         'biz_stock_moves.reason', 'biz_stock_counts.note', 'biz_docs.note', 'biz_docs.void_reason', 'biz_payments.note', 'biz_expenses.note', 'biz_transfers.note', 'biz_trips.note', 'biz_batches.note', 'biz_inbox.note', 'biz_docs.customer_note',
+        'biz_entries.description', 'biz_entry_lines.memo', // entry labels carry people's names ('Invoice S-000001 to Aminath')
         'business_profiles.company_name', 'business_profiles.tin', 'business_profiles.business_address',
         'quote_requests.business_name', 'quote_requests.business_tin', 'quote_requests.business_address', 'quote_requests.notes',
         'quote_messages.body',
@@ -214,6 +215,8 @@ class AnonymiseCommand extends Command
         DB::table('biz_trips')->update(['note' => null]);
         DB::table('biz_batches')->update(['note' => null]);
         DB::table('biz_inbox')->update(['note' => null]);
+        DB::table('biz_entries')->update(['description' => DB::raw("CONCAT('Entry ', id)")]);
+        DB::table('biz_entry_lines')->update(['memo' => null]);
 
         $chunked('seller_orders', fn (int $id) => ['gst_business_name' => "Business {$id}", 'gst_tin' => null, 'gst_business_address' => "Test business address {$id}"], fn ($q) => $q->whereNotNull('gst_business_name'));
 

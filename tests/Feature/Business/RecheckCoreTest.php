@@ -240,4 +240,55 @@ class RecheckCoreTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/name="lines\[0\]\[gst\]" value="1"\s+checked/', $page);
         $this->assertMatchesRegularExpression('/name="lines\[1\]\[gst\]" value="1"\s+checked/', $page, 'An empty row still starts ticked');
     }
+
+    public function test_a_count_posts_exactly_the_differences_the_seller_reviewed(): void
+    {
+        $stock = app(StockService::class);
+        $stock->opening($this->tuna, 30000, 20000, today());
+        $count = $stock->startCount(today());
+        $line = $count->lines()->where('item_id', $this->tuna->id)->firstOrFail();
+        $stock->waste($this->tuna, 5000, 'Sold off the books', today()); // something moves during the count
+
+        $this->actingAs($this->shop)->put(route('seller.business.counts.update', $count->id), ['counted' => [$line->id => '28'], 'review' => '1'])
+            ->assertRedirect()->assertSessionHas('moved');
+        $page = $this->actingAs($this->shop)->get(route('seller.business.counts.show', ['count' => $count->id, 'review' => 1]))->assertOk();
+        $page->assertSee('+3', false); // books now say 25, counted 28
+
+        $this->actingAs($this->shop)->post(route('seller.business.counts.post', $count->id))->assertSessionHasNoErrors();
+        BusinessContext::set($this->shop);
+        $this->assertSame(28000, $this->level()['qty'], 'The +3 that was reviewed is what was posted');
+        $this->assertBooksRight();
+    }
+
+    public function test_a_count_is_not_posted_when_stock_moved_after_the_review(): void
+    {
+        $stock = app(StockService::class);
+        $stock->opening($this->tuna, 30000, 20000, today());
+        $count = $stock->startCount(today());
+        $line = $count->lines()->where('item_id', $this->tuna->id)->firstOrFail();
+        $line->forceFill(['counted' => '28.000'])->save();
+        $stock->reviewCount($count);
+        $stock->waste($this->tuna, 1000, 'Spoilt', today());
+
+        try {
+            $stock->postCount($count);
+            $this->fail('Stock moved since the review: the count is reviewed again first');
+        } catch (BooksException $e) {
+            $this->assertStringContainsString('Tuna', $e->getMessage());
+        }
+        $this->assertSame(29000, $this->level()['qty']);
+    }
+
+    public function test_the_anonymiser_takes_peoples_names_out_of_the_books(): void
+    {
+        $aminath = Party::query()->create(['name' => 'Aminath Realname', 'is_customer' => true]);
+        $this->docs->sale($aminath, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 10000]]);
+        $this->assertTrue(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
+        BusinessContext::clear();
+
+        $this->artisan('iruali:anonymise', ['--force' => true])->assertSuccessful();
+
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Aminath%')->exists());
+    }
 }

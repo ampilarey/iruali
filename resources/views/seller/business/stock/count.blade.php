@@ -18,6 +18,12 @@
 
         <form method="POST" action="{{ route('seller.business.counts.update', $count) }}" class="rounded-lg bg-white shadow" data-count-form>
             @csrf @method('PUT')
+            @if(session('moved'))
+                <div class="mx-4 my-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:mx-6" data-count-moved>
+                    <p>{{ __('Stock moved while you were counting. "Books say" now shows today\'s figure: check each count below was made after that.') }}</p>
+                    <ul class="mt-1 list-disc ps-5">@foreach(session('moved') as $moved)<li>{{ __(':item: was :was, now :now', $moved) }}</li>@endforeach</ul>
+                </div>
+            @endif
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50"><tr>
                     <th class="px-4 py-2 text-start text-xs font-medium uppercase tracking-wider text-gray-500">{{ __('Item') }}</th>

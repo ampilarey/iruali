@@ -1,0 +1,258 @@
+<?php
+
+namespace Tests\Feature\Business;
+
+use App\Business\Billing\ShopFeature;
+use App\Business\Models\Doc;
+use App\Business\Models\Expense;
+use App\Business\Models\Item;
+use App\Business\Models\Party;
+use App\Business\Models\Payment;
+use App\Business\Models\Setting;
+use App\Business\Services\Books;
+use App\Business\Services\BooksCheck;
+use App\Business\Services\DocService;
+use App\Business\Services\StockService;
+use App\Business\Support\BusinessContext;
+use App\Business\Support\Num;
+use App\Models\ShopStaff;
+use App\Models\TelegramFlow;
+use App\Models\TelegramLink;
+use App\Models\User;
+use App\Services\Telegram\TelegramInbox;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Tests\TestCase;
+
+/**
+ * Business tools on Telegram, guided (docs/BUSINESS_TOOLS_BUILD.md, part 7): each flow from its first
+ * button to the posted record; "Cancel" leaves nothing; a packer cannot post a purchase; two chats in
+ * flows at once do not mix; a wrong answer is asked again once, then the flow stops.
+ */
+class TelegramFlowsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected int $update = 1;
+
+    protected int $messageId = 100;
+
+    protected User $shop;
+
+    protected User $packer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2027-03-15 10:00:00');
+        Notification::fake();
+        config(['sms.driver' => 'log', 'services.telegram.bot_token' => '123:abc']);
+        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => $this->messageId++]]));
+        $this->shop = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Catch N Go', 'name' => 'Owner Person']);
+        $this->link($this->shop, TelegramLink::SHOP_OWNER, '500');
+        $this->packer = User::factory()->create(['name' => 'Packer Person']);
+        (new ShopStaff)->forceFill(['shop_id' => $this->shop->id, 'user_id' => $this->packer->id, 'role' => 'packer', 'invited_by' => $this->shop->id])->save();
+        $this->link($this->packer, TelegramLink::SHOP_STAFF, '601');
+        foreach (['stock', 'buying', 'selling', 'money'] as $feature) {
+            ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => $feature, 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        }
+        BusinessContext::for($this->shop, function () {
+            Setting::query()->create(['kind' => 'fishing']);
+            app(Books::class)->ensureAccounts();
+            Party::query()->create(['name' => 'Ali Ice Plant', 'is_supplier' => true]);
+            Party::query()->create(['name' => 'Resort Kitchen', 'is_customer' => true]);
+            $ice = Item::query()->create(['name' => 'Block ice', 'unit' => 'kg', 'kind' => 'supply', 'sale_price' => '3.00']);
+            app(StockService::class)->opening($ice, 100000, 15000, today());
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    protected function link(User $user, string $scope, string $chat): void
+    {
+        $link = new TelegramLink;
+        $link->forceFill(['user_id' => $user->id, 'shop_id' => $this->shop->id, 'scope' => $scope, 'chat_id' => $chat, 'chat_type' => 'private', 'active' => true])->save();
+    }
+
+    protected function says(string $text, string $chat): void
+    {
+        app(TelegramInbox::class)->receive(['update_id' => $this->update++, 'message' => ['text' => $text, 'chat' => ['id' => (int) $chat, 'type' => 'private'], 'from' => ['id' => (int) $chat]]]);
+    }
+
+    protected function press(string $data, string $chat): void
+    {
+        app(TelegramInbox::class)->receive(['update_id' => $this->update++, 'callback_query' => ['id' => 'cb'.$this->update, 'from' => ['id' => (int) $chat], 'data' => $data, 'message' => ['message_id' => 77, 'chat' => ['id' => (int) $chat]]]]);
+    }
+
+    protected function lastText(string $chat): string
+    {
+        $sent = Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && (string) $r['chat_id'] === $chat);
+
+        return (string) ($sent->last()[0]['text'] ?? '');
+    }
+
+    protected function id(string $model, string $name): int
+    {
+        return (int) BusinessContext::for($this->shop, fn () => $model::query()->where('name', $name)->value('id'));
+    }
+
+    protected function in(callable $work): mixed
+    {
+        return BusinessContext::for($this->shop, $work);
+    }
+
+    public function test_bought_from_the_first_button_to_a_posted_purchase(): void
+    {
+        $this->says('➕ Bought', '500');
+        $this->assertStringContainsString('Which supplier?', $this->lastText('500'));
+        $this->says('Hassan Bait', '500'); // a new supplier, typed
+        $this->assertStringContainsString('What?', $this->lastText('500'));
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('200', '500');
+        $this->says('1.40', '500');
+        $this->assertStringContainsString('Paid now, or owed?', $this->lastText('500'));
+        $this->press('bf:owe', '500');
+        $this->assertStringContainsString('From: Hassan Bait (new)', $this->lastText('500'));
+        $this->assertStringContainsString('Block ice: 200 kg × MVR 1.40 = MVR 280.00', $this->lastText('500'));
+        $this->assertSame(0, $this->in(fn () => Doc::query()->count()));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: purchase P-000001, MVR 280.00 (owed)', $this->lastText('500'));
+        $this->in(function () {
+            $this->assertSame(300000, Num::toInt((string) Item::query()->firstOrFail()->stock_qty, Num::QUANTITY));
+            $this->assertSame(-28000, app(Books::class)->partyBalance(Party::query()->where('name', 'Hassan Bait')->firstOrFail()));
+            $this->assertSame($this->shop->id, Doc::query()->firstOrFail()->created_by);
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+        $this->assertSame(0, TelegramFlow::query()->count());
+    }
+
+    public function test_sold_as_a_cash_sale_at_the_sale_price(): void
+    {
+        $this->says('/sold', '500');
+        $this->press('bf:cash', '500');
+        $this->says('ice', '500'); // one match, typed
+        $this->says('10', '500');
+        $this->press('bf:sp', '500');
+        $this->assertStringNotContainsString('pay later', json_encode(Http::recorded()->last()[0]['reply_markup'] ?? []));
+        $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: invoice S-000001, MVR 30.00 (paid)', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame(3000, app(Books::class)->balance('cash')));
+    }
+
+    public function test_paid_and_got_paid_take_all_that_is_owed(): void
+    {
+        $this->in(function () {
+            app(DocService::class)->purchase(Party::query()->where('name', 'Ali Ice Plant')->firstOrFail(), today(), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 50000]]);
+            app(DocService::class)->sale(Party::query()->where('name', 'Resort Kitchen')->firstOrFail(), today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 80000]]);
+        });
+        $bank = $this->in(fn () => app(Books::class)->account('bank')->id);
+        $this->says('💵 Paid supplier', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->press('bf:all', '500');
+        $this->press('bf:a'.$bank, '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: MVR 500.00 paid to Ali Ice Plant. Still owed: MVR 0.00.', $this->lastText('500'));
+
+        $this->says('💰 Got paid', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Resort Kitchen'), '500');
+        $this->says('300', '500');
+        $this->press('bf:a'.$bank, '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Still owed: MVR 500.00.', $this->lastText('500'));
+        $this->in(function () {
+            $this->assertSame(2, Payment::query()->count());
+            $this->assertSame(-20000, app(Books::class)->balance('bank'));
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_expense_and_count(): void
+    {
+        $this->says('🧮 Expense', '500');
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->says('450', '500');
+        $this->press('bf:a'.$this->in(fn () => app(Books::class)->account('cash')->id), '500');
+        $this->press('bf:skip', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: Fuel, MVR 450.00.', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame(1, Expense::query()->count()));
+
+        $this->says('✅ Count', '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->assertStringContainsString('The books say 100 kg', $this->lastText('500'));
+        $this->says('97.5', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: Block ice is now 97.5 kg (-2.5).', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
+    }
+
+    public function test_cancel_leaves_nothing_and_a_wrong_answer_is_asked_again_once(): void
+    {
+        $this->says('➕ Bought', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->press('bf:c', '500');
+        $this->assertSame('Cancelled. Nothing was saved.', $this->lastText('500'));
+        $this->assertSame(0, TelegramFlow::query()->count());
+
+        $this->says('/count', '500');
+        $this->says('Block ice', '500');
+        $this->says('lots', '500');
+        $this->assertStringContainsString('Example: 12.5', Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage'))->reverse()->values()[1][0]['text']);
+        $this->says('heaps', '500');
+        $this->assertStringContainsString('the entry is stopped. Nothing was saved.', $this->lastText('500'));
+        $this->assertSame(0, TelegramFlow::query()->count());
+
+        // Forgotten after 30 minutes
+        $this->says('/count', '500');
+        Carbon::setTestNow(now()->addMinutes(31));
+        $this->press('bf:i1', '500');
+        $this->assertStringContainsString('That entry has ended', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame(0, Doc::query()->count() + Expense::query()->count()));
+    }
+
+    public function test_a_packer_cannot_post_a_purchase_and_read_only_says_so(): void
+    {
+        $this->says('/bought', '601');
+        $this->assertStringContainsString('Your role in the shop cannot do this', $this->lastText('601'));
+        $this->assertSame(0, TelegramFlow::query()->count());
+
+        ShopFeature::where('shop_id', $this->shop->id)->where('feature', 'buying')->update(['state' => 'read_only']);
+        $this->says('/bought', '500');
+        $this->assertStringContainsString('read-only for your shop now', $this->lastText('500'));
+
+        // Switched to read-only between the start and "Confirm": nothing is saved
+        ShopFeature::where('shop_id', $this->shop->id)->where('feature', 'buying')->update(['state' => 'on']);
+        $this->says('/bought', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('1', '500');
+        $this->says('1', '500');
+        $this->press('bf:owe', '500');
+        ShopFeature::where('shop_id', $this->shop->id)->where('feature', 'buying')->update(['state' => 'read_only']);
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('read-only for your shop now. Nothing was saved.', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame(0, Doc::query()->count()));
+    }
+
+    public function test_two_chats_in_flows_at_once_do_not_mix(): void
+    {
+        // The owner connected in a second chat (staff roles reach Business tools in part 11)
+        $this->link($this->shop, TelegramLink::SHOP_OWNER, '502');
+        $this->says('/expense', '500');
+        $this->says('/count', '502');
+        $this->assertSame(2, TelegramFlow::query()->count());
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->says('Block ice', '502');
+        $this->assertSame('amount', TelegramFlow::query()->where('chat_id', '500')->value('step'));
+        $this->assertSame('counted', TelegramFlow::query()->where('chat_id', '502')->value('step'));
+        $this->assertArrayNotHasKey('item', (array) TelegramFlow::query()->where('chat_id', '500')->first()->data);
+        $this->assertArrayNotHasKey('category', (array) TelegramFlow::query()->where('chat_id', '502')->first()->data);
+    }
+}

@@ -21,6 +21,9 @@
     if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'trips')) {
         $bizLinks['seller.business.trips.index'] = [__(\App\Business\Support\BusinessContext::for($bizShop, fn () => \App\Business\Models\Setting::current()?->word('trips')) ?? 'Trips'), 'seller.business.trips.*'];
     }
+    if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'processing')) {
+        $bizLinks['seller.business.batches.index'] = [__('Processing'), 'seller.business.batches.*'];
+    }
 @endphp
 @if(count($bizLinks) > 1)
     <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>

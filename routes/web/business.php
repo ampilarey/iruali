@@ -5,6 +5,7 @@ use App\Business\Http\Controllers\BusinessHomeController;
 use App\Business\Http\Controllers\BuyingController;
 use App\Business\Http\Controllers\MoneyController;
 use App\Business\Http\Controllers\PeopleController;
+use App\Business\Http\Controllers\ProcessingController;
 use App\Business\Http\Controllers\SellingController;
 use App\Business\Http\Controllers\SetupController;
 use App\Business\Http\Controllers\StockController;
@@ -117,6 +118,14 @@ Route::middleware(['auth', 'role:seller', 'business:trips'])->prefix('seller/bus
     Route::post('/trips/{trip}/settle', [TripsController::class, 'settle'])->name('trips.settle')->whereNumber('trip');
     Route::post('/trips/{trip}/pay', [TripsController::class, 'payShare'])->name('trips.pay')->whereNumber('trip');
     Route::get('/trips/{trip}/sheet', [TripsController::class, 'sheet'])->name('trips.sheet')->whereNumber('trip');
+});
+
+// Part 9: processing
+Route::middleware(['auth', 'role:seller', 'business:processing'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/processing', [ProcessingController::class, 'index'])->name('batches.index');
+    Route::post('/processing', [ProcessingController::class, 'store'])->name('batches.store');
+    Route::get('/processing/{batch}', [ProcessingController::class, 'show'])->name('batches.show')->whereNumber('batch');
+    Route::post('/processing/{batch}/undo', [ProcessingController::class, 'void'])->name('batches.void')->whereNumber('batch');
 });
 
 // A trip's settlement sheet by its signed link, for the crew (no sign-in)

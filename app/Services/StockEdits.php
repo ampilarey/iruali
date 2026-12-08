@@ -30,6 +30,10 @@ class StockEdits
     {
         $changed = 0;
         $arrivals = []; // product id => [variant id, or 0 => units]
+        // A listing linked to a Business tools stock item follows the item: only Business tools sets it (part 10)
+        if ($source !== 'business') {
+            [$products, $variants] = $this->withoutLinked($products, $variants);
+        }
         DB::transaction(function () use ($products, $variants, $original, &$changed, &$arrivals) {
             foreach ($products as $id => $stock) {
                 $locked = Product::whereKey((int) $id)->lockForUpdate()->first();
@@ -77,6 +81,33 @@ class StockEdits
         }
 
         return $changed;
+    }
+
+    /**
+     * The rows that are not linked to a Business tools stock item (biz_item_listings).
+     *
+     * @param  array<int|string, int|string>  $products
+     * @param  array<int|string, int|string>  $variants
+     * @return array{0: array<int|string, int|string>, 1: array<int|string, int|string>}
+     */
+    protected function withoutLinked(array $products, array $variants): array
+    {
+        $ids = array_map('intval', array_keys($products));
+        $variantIds = array_map('intval', array_keys($variants));
+        $linkedProducts = $ids === [] ? [] : DB::table('biz_item_listings')->whereIn('product_id', $ids)->whereNull('product_variant_id')->pluck('product_id')->map(fn ($id) => (int) $id)->all();
+        $linkedVariants = $variantIds === [] ? [] : DB::table('biz_item_listings')->whereIn('product_variant_id', $variantIds)->pluck('product_variant_id')->map(fn ($id) => (int) $id)->all();
+
+        return [
+            array_filter($products, fn ($id) => ! in_array((int) $id, $linkedProducts, true), ARRAY_FILTER_USE_KEY),
+            array_filter($variants, fn ($id) => ! in_array((int) $id, $linkedVariants, true), ARRAY_FILTER_USE_KEY),
+        ];
+    }
+
+    /** Whether a product (or one of its variants) follows a Business tools stock item. */
+    public static function linked(int $productId, ?int $variantId = null): bool
+    {
+        return DB::table('biz_item_listings')->where('product_id', $productId)
+            ->where(fn ($q) => $q->whereNull('product_variant_id')->when($variantId, fn ($w) => $w->orWhere('product_variant_id', $variantId)))->exists();
     }
 
     /**

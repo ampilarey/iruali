@@ -55,6 +55,37 @@
             </form>
         @endif
 
+        @if($item->tracks_stock)
+            <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-item-listings>
+                <h2 class="text-base font-semibold text-gray-900">{{ __('Listed on iruali') }}</h2>
+                <p class="text-sm text-gray-600">{{ __('A linked listing shows as many as this stock allows, and online orders take from this stock.') }}</p>
+                <ul class="mt-2 divide-y divide-gray-100 text-sm">
+                    @foreach($listings as $listing)
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-listing="{{ $listing->id }}">
+                            <span>{{ $listing->product?->getTranslation('name', 'en') }}@if($listing->variant) · {{ $listing->variant->displayName() }}@endif <span class="text-xs text-gray-500">{{ __(':units :unit each', ['units' => $qty($listing->units), 'unit' => $item->unit]) }} · {{ __(':count shown', ['count' => \App\Business\Jobs\SyncListingStock::fits($listing->setRelation('item', $item))]) }}</span></span>
+                            <form method="POST" action="{{ route('seller.business.items.listings.destroy', [$item, $listing]) }}">@csrf<button type="submit" class="min-h-11 px-2 font-semibold text-red-700">{{ __('Unlink') }}</button></form>
+                        </li>
+                    @endforeach
+                </ul>
+                @if($products->isNotEmpty())
+                    <form method="POST" action="{{ route('seller.business.items.listings.store', $item) }}" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">@csrf
+                        <div class="sm:col-span-2"><label for="listing" class="block text-xs text-gray-600">{{ __('Listing') }}</label>
+                            <select id="listing" name="listing" class="{{ $field }}">
+                                @foreach($products as $product)
+                                    @if($product->has_variants && ! $product->sharesStock())
+                                        @foreach($product->variants as $variant)<option value="v:{{ $variant->id }}">{{ $product->getTranslation('name', 'en') }} · {{ $variant->displayName() }}</option>@endforeach
+                                    @else
+                                        <option value="p:{{ $product->id }}">{{ $product->getTranslation('name', 'en') }}</option>
+                                    @endif
+                                @endforeach
+                            </select></div>
+                        <div><label for="l-units" class="block text-xs text-gray-600">{{ __(':unit in one listing unit', ['unit' => $item->unit]) }}</label><input id="l-units" name="units" type="number" min="0.001" step="0.001" value="1" class="{{ $field }}"></div>
+                        <div class="sm:col-span-3"><button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Link') }}</button></div>
+                    </form>
+                @endif
+            </section>
+        @endif
+
         <section class="rounded-lg bg-white shadow" data-item-history>
             <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900 sm:px-6">{{ __('History') }}</h2>
             <table class="min-w-full divide-y divide-gray-200 text-sm">

@@ -113,6 +113,7 @@ Schedule::call(fn () => \App\Services\VisitorStats::prune())->dailyAt('03:35')->
 Schedule::command('business:bill')->dailyAt('06:20')->timezone('Indian/Maldives')->withoutOverlapping(30);
 // Business tools books: every shop's proofs, nightly (a failure is reported)
 Schedule::command('business:remind')->dailyAt('10:35')->timezone('Indian/Maldives')->withoutOverlapping(30);
+Schedule::command('business:listings-check')->dailyAt('04:25')->timezone('Indian/Maldives')->withoutOverlapping(30);
 Schedule::command('business:check')->dailyAt('04:10')->timezone('Indian/Maldives')->withoutOverlapping(60);
 
 // Brand followers get one email a day with what those brands put on sale (only when there is news)

@@ -56,7 +56,42 @@ class StockController extends BusinessController
             'item' => $row,
             'moves' => StockMove::query()->where('item_id', $row->getKey())->orderByDesc('date')->orderByDesc('id')->paginate(30),
             'hasOpening' => StockMove::query()->where('item_id', $row->getKey())->where('kind', 'opening')->exists(),
+            'listings' => \App\Business\Models\ItemListing::query()->with(['product', 'variant'])->where('item_id', $row->getKey())->get(),
+            'products' => \App\Models\Product::query()->where('seller_id', $this->shop()->id)->with('variants')->orderBy('id', 'desc')->limit(200)->get(),
         ]);
+    }
+
+    /** Link one of the shop's listings to this item: Business tools then sets its stock (part 10). */
+    public function link(Request $request, int $item): RedirectResponse
+    {
+        $this->settings();
+        $row = Item::query()->findOrFail($item);
+        $data = $request->validate([
+            'listing' => ['required', 'string', 'regex:/^(p|v):\d+$/'],
+            'units' => ['required', 'numeric', 'gt:0', 'max:999999'],
+        ]);
+        [$kind, $id] = explode(':', $data['listing']);
+        $variant = $kind === 'v' ? \App\Models\ProductVariant::query()->whereKey((int) $id)->whereHas('product', fn ($q) => $q->where('seller_id', $this->shop()->id))->first() : null;
+        $product = \App\Models\Product::query()->where('seller_id', $this->shop()->id)->find($variant ? $variant->product_id : (int) $id);
+        abort_if($product === null || ($kind === 'v' && $variant === null), 404);
+        if (! $row->tracks_stock) {
+            return back()->withErrors(['stock' => __(':item does not keep stock.', ['item' => $row->name])]);
+        }
+        if (\App\Business\Models\ItemListing::query()->where('product_id', $product->id)->where('product_variant_id', $variant?->id)->exists()) {
+            return back()->withErrors(['stock' => __('That listing already follows an item.')]);
+        }
+        \App\Business\Models\ItemListing::query()->create(['item_id' => $row->getKey(), 'product_id' => $product->id, 'product_variant_id' => $variant?->id, 'units' => \App\Business\Support\Num::toDecimal(\App\Business\Support\Num::toInt((string) $data['units'], \App\Business\Support\Num::QUANTITY), \App\Business\Support\Num::QUANTITY)]);
+        \App\Business\Jobs\SyncListingStock::dispatch($this->shop()->id, (int) $row->getKey())->afterCommit();
+
+        return back()->with('success', __('Linked: the listing\'s stock now follows this item.'));
+    }
+
+    public function unlink(int $item, int $listing): RedirectResponse
+    {
+        $this->settings();
+        \App\Business\Models\ItemListing::query()->where('item_id', $item)->findOrFail($listing)->delete();
+
+        return back()->with('success', __('Unlinked: the listing\'s stock is set on the stock page again.'));
     }
 
     public function edit(int $item): View

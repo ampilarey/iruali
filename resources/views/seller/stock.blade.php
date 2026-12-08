@@ -37,6 +37,11 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200 bg-white">
+                            @php
+                                // Listings that follow a Business tools stock item (part 10): set only there
+                                $bizLinked = \Illuminate\Support\Facades\DB::table('biz_item_listings')->where('shop_id', \App\Support\CurrentShop::get()->id)->get(['item_id', 'product_id', 'product_variant_id']);
+                                $bizItemFor = fn (int $productId, ?int $variantId = null) => $bizLinked->first(fn ($l) => (int) $l->product_id === $productId && ($l->product_variant_id === null ? $variantId === null : (int) $l->product_variant_id === $variantId))?->item_id;
+                            @endphp
                             @forelse($products as $product)
                                 @php $low = $product->isLowStock(); @endphp
                                 <tr class="{{ $low ? 'bg-red-50' : '' }}">
@@ -52,6 +57,9 @@
                                     <td class="px-4 py-3 text-end">
                                         @if($product->has_variants && ! $product->sharesStock())
                                             <span class="text-sm {{ $low ? 'font-semibold text-red-700' : 'text-gray-700' }}" title="{{ __('With variants, stock is the total of the variants below.') }}">{{ $product->stock_quantity }}</span>
+                                        @elseif($bizItem = $bizItemFor($product->id))
+                                            <span class="text-sm font-semibold text-gray-900" data-follows-item>{{ $product->stock_quantity }}</span>
+                                            <a href="{{ route('seller.business.items.show', $bizItem) }}" class="block text-xs text-primary-700 underline">{{ __('Set by Business tools stock') }}</a>
                                         @else
                                             <input type="hidden" name="original[products][{{ $product->id }}]" value="{{ old('original.products.'.$product->id, $product->stock_quantity) }}">
                                             <input type="number" name="products[{{ $product->id }}]" aria-label="{{ __('Stock of :name', ['name' => $product->name]) }}" value="{{ old('products.'.$product->id, $product->stock_quantity) }}" min="0" max="{{ $product->sharesStock() ? 99999999 : 999999 }}" dir="ltr"
@@ -74,6 +82,9 @@
                                                 @if($product->sharesStock())
                                                     {{-- Worked out from the product's stock: how many of this option it covers --}}
                                                     <span class="text-sm text-gray-700" data-option-covers>{{ __(':count can be sold (uses :amount each)', ['count' => $variant->stock_quantity, 'amount' => \App\Support\StockUnits::amount(max(1, (int) $variant->units), $product->stock_unit)]) }}</span>
+                                                @elseif($bizItem = $bizItemFor($product->id, $variant->id))
+                                                    <span class="text-sm font-semibold text-gray-900" data-follows-item>{{ $variant->stock_quantity }}</span>
+                                                    <a href="{{ route('seller.business.items.show', $bizItem) }}" class="block text-xs text-primary-700 underline">{{ __('Set by Business tools stock') }}</a>
                                                 @else
                                                 <input type="hidden" name="original[variants][{{ $variant->id }}]" value="{{ old('original.variants.'.$variant->id, $variant->stock_quantity) }}">
                                                 <input type="number" name="variants[{{ $variant->id }}]" aria-label="{{ __('Stock of :name', ['name' => $product->name.' '.$variant->displayNameWithKeys()]) }}" value="{{ old('variants.'.$variant->id, $variant->stock_quantity) }}" min="0" max="999999" dir="ltr"

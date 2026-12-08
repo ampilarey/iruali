@@ -239,6 +239,9 @@ class OrderService
 
             DB::commit();
 
+            // Linked listings: the shop's Business tools stock items follow (queued; never stops the order)
+            \App\Business\Listings\ListingFollower::orderPlaced($order);
+
             // Only now that the order is saved: what the checkout page applied and showed is used up
             Session::forget(['voucher_code', self::SESSION_GOODS_SHOWN, BookingFeeService::SESSION_SHOWN, PreorderConfirmService::SESSION_SHOWN]);
             if ($discounts['points']['points_redeemed'] > 0) {
@@ -756,6 +759,7 @@ class OrderService
             // A pre-order puts back only the units whose stock had arrived for it (the rest never existed)
             if ($item->product && $item->stockedQuantity() > 0) {
                 $this->restock($item->product, $item->product_variant_id, $item->stockedQuantity());
+                \App\Business\Listings\ListingFollower::putBack($item, $item->stockedQuantity(), 'cancel');
             }
         }
         // Units given back go first to pre-orders still waiting for the same products

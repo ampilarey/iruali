@@ -253,6 +253,7 @@ class ReturnService
                 foreach ($request->items()->with('orderItem.product')->get() as $line) {
                     if ($line->orderItem?->product) {
                         app(OrderService::class)->restock($line->orderItem->product, $line->orderItem->product_variant_id, $line->quantity);
+                        \App\Business\Listings\ListingFollower::putBack($line->orderItem, (int) $line->quantity, 'return:'.$line->id);
                     }
                 }
             }

@@ -2,7 +2,9 @@
 
 namespace App\Business\Services;
 
+use App\Business\Jobs\SyncListingStock;
 use App\Business\Models\Item;
+use App\Business\Models\ItemListing;
 use App\Business\Models\Location;
 use App\Business\Models\Setting;
 use App\Business\Models\StockLevel;
@@ -137,6 +139,14 @@ class StockLedger
 
         $shop = BusinessContext::requireShopId();
         DB::afterCommit(fn () => BusinessContext::for($shop, fn () => $this->lowStockAlert($item)));
+        // A linked listing follows the item (part 10); a failure there never undoes the move
+        if (ItemListing::query()->where('item_id', $item->getKey())->exists()) {
+            try {
+                SyncListingStock::dispatch($shop, (int) $item->getKey())->afterCommit();
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return $move;
     }

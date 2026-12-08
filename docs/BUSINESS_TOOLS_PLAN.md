@@ -90,6 +90,9 @@ Decision (owner, 2026-12-08): **inside iruali, as "Business tools".**
   takes shares too, and each trip can differ.
 - **The price the factory pays for fish varies** by trip, by fish and by boat. It is entered each
   time.
+- **Catch N Go's own rules (its owner, 2026-12-08):** when a trip loses money the boat owner carries
+  the loss, and the owner takes no cut before the shares: only the boat's shares. These are the
+  defaults for every shop; the other choices stay available for sellers who work differently.
 
 ## The features (what an admin can switch on)
 

@@ -160,17 +160,23 @@ class ProcessingTest extends TestCase
         return $out;
     }
 
-    public function test_an_input_whose_stock_value_is_below_zero_is_refused_and_nothing_moves(): void
+    /**
+     * The auditor's case: below zero, then stock coming back at a lower cost, used to leave the input
+     * worth less than nothing, and processing it made value from nothing. The ledger now values stock
+     * coming back from below zero at what came in, so the input is never below zero and a batch of it
+     * carries exactly its value. (ProcessingService still refuses an input that takes out less than
+     * nothing, should one ever appear.)
+     */
+    public function test_an_input_back_from_below_zero_is_never_worth_less_than_nothing_and_carries_its_value(): void
     {
         Setting::current()->forceFill(['allow_negative_stock' => true])->save();
         $this->processing->post(today(), [['item' => $this->tuna, 'quantity' => 150000]], [['item' => $this->loin, 'quantity' => 1000]]);
-        app(StockService::class)->adjust($this->tuna, 60000, 'Found', today(), 100000); // 60 kg at 10.00: 10 kg left, worth less than nothing
-        $this->assertLessThan(0, $this->value($this->tuna));
-        $before = $this->stock($this->tuna, $this->flakes);
+        app(StockService::class)->adjust($this->tuna, 60000, 'Found', today(), 100000); // 60 kg at 10.00: 10 kg left
+        $this->assertSame(10000, $this->value($this->tuna), 'The 10 kg left are worth what they came in at, 10.00 a kg');
 
-        $this->refused(fn () => $this->processing->post(today(), [['item' => $this->tuna, 'quantity' => 5000]], [['item' => $this->flakes, 'quantity' => 5000]]), 'Stock value was made from nothing.');
-        $this->assertSame($before, $this->stock($this->tuna, $this->flakes));
-        $this->assertSame(1, Batch::query()->count());
+        $this->processing->post(today(), [['item' => $this->tuna, 'quantity' => 5000]], [['item' => $this->flakes, 'quantity' => 5000]]);
+        $this->assertSame(5000, $this->value($this->tuna));
+        $this->assertSame(5000, $this->value($this->flakes), 'What went in is what came out, to the laari');
         $this->assertSame([], app(BooksCheck::class)->problems());
     }
 

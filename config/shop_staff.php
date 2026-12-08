@@ -133,7 +133,8 @@ return [
         'seller.business.setup', 'seller.business.setup.*',
         'seller.business.ask', 'seller.business.receipt',
         'seller.business.books.close', 'seller.business.books.accounts.store',
-        'seller.business.trips.settle', 'seller.business.trips.unsettle',
+        'seller.business.trips.settle',
+        'seller.business.items.below-zero', // whether stock may go below zero (part 3) 'seller.business.trips.unsettle',
     ],
 
     // An invitation link works for this many days

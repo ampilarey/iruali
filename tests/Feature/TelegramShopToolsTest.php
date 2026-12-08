@@ -143,6 +143,7 @@ class TelegramShopToolsTest extends TestCase
     public function test_trips_lists_open_trips_while_trips_is_readable(): void
     {
         \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'selling', 'state' => 'on', 'billing_from' => now()->toDateString()]); // a catch is sold on invoice
         \App\Business\Support\BusinessContext::for($this->shop, function () {
             \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
             app(\App\Business\Services\Books::class)->ensureAccounts();

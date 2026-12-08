@@ -372,10 +372,39 @@ For a vendor who lists items from online shops abroad and buys them once the cus
 
 ## Business tools: left for later
 
-Everything in docs/BUSINESS_TOOLS_BUILD.md is built. Smaller things noticed while building, for later:
+Left out by the plan (docs/BUSINESS_TOOLS_PLAN.md, "What is left out for now"):
 
-- **Online sales (part 10):** a return after the shop was paid becomes a payout deduction; Business
-  tools receives the units back but does not yet match the deduction against "owed by iruali".
-- **Telegram New trip:** everyone added from Telegram goes as crew (1 unit by the plan); a captain's
-  units are set on the website.
-- **Help:** one page per tool with a boat, a farm and a shop example; screenshots could be added.
+- Barcode scanning.
+- Several warehouses with transfers between islands (the tables allow places; a shop uses one).
+- Attendance and shift rosters.
+- Pension and tax on wages.
+- Bank feeds.
+- Price lists per customer.
+- Standing orders.
+- A public "trusted trader" score.
+- Reading supplier bills from a photo.
+
+Still open before Business tools is finished:
+
+- **Off-server backups (plan condition 1):** `iruali:ready` must pass on live with a disk off the
+  server before PR #304 (parts 2 to 13) is merged.
+- **Seller Terms:** docs/BUSINESS_TOOLS_TERMS_DRAFT.md is a draft for a lawyer or accountant to read;
+  the new version is then agreed as the existing terms are.
+- **The pilot's month (part 13 "Done when"):** the reviewer runs Catch N Go's whole month on the test
+  site and `business:check` passes. A test runs the same month through the code.
+
+Smaller things for later:
+
+- **Online sales (part 10):** a refund without a restock, a dispute refund, the shop's delivery charge
+  and unlinked lines in the same order are not matched against "owed by iruali", so a payout can
+  differ from the books by those. A cancel while stock is read-only leaves the sale and its cost
+  booked and the item short until the nightly check is read.
+- **Telegram:** a chat linked to two shops enters for the shop whose feature is on and whose role
+  allows it (no "which shop?" step); new items are made on the website only; New trip adds everyone
+  as crew (a captain's units are set on the website); Settle does not yet re-check that the figures
+  shown are still the figures settled (the website does).
+- **Drafts:** purchases and invoices can be saved as drafts; payments, expenses and batches are short
+  forms posted when saved, and the trip's "If you settle now" is the settlement's draft.
+- **Linking listings:** the item page lists the shop's 200 newest products; a search box would help
+  a shop with more.
+- **Help:** screenshots could be added to the help pages.

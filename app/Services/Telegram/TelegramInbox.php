@@ -253,7 +253,7 @@ class TelegramInbox
         } elseif (preg_match('/^\/(myorders|track)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($customer = app(CustomerTools::class)->customer($chatId)) !== null) {
             // A customer's own orders, in the chat they connected
             $say($m[1] === 'track' ? app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')) : app(CustomerTools::class)->orders($customer));
-        } elseif (preg_match('/^\/(bought|sold|paidworker|paid|gotpaid|expense|count)(?:@\w+)?$/', $text, $m) && ($chat['type'] ?? '') === 'private'
+        } elseif (preg_match('/^\/(bought|sold|paidworker|paid|gotpaid|expense|count|newtrip|tripexpense|catch|settle|processed)(?:@\w+)?$/', $text, $m) && ($chat['type'] ?? '') === 'private'
             && ($cards = app(BusinessFlows::class)->start($m[1], $chatId, (string) ($message['from']['id'] ?? $chatId), TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
             // A guided Business tools entry, in a person's own chat only
             foreach ($cards as $card) {

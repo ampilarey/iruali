@@ -255,4 +255,78 @@ class TelegramFlowsTest extends TestCase
         $this->assertArrayNotHasKey('item', (array) TelegramFlow::query()->where('chat_id', '500')->first()->data);
         $this->assertArrayNotHasKey('category', (array) TelegramFlow::query()->where('chat_id', '502')->first()->data);
     }
+
+    public function test_a_trip_from_new_trip_to_settle_on_telegram(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        [$boat, $hassan, $ali] = $this->in(fn () => [
+            \App\Business\Models\Asset::query()->create(['name' => 'Hiyala', 'kind' => 'boat', 'share_plan' => ['asset' => 2, 'captain' => 2, 'crew' => 1]]),
+            Party::query()->create(['name' => 'Hassan', 'is_worker' => true]),
+            Party::query()->create(['name' => 'Ali', 'is_worker' => true]),
+        ]);
+        $this->says('⛵ New trip', '500');
+        $this->press('bf:as'.$boat->id, '500');
+        $this->press('bf:w'.$hassan->id, '500');
+        $this->press('bf:w'.$ali->id, '500');
+        $this->press('bf:w'.$ali->id, '500'); // pressed again: not going
+        $this->press('bf:w'.$ali->id, '500');
+        $this->assertStringContainsString('Going: Ali, Hassan', $this->lastText('500'));
+        $this->press('bf:done', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: trip 15 Mar with Hiyala', $this->lastText('500'));
+        $trip = $this->in(fn () => \App\Business\Models\Trip::query()->with('members')->sole());
+        $this->assertCount(3, $trip->members);
+
+        $cash = $this->in(fn () => app(Books::class)->account('cash')->id);
+        $this->says('⛽ Trip expense', '500');
+        $this->press('bf:t'.$trip->id, '500');
+        $this->press('bf:k'.$this->in(fn () => app(Books::class)->account('expense.fuel')->id), '500');
+        $this->says('400', '500');
+        $this->press('bf:a'.$cash, '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: Fuel MVR 400.00 for 15 Mar.', $this->lastText('500'));
+
+        $this->says('🐟 Catch', '500');
+        $this->press('bf:t'.$trip->id, '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('100', '500');
+        $this->says('20', '500');
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: 100 kg of Block ice from 15 Mar.', $this->lastText('500'));
+
+        $this->says('🤝 Settle', '500');
+        $this->press('bf:t'.$trip->id, '500');
+        $this->assertStringContainsString('profit MVR 1,600.00', $this->lastText('500'));
+        $this->assertStringContainsString('• Hassan (1): MVR 400.00', $this->lastText('500'));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Settled: 15 Mar, profit MVR 1,600.00', $this->lastText('500'));
+        $this->assertSame('settled', $trip->refresh()->status);
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
+    }
+
+    public function test_settle_is_the_owners_and_processed_on_telegram(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'processing', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $accountant = User::factory()->create();
+        (new ShopStaff)->forceFill(['shop_id' => $this->shop->id, 'user_id' => $accountant->id, 'role' => 'accountant', 'invited_by' => $this->shop->id])->save();
+        $this->link($accountant, TelegramLink::SHOP_STAFF, '603');
+        $this->says('/settle', '603');
+        $this->assertStringContainsString('Your role in the shop cannot do this', $this->lastText('603'));
+
+        $loin = $this->in(fn () => Item::query()->create(['name' => 'Ice chips', 'unit' => 'kg', 'kind' => 'goods']));
+        $this->says('🏭 Processed', '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('10', '500');
+        $this->press('bf:o'.$loin->id, '500');
+        $this->says('8', '500');
+        $this->assertStringContainsString("In: Block ice 10 kg\nOut: Ice chips 8 kg", $this->lastText('500'));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('80% yield', $this->lastText('500'));
+        $this->in(function () use ($loin) {
+            $this->assertSame(8000, Num::toInt((string) $loin->refresh()->stock_qty, Num::QUANTITY));
+            $this->assertSame(1500, Num::toInt((string) $loin->stock_value, Num::MONEY)); // 10 kg of 1.50
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
 }

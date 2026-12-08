@@ -4,15 +4,18 @@ namespace App\Services\Telegram;
 
 use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Account;
+use App\Business\Models\Asset;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\Setting;
+use App\Business\Models\Trip;
 use App\Business\Services\Books;
 use App\Business\Services\BooksException;
 use App\Business\Services\DocService;
 use App\Business\Services\MoneyService;
 use App\Business\Services\PaymentService;
 use App\Business\Services\StockService;
+use App\Business\Services\TripService;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
 use App\Models\TelegramFlow;
@@ -45,9 +48,18 @@ class BusinessFlows
         'expense' => ['money', 'seller.business.expenses.store', ['category', 'amount', 'account', 'photo', 'confirm']],
         'count' => ['stock', 'seller.business.items.adjust', ['item', 'counted', 'confirm']],
         'paidworker' => ['staff', 'seller.business.workers.pay', ['party', 'amount', 'account', 'confirm']],
+        'newtrip' => ['trips', 'seller.business.trips.store', ['asset', 'crew', 'confirm']],
+        'tripexpense' => ['trips', 'seller.business.trips.expenses', ['trip', 'category', 'amount', 'account', 'confirm']],
+        'catch' => ['trips', 'seller.business.trips.outputs', ['trip', 'item', 'quantity', 'price', 'confirm']],
+        'settle' => ['trips', 'seller.business.trips.settle', ['trip', 'confirm']],
+        'processed' => ['processing', 'seller.business.batches.store', ['item', 'quantity', 'outitem', 'outqty', 'confirm']],
     ];
 
-    public const NAMES = ['bought' => 'Bought', 'sold' => 'Sold', 'paid' => 'Paid a supplier', 'gotpaid' => 'Got paid', 'expense' => 'Expense', 'count' => 'Count', 'paidworker' => 'Paid a worker'];
+    /** Flows whose item must keep stock */
+    public const STOCK_ITEMS = ['count', 'catch', 'processed'];
+
+    public const NAMES = ['bought' => 'Bought', 'sold' => 'Sold', 'paid' => 'Paid a supplier', 'gotpaid' => 'Got paid', 'expense' => 'Expense', 'count' => 'Count', 'paidworker' => 'Paid a worker',
+        'newtrip' => 'New trip', 'tripexpense' => 'Trip expense', 'catch' => 'Catch', 'settle' => 'Settle', 'processed' => 'Processed'];
 
     public function __construct(protected TelegramActions $actions, protected Telegram $telegram) {}
 
@@ -244,7 +256,7 @@ class BusinessFlows
                 if ($text === null || $text === '') {
                     return 'Pick an item, or type its name. Example: Block ice';
                 }
-                $matches = Item::query()->active()->where('name', 'like', '%'.$text.'%')->when($flow->flow === 'count', fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(6)->get();
+                $matches = Item::query()->active()->where('name', 'like', '%'.$text.'%')->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(6)->get();
                 if ($matches->count() > 1) {
                     return [['text' => 'Which one?', 'buttons' => array_merge(array_map(fn ($i) => [['text' => Str::limit($i->name.' ('.$i->unit.')', 40), 'data' => 'bf:i'.$i->id]], $matches->all()), [$this->cancelRow()])]];
                 }
@@ -252,7 +264,7 @@ class BusinessFlows
                     $data['item'] = $matches->first()->getKey();
                     break;
                 }
-                if ($flow->flow === 'count') {
+                if (in_array($flow->flow, self::STOCK_ITEMS, true)) {
                     return 'No stock item by that name. Example: Block ice';
                 }
                 $data['item'] = null;
@@ -317,6 +329,63 @@ class BusinessFlows
 
                 return 'Send the receipt as a photo, or press Skip.';
 
+            case 'asset':
+                $asset = $press !== null && str_starts_with($press, 'as') ? Asset::query()->active()->find((int) substr($press, 2)) : null;
+                if ($asset === null && $text !== null && $text !== '') {
+                    $asset = Asset::query()->active()->where('name', 'like', '%'.$text.'%')->first();
+                }
+                if ($asset === null) {
+                    return 'Pick the boat (or field) from the buttons.';
+                }
+                $data['asset'] = $asset->getKey();
+                break;
+
+            case 'crew':
+                // Each press adds or takes away one person; "Done" goes on
+                if ($press !== null && str_starts_with($press, 'w') && Party::query()->where('is_worker', true)->whereKey((int) substr($press, 1))->exists()) {
+                    $id = (int) substr($press, 1);
+                    $crew = array_map('intval', (array) ($data['crew'] ?? []));
+                    $data['crew'] = in_array($id, $crew, true) ? array_values(array_diff($crew, [$id])) : array_values(array_merge($crew, [$id]));
+                    $flow->data = $data;
+                    $flow->save();
+
+                    return [$this->question($flow)];
+                }
+                if ($press !== 'done') {
+                    return 'Press the names of those who went, then Done.';
+                }
+                break;
+
+            case 'trip':
+                $trip = $press !== null && str_starts_with($press, 't') ? Trip::query()->where('status', 'open')->find((int) substr($press, 1)) : null;
+                if ($trip === null && $text !== null && $text !== '') {
+                    $trip = Trip::query()->where('status', 'open')->where('name', 'like', '%'.$text.'%')->latest('id')->first();
+                }
+                if ($trip === null) {
+                    return 'Pick an open trip from the buttons.';
+                }
+                $data['trip'] = $trip->getKey();
+                break;
+
+            case 'outitem':
+                $item = $press !== null && str_starts_with($press, 'o') ? Item::query()->where('tracks_stock', true)->find((int) substr($press, 1)) : null;
+                if ($item === null && $text !== null && $text !== '') {
+                    $item = Item::query()->active()->where('tracks_stock', true)->where('name', 'like', '%'.$text.'%')->first();
+                }
+                if ($item === null) {
+                    return 'Pick what came out from the buttons. Example: Tuna loin';
+                }
+                $data['outitem'] = $item->getKey();
+                break;
+
+            case 'outqty':
+                $value = $this->number($text, Num::QUANTITY);
+                if ($value === null || $value <= 0) {
+                    return 'Type the quantity as a number. Example: 12.5';
+                }
+                $data['outqty'] = $value;
+                break;
+
             default:
                 return 'Press Confirm to save it, or Cancel.';
         }
@@ -335,7 +404,12 @@ class BusinessFlows
             $supplierSide = in_array($flow->flow, ['bought', 'paid'], true);
             $text = match ($flow->step) {
                 'party' => $flow->flow === 'paidworker' ? 'Which worker? Pick one, or type a name.' : ($supplierSide ? 'Which supplier? Pick one, or type a name.' : 'Which customer? Pick one, or type a name.'),
-                'item' => $flow->flow === 'count' ? 'Which item did you count? Pick one, or type its name.' : 'What? Pick an item, or type what it was.',
+                'item' => match ($flow->flow) {
+                    'count' => 'Which item did you count? Pick one, or type its name.',
+                    'catch' => 'What came back? Pick the item.',
+                    'processed' => 'What went in? Pick the item.',
+                    default => 'What? Pick an item, or type what it was.',
+                },
                 'category' => 'What was it spent on?',
                 'quantity' => 'How much'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? Type a number, like 12.5',
                 'counted' => 'How much is really there'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? The books say '.$this->booksSay($data).'.',
@@ -344,6 +418,11 @@ class BusinessFlows
                 'paid' => 'Paid now, or owed?',
                 'account' => $flow->flow === 'gotpaid' ? 'Paid into which account?' : 'Paid from which account?',
                 'photo' => 'Send a photo of the receipt, or press Skip.',
+                'asset' => 'Which boat (or field)?',
+                'crew' => 'Who went? Press each name, then Done.'.(($data['crew'] ?? []) !== [] ? ' Going: '.Party::query()->whereIn('id', (array) $data['crew'])->orderBy('name')->pluck('name')->implode(', ').'.' : ''),
+                'trip' => 'Which trip?',
+                'outitem' => 'What came out?',
+                'outqty' => 'How much came out'.(($o = Item::query()->find($data['outitem'] ?? 0)) ? ' ('.$o->unit.')' : '').'?',
                 default => $this->summary($flow),
             };
 
@@ -356,7 +435,7 @@ class BusinessFlows
                     $buttons[] = [['text' => 'Cash sale (no customer)', 'data' => 'bf:cash']];
                 }
             } elseif ($flow->step === 'item') {
-                $items = Item::query()->active()->when($flow->flow === 'count', fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(8)->get();
+                $items = Item::query()->active()->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(8)->get();
                 foreach ($items->chunk(2) as $pair) {
                     $buttons[] = $pair->map(fn (Item $i) => ['text' => Str::limit($i->name, 28), 'data' => 'bf:i'.$i->id])->values()->all();
                 }
@@ -375,6 +454,24 @@ class BusinessFlows
                 $isCashSale = $flow->flow === 'sold' && ($data['party'] ?? null) === null && ! isset($data['new_party']);
                 if ($flow->step === 'paid' && ! $isCashSale) {
                     $buttons[] = [['text' => $flow->flow === 'bought' ? 'Owe it (pay later)' : 'They owe it (pay later)', 'data' => 'bf:owe']];
+                }
+            } elseif ($flow->step === 'asset') {
+                foreach (Asset::query()->active()->orderBy('name')->limit(8)->get()->chunk(2) as $pair) {
+                    $buttons[] = $pair->map(fn (Asset $a) => ['text' => Str::limit($a->name, 28), 'data' => 'bf:as'.$a->id])->values()->all();
+                }
+            } elseif ($flow->step === 'crew') {
+                $going = array_map('intval', (array) ($data['crew'] ?? []));
+                foreach (Party::query()->active()->where('is_worker', true)->orderBy('name')->limit(12)->get()->chunk(2) as $pair) {
+                    $buttons[] = $pair->map(fn (Party $p) => ['text' => (in_array((int) $p->id, $going, true) ? '✅ ' : '').Str::limit($p->name, 24), 'data' => 'bf:w'.$p->id])->values()->all();
+                }
+                $buttons[] = [['text' => 'Done', 'data' => 'bf:done']];
+            } elseif ($flow->step === 'trip') {
+                foreach (Trip::query()->with('asset')->where('status', 'open')->latest('started_on')->limit(6)->get() as $trip) {
+                    $buttons[] = [['text' => Str::limit($trip->name.' · '.$trip->asset?->name, 40), 'data' => 'bf:t'.$trip->id]];
+                }
+            } elseif ($flow->step === 'outitem') {
+                foreach (Item::query()->active()->where('tracks_stock', true)->whereKeyNot($data['item'] ?? 0)->orderBy('name')->limit(8)->get()->chunk(2) as $pair) {
+                    $buttons[] = $pair->map(fn (Item $i) => ['text' => Str::limit($i->name, 28), 'data' => 'bf:o'.$i->id])->values()->all();
                 }
             } elseif ($flow->step === 'photo') {
                 $buttons[] = [['text' => 'Skip', 'data' => 'bf:skip']];
@@ -404,8 +501,31 @@ class BusinessFlows
         } elseif (in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
             $lines[] = ($flow->flow === 'gotpaid' ? 'From: ' : 'To: ').$party;
             $lines[] = 'Amount: '.Money::format(((int) $data['amount']) / 100).' · '.$account;
-        } elseif ($flow->flow === 'expense') {
-            $lines[] = (string) Account::query()->find($data['category'] ?? 0)?->name.': '.Money::format(((int) $data['amount']) / 100).' from '.$account.(isset($data['photo']) ? ' · with the receipt' : '');
+        } elseif ($flow->flow === 'expense' || $flow->flow === 'tripexpense') {
+            $lines[] = ($flow->flow === 'tripexpense' ? 'Trip: '.Trip::query()->find($data['trip'] ?? 0)?->name."\n" : '').(string) Account::query()->find($data['category'] ?? 0)?->name.': '.Money::format(((int) $data['amount']) / 100).' from '.$account.(isset($data['photo']) ? ' · with the receipt' : '');
+        } elseif ($flow->flow === 'newtrip') {
+            $lines[] = (string) Asset::query()->find($data['asset'] ?? 0)?->name.', '.today()->format('j M');
+            $lines[] = 'Going: '.(($data['crew'] ?? []) === [] ? 'no one yet (add them on the website)' : Party::query()->whereIn('id', (array) $data['crew'])->orderBy('name')->pluck('name')->implode(', '));
+        } elseif ($flow->flow === 'catch') {
+            $lines[] = 'Trip: '.Trip::query()->find($data['trip'] ?? 0)?->name;
+            $lines[] = $what.': '.Num::plain((int) $data['quantity'], Num::QUANTITY).' '.$item?->unit.' × '.Money::format(((int) $data['price']) / 100).' = '.Money::format(Num::lineTotal((int) $data['price'], (int) $data['quantity']) / 100).', into your stock';
+        } elseif ($flow->flow === 'settle') {
+            $trip = Trip::query()->find($data['trip'] ?? 0);
+            if ($trip !== null) {
+                $f = app(TripService::class)->figures($trip);
+                $lines[] = $trip->name.': income '.Money::format($f['income'] / 100).', expenses '.Money::format(($f['expenses'] + $f['carried_in']) / 100).', profit '.Money::format($f['profit'] / 100);
+                if ($f['owner_cut'] > 0) {
+                    $lines[] = 'Owner\'s cut: '.Money::format($f['owner_cut'] / 100);
+                }
+                foreach ($trip->members()->with('party')->get() as $member) {
+                    $lines[] = '• '.($member->party_id !== null ? $member->party->name : $trip->asset?->name).' ('.(float) $member->units.'): '.Money::format(($f['shares'][$member->id] ?? 0) / 100);
+                }
+                $lines[] = $f['profit'] < 0 ? ($trip->loss_rule === 'carry' ? 'A loss: carried into the next trip.' : 'A loss: the owner carries it.') : 'It cannot be changed after this.';
+            }
+        } elseif ($flow->flow === 'processed') {
+            $out = Item::query()->find($data['outitem'] ?? 0);
+            $lines[] = 'In: '.$what.' '.Num::plain((int) $data['quantity'], Num::QUANTITY).' '.$item?->unit;
+            $lines[] = 'Out: '.$out?->name.' '.Num::plain((int) $data['outqty'], Num::QUANTITY).' '.$out?->unit;
         } else {
             $lines[] = $what.': counted '.Num::plain((int) $data['counted'], Num::QUANTITY).' '.$item?->unit.' (the books say '.$this->booksSay($data).')';
         }
@@ -475,6 +595,34 @@ class BusinessFlows
                 $owed = app(\App\Business\Services\WorkerService::class)->wagesOwed($worker);
 
                 return 'Saved: '.Money::format(((int) $data['amount']) / 100).' paid to '.$worker->name.'. '.($owed < 0 ? 'Advance they owe back: '.Money::format(-$owed / 100).'.' : 'Wages still owed: '.Money::format($owed / 100).'.');
+            case 'newtrip':
+                $asset = Asset::query()->findOrFail($data['asset']);
+                $crew = array_fill_keys(array_map('intval', (array) ($data['crew'] ?? [])), 'crew');
+                $trip = app(TripService::class)->start($asset, today()->format('j M'), today(), $crew, null, null, $actor);
+
+                return 'Saved: trip '.$trip->name.' with '.$asset->name.'. Add expenses and the catch as you go. '.route('seller.business.trips.show', $trip);
+            case 'tripexpense':
+                $trip = Trip::query()->findOrFail($data['trip']);
+                $category = Account::query()->where('type', 'expense')->findOrFail($data['category']);
+                app(TripService::class)->expense($trip, $category, (int) $data['amount'], today(), $account, null, 'Telegram', $actor);
+
+                return 'Saved: '.$category->name.' '.Money::format(((int) $data['amount']) / 100).' for '.$trip->name.'.';
+            case 'catch':
+                $trip = Trip::query()->findOrFail($data['trip']);
+                $item = Item::query()->findOrFail($data['item']);
+                app(TripService::class)->output($trip, $item, '', (int) $data['quantity'], (int) $data['price'], 'stock', null, $actor);
+
+                return 'Saved: '.Num::plain((int) $data['quantity'], Num::QUANTITY).' '.$item->unit.' of '.$item->name.' from '.$trip->name.'.';
+            case 'settle':
+                $trip = app(TripService::class)->settle(Trip::query()->findOrFail($data['trip']), $actor);
+
+                return 'Settled: '.$trip->name.', profit '.Money::format(((float) $trip->profit)).'. The shares are owed to the crew. Sheet: '.route('seller.business.trips.sheet', $trip);
+            case 'processed':
+                $in = Item::query()->findOrFail($data['item']);
+                $out = Item::query()->findOrFail($data['outitem']);
+                $batch = app(\App\Business\Services\ProcessingService::class)->post(today(), [['item' => $in, 'quantity' => (int) $data['quantity']]], [['item' => $out, 'quantity' => (int) $data['outqty']]], [], 'weight', 'Telegram', $actor);
+
+                return 'Saved: batch #'.$batch->getKey().', '.(\App\Business\Services\ProcessingService::yield($batch->load('lines')) ?? 0).'% yield.';
             case 'expense':
                 $category = Account::query()->where('type', 'expense')->findOrFail($data['category']);
                 $receipt = isset($data['photo']) ? $this->download((string) $data['photo']) : null;

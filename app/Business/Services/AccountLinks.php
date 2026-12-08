@@ -34,9 +34,11 @@ class AccountLinks
     }
 
     /**
-     * Everything about this account in every shop that linked it.
+     * Everything about this account in every shop that linked it. Their pay (wages below zero: an
+     * advance they owe back) shows while they are a worker, and after that while anything is owed
+     * either way, archived or not ("pay").
      *
-     * @return list<array{shop: User, party: Party, balance: int, wages: int, shares: int, docs: \Illuminate\Support\Collection<int, Doc>, statement: string}>
+     * @return list<array{shop: User, party: Party, balance: int, wages: int, shares: int, pay: bool, docs: \Illuminate\Support\Collection<int, Doc>, statement: string}>
      */
     public function overview(User $user): array
     {
@@ -48,13 +50,16 @@ class AccountLinks
             }
             $out[] = BusinessContext::for($shop, function () use ($shop, $row) {
                 $party = Party::query()->findOrFail($row['party_id']);
+                $wages = -$this->books->partyBalanceIn('wages_owed', $party);
+                $shares = -$this->books->partyBalanceIn('shares_owed', $party);
 
                 return [
                     'shop' => $shop,
                     'party' => $party,
                     'balance' => $this->books->partyBalance($party),
-                    'wages' => $party->is_worker ? -$this->books->partyBalanceIn('wages_owed', $party) : 0,
-                    'shares' => $party->is_worker ? -$this->books->partyBalanceIn('shares_owed', $party) : 0,
+                    'wages' => $wages,
+                    'shares' => $shares,
+                    'pay' => $party->is_worker || $wages !== 0 || $shares !== 0,
                     'docs' => Doc::query()->where('kind', 'sale')->where('party_id', $party->getKey())->where('status', 'posted')->latest('date')->limit(20)->get(),
                     'statement' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(2), ['shop' => $shop->getKey(), 'party' => $party->getKey(), 'from' => now()->startOfYear()->toDateString(), 'to' => now()->toDateString()]),
                 ];
@@ -93,8 +98,8 @@ class AccountLinks
         $lines = ['Your pay and bills:'];
         foreach ($rows as $row) {
             $parts = [];
-            if ($row['party']->is_worker) {
-                $parts[] = 'wages owed '.\App\Support\Money::format($row['wages'] / 100);
+            if ($row['pay']) {
+                $parts[] = $row['wages'] < 0 ? 'advance you owe back '.\App\Support\Money::format(-$row['wages'] / 100) : 'wages owed '.\App\Support\Money::format($row['wages'] / 100);
                 $parts[] = 'shares owed '.\App\Support\Money::format($row['shares'] / 100);
             }
             if ($row['party']->is_customer && $row['balance'] > 0) {

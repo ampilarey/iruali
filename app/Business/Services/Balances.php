@@ -7,7 +7,11 @@ use App\Business\Models\EntryLine;
 use App\Business\Models\Party;
 use Illuminate\Support\Collection;
 
-/** Who the shop owes and who owes the shop, with how late (pages and Telegram share these). */
+/**
+ * Who the shop owes and who owes the shop, with how late (pages and Telegram share these). Only the
+ * account that matters counts: what is owed to suppliers, or owed by customers; a person who is also
+ * a worker or on the other side of trade is not netted off.
+ */
 class Balances
 {
     public function __construct(protected Books $books) {}
@@ -15,7 +19,7 @@ class Balances
     /**
      * Suppliers the shop owes (part 4), the most overdue first.
      *
-     * @return Collection<int, array{party: Party, owed: int, late: int, open: int<0, max>}>
+     * @return Collection<int, array{party: Party, owed: int, late: int, open: int}>
      */
     public function owedToSuppliers(): Collection
     {
@@ -23,24 +27,60 @@ class Balances
     }
 
     /**
+     * Suppliers holding credit (paid more than they billed): what I owe less these equals the books.
+     *
+     * @return Collection<int, array{party: Party, credit: int}>
+     */
+    public function supplierCredits(): Collection
+    {
+        return $this->credits('payable', 1);
+    }
+
+    /**
+     * Customers holding credit (paid more than they were billed).
+     *
+     * @return Collection<int, array{party: Party, credit: int}>
+     */
+    public function customerCredits(): Collection
+    {
+        return $this->credits('receivable', -1);
+    }
+
+    /** @return Collection<int, array{party: Party, credit: int}> */
+    protected function credits(string $account, int $sign): Collection
+    {
+        return $this->people()
+            ->map(fn (Party $party) => ['party' => $party, 'credit' => $sign * $this->books->partyBalanceIn($account, $party)])
+            ->where('credit', '>', 0)->values();
+    }
+
+    /** @return Collection<int, Party> */
+    protected function people(): Collection
+    {
+        return Party::query()->whereIn('id', EntryLine::query()->whereNotNull('party_id')->select('party_id'))->get();
+    }
+
+    /**
      * Customers who owe the shop (part 5), the most overdue first.
      *
-     * @return Collection<int, array{party: Party, owed: int, late: int, open: int<0, max>}>
+     * @return Collection<int, array{party: Party, owed: int, late: int, open: int}>
      */
     public function owedByCustomers(): Collection
     {
         return $this->list('sale', 1);
     }
 
-    /** @return Collection<int, array{party: Party, owed: int, late: int, open: int<0, max>}> */
+    /** @return Collection<int, array{party: Party, owed: int, late: int, open: int}> */
     protected function list(string $kind, int $sign): Collection
     {
         $open = Doc::query()->where('kind', $kind)->where('status', 'posted')->whereColumn('paid', '<', 'total')->get()->groupBy('party_id');
 
-        return Party::query()->whereIn('id', EntryLine::query()->whereNotNull('party_id')->select('party_id'))->get()
+        $account = $kind === 'purchase' ? 'payable' : 'receivable';
+
+        return $this->people()
             ->map(fn (Party $party) => [
                 'party' => $party,
-                'owed' => $sign * $this->books->partyBalance($party),
+                'owed' => $sign * $this->books->partyBalanceIn($account, $party),
                 'late' => (int) ($open->get($party->getKey())?->max(fn (Doc $doc) => $doc->daysLate()) ?? 0),
                 'open' => (int) ($open->get($party->getKey())?->count() ?? 0),
             ])
@@ -52,7 +92,7 @@ class Balances
     /**
      * A person with open documents, or one of the right sort (an opening balance has no document).
      *
-     * @param  array{party: Party, owed: int, late: int, open: int<0, max>}  $row
+     * @param  array{party: Party, owed: int, late: int, open: int}  $row
      */
     protected function keeps(array $row, string $kind): bool
     {

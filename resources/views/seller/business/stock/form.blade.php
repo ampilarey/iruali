@@ -41,7 +41,11 @@
             <div class="flex flex-wrap gap-2">
                 <label class="flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm"><input type="checkbox" name="tracks_stock" value="1" @checked(old('tracks_stock', $item->tracks_stock)) @disabled($locked) class="h-5 w-5 rounded border-gray-300">{{ __('Keep count of its stock') }}</label>
                 @if($locked)<input type="hidden" name="tracks_stock" value="1">@endif
-                <label class="flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm"><input type="checkbox" name="gst_applies" value="1" @checked(old('gst_applies', $item->gst_applies)) class="h-5 w-5 rounded border-gray-300">{{ __('GST applies') }}</label>
+                @if(($gst ?? 0) > 0)
+                    <label class="flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm"><input type="checkbox" name="gst_applies" value="1" @checked(session()->hasOldInput() ? old('gst_applies') : $item->gst_applies) class="h-5 w-5 rounded border-gray-300">{{ __('GST applies') }}</label>
+                @elseif($item->gst_applies)
+                    <input type="hidden" name="gst_applies" value="1">{{-- not registered for GST: kept as it is for when the shop is --}}
+                @endif
             </div>
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save') }}</button>

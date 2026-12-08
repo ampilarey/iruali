@@ -12,6 +12,14 @@
         <section class="rounded-lg bg-white p-4 shadow sm:p-6">
             <p class="text-xs text-gray-500">{{ __('You owe suppliers') }}</p>
             <p class="text-2xl font-bold text-gray-900" data-owe-total="{{ $total }}">{{ $money($total) }}</p>
+            @if($credits->isNotEmpty())
+                <p class="mt-2 text-sm text-gray-600" data-owe-credit="{{ $credits->sum('credit') }}">{{ __('Paid ahead (credit with suppliers): :amount', ['amount' => $money($credits->sum('credit'))]) }}</p>
+                <ul class="mt-1 text-xs text-gray-500">
+                    @foreach($credits as $credit)
+                        <li>{{ $credit['party']->name }}: {{ $money($credit['credit']) }}</li>
+                    @endforeach
+                </ul>
+            @endif
         </section>
         <section class="rounded-lg bg-white shadow">
             <ul class="divide-y divide-gray-100">

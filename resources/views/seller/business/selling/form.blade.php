@@ -24,20 +24,20 @@
 
             <section class="space-y-3 rounded-lg bg-white p-4 shadow sm:p-6" data-lines>
                 <h2 class="text-base font-semibold text-gray-900">{{ __('What you sold') }}</h2>
-                <p class="text-sm text-gray-600">{{ __('Prices before GST. Leave the price empty to use the item\'s sale price. Leave a row empty to skip it.') }}</p>
+                <p class="text-sm text-gray-600">@if($gst > 0){{ __('Prices before GST. Leave the price empty to use the item\'s sale price. Leave a row empty to skip it.') }}@else{{ __('Leave the price empty to use the item\'s sale price. Leave a row empty to skip it.') }}@endif</p>
                 @for($i = 0; $i < $rows; $i++)
                     <fieldset class="grid grid-cols-2 gap-2 border-t border-gray-100 pt-3 sm:grid-cols-6" data-line="{{ $i }}">
                         <legend class="sr-only">{{ __('Line :n', ['n' => $i + 1]) }}</legend>
                         <div class="col-span-2 sm:col-span-3"><label for="l{{ $i }}-item" class="block text-xs font-medium text-gray-600">{{ __('Item') }}</label>
                             <select id="l{{ $i }}-item" name="lines[{{ $i }}][item_id]" class="{{ $field }}">
                                 <option value="">{{ __('Something else (describe it)') }}</option>
-                                @foreach($items as $item)<option value="{{ $item->id }}" @selected((int) old("lines.$i.item_id") === $item->id)>{{ $item->name }} ({{ $item->unit }})@if($item->sale_price !== null) · {{ \App\Support\Money::format((float) $item->sale_price) }}@endif</option>@endforeach
+                                @foreach($items as $item)<option value="{{ $item->id }}" data-gst="{{ $item->gst_applies ? 1 : 0 }}" @selected((int) old("lines.$i.item_id") === $item->id)>{{ $item->name }} ({{ $item->unit }})@if($item->sale_price !== null) · {{ \App\Support\Money::format((float) $item->sale_price) }}@endif</option>@endforeach
                             </select></div>
                         <div class="col-span-2 sm:col-span-3"><label for="l{{ $i }}-desc" class="block text-xs font-medium text-gray-600">{{ __('Description (optional for an item)') }}</label><input id="l{{ $i }}-desc" name="lines[{{ $i }}][description]" maxlength="200" value="{{ old("lines.$i.description") }}" class="{{ $field }}"></div>
                         <div class="sm:col-span-2"><label for="l{{ $i }}-qty" class="block text-xs font-medium text-gray-600">{{ __('Quantity') }}</label><input id="l{{ $i }}-qty" name="lines[{{ $i }}][quantity]" type="number" min="0.001" step="0.001" inputmode="decimal" value="{{ old("lines.$i.quantity") }}" class="{{ $field }}"></div>
                         <div class="sm:col-span-2"><label for="l{{ $i }}-price" class="block text-xs font-medium text-gray-600">{{ __('Price each (MVR, optional for an item)') }}</label><input id="l{{ $i }}-price" name="lines[{{ $i }}][unit_price]" type="number" min="0" step="0.01" inputmode="decimal" value="{{ old("lines.$i.unit_price") }}" class="{{ $field }}"></div>
                         @if($gst > 0)
-                            <label class="col-span-2 flex min-h-11 items-center gap-2 text-sm text-gray-700 sm:col-span-2 sm:mt-5"><input type="checkbox" name="lines[{{ $i }}][gst]" value="1" @checked(old("lines.$i.gst", true)) class="h-5 w-5 rounded border-gray-300"> {{ __('GST :rate%', ['rate' => $gst / 100]) }}</label>
+                            <label class="col-span-2 flex min-h-11 items-center gap-2 text-sm text-gray-700 sm:col-span-2 sm:mt-5"><input type="checkbox" name="lines[{{ $i }}][gst]" value="1" @checked(old("lines.$i.item_id") || old("lines.$i.description") ? (bool) old("lines.$i.gst") : true) data-gst-box class="h-5 w-5 rounded border-gray-300"> {{ __('GST :rate%', ['rate' => $gst / 100]) }}</label>
                         @endif
                     </fieldset>
                 @endfor
@@ -61,4 +61,16 @@
         </form>
     </div>
 </div>
+@if($gst > 0)
+<script @nonce>
+    document.querySelectorAll('[data-line]').forEach(function (row) {
+        var select = row.querySelector('select'), box = row.querySelector('[data-gst-box]');
+        if (!select || !box) return;
+        select.addEventListener('change', function () {
+            var option = select.options[select.selectedIndex];
+            box.checked = !option || option.dataset.gst !== '0';
+        });
+    });
+</script>
+@endif
 @endsection

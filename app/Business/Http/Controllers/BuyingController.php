@@ -90,7 +90,7 @@ class BuyingController extends BusinessController
         $this->settings();
         $row = Doc::query()->where('kind', 'purchase')->with(['lines.item', 'party', 'payments.payment'])->findOrFail($doc);
 
-        return view('seller.business.buying.show', ['doc' => $row, 'balance' => $row->party ? $books->partyBalance($row->party) : 0]);
+        return view('seller.business.buying.show', ['doc' => $row, 'balance' => $row->party ? $books->partyBalanceIn('payable', $row->party) : 0]);
     }
 
     public function void(Request $request, int $doc, DocService $docs): RedirectResponse
@@ -114,7 +114,7 @@ class BuyingController extends BusinessController
 
         return view('seller.business.buying.pay', [
             'party' => $party,
-            'owed' => -$books->partyBalance($party),
+            'owed' => -$books->partyBalanceIn('payable', $party),
             'open' => Doc::query()->where('kind', 'purchase')->where('party_id', $party->getKey())->where('status', 'posted')->whereColumn('paid', '<', 'total')->orderBy('date')->orderBy('id')->get(),
             'accounts' => $this->moneyAccounts(),
         ]);
@@ -163,6 +163,6 @@ class BuyingController extends BusinessController
         $this->settings();
         $rows = $balances->owedToSuppliers();
 
-        return view('seller.business.buying.owe', ['rows' => $rows, 'total' => $rows->sum('owed'), 'books' => -app(Books::class)->balance('payable')]);
+        return view('seller.business.buying.owe', ['rows' => $rows, 'total' => $rows->sum('owed'), 'credits' => $balances->supplierCredits()]);
     }
 }

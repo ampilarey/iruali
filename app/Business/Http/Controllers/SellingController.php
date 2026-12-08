@@ -144,7 +144,7 @@ class SellingController extends BusinessController
 
         return view('seller.business.selling.receive', [
             'party' => $party,
-            'owed' => $books->partyBalance($party),
+            'owed' => $books->partyBalanceIn('receivable', $party),
             'open' => Doc::query()->where('kind', 'sale')->where('party_id', $party->getKey())->where('status', 'posted')->whereColumn('paid', '<', 'total')->orderBy('date')->orderBy('id')->get(),
             'accounts' => $this->moneyAccounts(),
         ]);

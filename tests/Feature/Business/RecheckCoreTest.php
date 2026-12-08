@@ -1,0 +1,243 @@
+<?php
+
+namespace Tests\Feature\Business;
+
+use App\Business\Billing\ShopFeature;
+use App\Business\Models\Doc;
+use App\Business\Models\Expense;
+use App\Business\Models\Item;
+use App\Business\Models\Party;
+use App\Business\Models\Setting;
+use App\Business\Services\Balances;
+use App\Business\Services\Books;
+use App\Business\Services\BooksCheck;
+use App\Business\Services\BooksException;
+use App\Business\Services\DocService;
+use App\Business\Services\MoneyService;
+use App\Business\Services\StockService;
+use App\Business\Services\WorkerService;
+use App\Business\Support\BusinessContext;
+use App\Business\Support\Num;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\Feature\Concerns\ActsAsShopStaff;
+use Tests\TestCase;
+
+/**
+ * Fixes from the full recheck of Business tools: voids that keep stock values sensible, documents
+ * that belong to another record, and "what I owe" counting only what is owed to suppliers.
+ */
+class RecheckCoreTest extends TestCase
+{
+    use ActsAsShopStaff, RefreshDatabase;
+
+    protected User $shop;
+
+    protected Books $books;
+
+    protected DocService $docs;
+
+    protected Party $supplier;
+
+    protected Item $tuna;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2027-03-15 10:00:00');
+        $this->shop = $this->staffedShop('Catch N Go');
+        foreach (['stock', 'buying', 'selling', 'money', 'staff'] as $feature) {
+            ShopFeature::updateOrCreate(['shop_id' => $this->shop->id, 'feature' => $feature], ['state' => 'on', 'billing_from' => now()->toDateString()]);
+        }
+        BusinessContext::set($this->shop);
+        Setting::query()->create(['kind' => 'fishing']);
+        $this->books = app(Books::class);
+        $this->books->ensureAccounts();
+        $this->docs = app(DocService::class);
+        $this->supplier = Party::query()->create(['name' => 'Ali Boat', 'is_supplier' => true]);
+        $this->tuna = Item::query()->create(['name' => 'Tuna', 'unit' => 'kg', 'kind' => 'stock']);
+    }
+
+    protected function tearDown(): void
+    {
+        BusinessContext::clear();
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    protected function assertBooksRight(): void
+    {
+        $this->assertSame([], app(BooksCheck::class)->problems());
+    }
+
+    protected function buy(int $kg, int $laariPerKg): Doc
+    {
+        return $this->docs->purchase($this->supplier, today(), [['item_id' => $this->tuna->id, 'quantity' => $kg * 1000, 'unit_price' => $laariPerKg, 'gst' => false]]);
+    }
+
+    /** @return array{qty: int, value: int, avg: int} */
+    protected function level(): array
+    {
+        $item = Item::query()->findOrFail($this->tuna->id);
+
+        return ['qty' => Num::toInt((string) $item->stock_qty, Num::QUANTITY), 'value' => Num::toInt((string) $item->stock_value, Num::MONEY), 'avg' => Num::toInt((string) $item->avg_cost, Num::COST)];
+    }
+
+    public function test_voiding_a_purchase_after_cheaper_stock_went_out_empties_the_item_and_books_the_gain(): void
+    {
+        $this->buy(10, 1000);
+        $dear = $this->buy(10, 2000);
+        app(StockService::class)->waste($this->tuna, 10000, 'Spoilt', today()); // out at the average 15.00
+
+        $this->docs->void($dear, 'Wrong supplier');
+
+        $this->assertSame(['qty' => 0, 'value' => 0], array_slice($this->level(), 0, 2), 'Nothing left, and no value left over or below zero');
+        // Only 10 kg at 10.00 were really bought, so the 15.00 a kg written off was 50.00 too much
+        $this->assertSame(-5000, $this->books->balance('stock_change') - 15000);
+        $this->assertSame(0, $this->books->partyBalanceIn('payable', $this->supplier) + 10000);
+        $this->assertBooksRight();
+    }
+
+    public function test_voiding_a_purchase_that_would_leave_value_with_no_stock_books_the_rest_as_a_loss(): void
+    {
+        $cheap = $this->docs->purchase($this->supplier, today(), [['item_id' => $this->tuna->id, 'quantity' => 3000, 'unit_price' => 333, 'gst' => false]]); // 9.99
+        $this->docs->purchase($this->supplier, today(), [['item_id' => $this->tuna->id, 'quantity' => 3000, 'unit_price' => 667, 'gst' => false]]); // 20.01
+        app(StockService::class)->waste($this->tuna, 3000, 'Spoilt', today()); // 15.00 out
+
+        $this->docs->void($cheap, 'Typed twice');
+
+        $this->assertSame(['qty' => 0, 'value' => 0], array_slice($this->level(), 0, 2));
+        $this->assertSame(1500 + 501, $this->books->balance('stock_change'), 'The 5.01 left over is a further loss');
+        $this->assertBooksRight();
+    }
+
+    public function test_voiding_a_purchase_never_leaves_stock_with_a_value_below_zero(): void
+    {
+        $dear = $this->buy(2, 1500); // 30.00
+        $this->buy(4, 100); // 4.00
+        app(StockService::class)->waste($this->tuna, 3000, 'Spoilt', today());
+
+        $this->docs->void($dear, 'Wrong price');
+
+        $level = $this->level();
+        $this->assertSame(1000, $level['qty']);
+        $this->assertGreaterThanOrEqual(0, $level['value']);
+        $this->assertGreaterThanOrEqual(0, $level['avg']);
+        $this->assertBooksRight();
+    }
+
+    public function test_a_plain_purchase_void_still_takes_the_stock_out_at_what_it_cost(): void
+    {
+        $this->buy(10, 1000);
+        $second = $this->buy(5, 2000);
+
+        $this->docs->void($second, 'Wrong supplier');
+
+        $this->assertSame(['qty' => 10000, 'value' => 10000], array_slice($this->level(), 0, 2));
+        $this->assertSame(0, $this->books->balance('stock_change'));
+        $this->assertBooksRight();
+    }
+
+    public function test_a_purchase_made_by_an_expense_is_undone_from_expenses_not_from_purchases(): void
+    {
+        $expense = app(MoneyService::class)->expense($this->books->account('expense.fuel'), 20000, today(), null, $this->supplier, false, 'Diesel');
+        $doc = Doc::query()->findOrFail($expense->doc_id);
+
+        $this->actingAs($this->shop)->post(route('seller.business.purchases.void', $doc), ['reason' => 'Wrong'])
+            ->assertSessionHasErrors();
+        BusinessContext::set($this->shop); // the request clears it when it ends
+        $this->assertSame('posted', $doc->fresh()->status);
+
+        try {
+            $this->docs->void($doc->fresh(), 'Wrong');
+            $this->fail('A document made by an expense is not voided on its own');
+        } catch (BooksException) {
+        }
+
+        app(MoneyService::class)->voidExpense($expense);
+        $this->assertNotNull(Expense::query()->findOrFail($expense->id)->voided_at);
+        $this->assertSame('void', $doc->fresh()->status);
+        $this->assertBooksRight();
+    }
+
+    public function test_what_i_owe_counts_only_what_is_owed_to_suppliers(): void
+    {
+        // A supplier who is also a worker: their wages are not owed to a supplier
+        $moosa = Party::query()->create(['name' => 'Moosa', 'is_supplier' => true, 'is_worker' => true]);
+        $this->docs->purchase($moosa, today(), [['description' => 'Bait', 'quantity' => 1000, 'unit_price' => 100000, 'gst' => false]]);
+        app(WorkerService::class)->entry($moosa, 'wage', 50000, today(), 'March');
+        // A supplier holding credit
+        $credit = Party::query()->create(['name' => 'Credit Co', 'is_supplier' => true]);
+        $this->docs->purchase($credit, today(), [['description' => 'Nets', 'quantity' => 1000, 'unit_price' => 10000, 'gst' => false]]);
+        app(\App\Business\Services\PaymentService::class)->record($credit, 'out', 30000, today(), $this->books->account('cash'));
+        // A supplier who is also a customer
+        $both = Party::query()->create(['name' => 'Both Ways', 'is_supplier' => true, 'is_customer' => true]);
+        $this->docs->purchase($both, today(), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 100000, 'gst' => false]]);
+        $this->docs->sale($both, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 30000, 'gst' => false]]);
+
+        $owed = app(Balances::class)->owedToSuppliers()->mapWithKeys(fn (array $row) => [$row['party']->name => $row['owed']]);
+
+        $this->assertSame(100000, $owed['Moosa'], 'Wages are not added to what is owed for the bait');
+        $this->assertSame(100000, $owed['Both Ways'], 'What they owe me is not netted off');
+        $this->assertArrayNotHasKey('Credit Co', $owed->all());
+        $credits = app(Balances::class)->supplierCredits()->sum('credit');
+        $this->assertSame(-$this->books->balance('payable'), $owed->sum() - $credits, 'What I owe less credit with suppliers equals the books');
+
+        $this->actingAs($this->shop)->get(route('seller.business.supplier-payments.create', ['party' => $moosa->id]))->assertOk()->assertSee('1,000.00');
+        $this->actingAs($this->shop)->get(route('seller.business.owe'))->assertOk()->assertSee('data-owe-credit="20000"', false);
+        BusinessContext::set($this->shop);
+        $this->assertBooksRight();
+    }
+
+    public function test_the_credit_limit_counts_only_what_the_customer_owes_on_invoices(): void
+    {
+        $customer = Party::query()->create(['name' => 'Resort', 'is_customer' => true, 'is_supplier' => true, 'credit_limit' => '1000.00']);
+        // The shop owes them 900.00 for a purchase: that does not make room on their credit
+        $this->docs->purchase($customer, today(), [['description' => 'Coconuts', 'quantity' => 1000, 'unit_price' => 90000, 'gst' => false]]);
+
+        $this->expectException(\App\Business\Services\CreditLimitException::class);
+        $this->docs->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 150000, 'gst' => false]]);
+    }
+
+    public function test_an_item_without_gst_is_not_charged_gst_when_the_line_does_not_say(): void
+    {
+        \App\Models\ShopTaxProfile::query()->create(['user_id' => $this->shop->id, 'gst_registered' => true, 'tin' => '1012345GST501', 'registered_name' => 'Catch N Go Pvt Ltd', 'business_address' => 'Malé']);
+        $fresh = Item::query()->create(['name' => 'Fresh reef fish', 'unit' => 'kg', 'kind' => 'stock', 'gst_applies' => false]);
+        $ice = Item::query()->create(['name' => 'Ice', 'unit' => 'kg', 'kind' => 'stock', 'gst_applies' => true]);
+
+        $doc = $this->docs->purchase($this->supplier, today(), [
+            ['item_id' => $fresh->id, 'quantity' => 1000, 'unit_price' => 10000],
+            ['item_id' => $ice->id, 'quantity' => 1000, 'unit_price' => 10000],
+        ]);
+
+        $this->assertSame('8.00', (string) $doc->gst, 'Only the item that has GST is charged it');
+        $this->assertBooksRight();
+    }
+
+    public function test_a_shop_not_registered_for_gst_sees_no_gst_wording(): void
+    {
+        $customer = Party::query()->create(['name' => 'Resort', 'is_customer' => true]);
+        $doc = $this->docs->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 10000]]);
+
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.create'))->assertOk()->assertDontSee('before GST');
+        $this->actingAs($this->shop)->get(route('seller.business.purchases.create'))->assertOk()->assertDontSee('before GST');
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.show', $doc))->assertOk()->assertDontSee('before GST');
+        $this->actingAs($this->shop)->get(route('seller.business.items.create'))->assertOk()->assertDontSee('GST applies');
+    }
+
+    public function test_an_unticked_gst_box_stays_unticked_after_a_form_error(): void
+    {
+        \App\Models\ShopTaxProfile::query()->create(['user_id' => $this->shop->id, 'gst_registered' => true, 'tin' => '1012345GST501', 'registered_name' => 'Catch N Go Pvt Ltd', 'business_address' => 'Malé']);
+        $customer = Party::query()->create(['name' => 'Resort', 'is_customer' => true, 'credit_limit' => '10.00']);
+
+        $this->actingAs($this->shop)->from(route('seller.business.invoices.create'))->post(route('seller.business.invoices.store'), [
+            'party_id' => $customer->id, 'date' => today()->toDateString(),
+            'lines' => [['description' => 'Zero-rated fish', 'quantity' => '1', 'unit_price' => '500']],
+        ])->assertSessionHasErrors('over_limit');
+
+        $page = $this->actingAs($this->shop)->get(route('seller.business.invoices.create'))->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression('/name="lines\[0\]\[gst\]" value="1"\s+checked/', $page);
+        $this->assertMatchesRegularExpression('/name="lines\[1\]\[gst\]" value="1"\s+checked/', $page, 'An empty row still starts ticked');
+    }
+}

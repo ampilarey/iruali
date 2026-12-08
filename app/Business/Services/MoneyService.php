@@ -81,7 +81,7 @@ class MoneyService
                 throw new BooksException(__('This expense has already been undone.'));
             }
             if ($locked->doc_id !== null && ($doc = \App\Business\Models\Doc::query()->find($locked->doc_id)) !== null) {
-                $this->docs->void($doc, __('Expense undone'), $by);
+                $this->docs->void($doc, __('Expense undone'), $by, bySource: true);
             } elseif ($locked->entry_id !== null && ($entry = Entry::query()->find($locked->entry_id)) !== null) {
                 $this->books->reverse($entry, null, $by);
             }

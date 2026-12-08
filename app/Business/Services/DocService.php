@@ -6,9 +6,11 @@ use App\Business\Models\Account;
 use App\Business\Models\Doc;
 use App\Business\Models\DocLine;
 use App\Business\Models\Entry;
+use App\Business\Models\Expense;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\StockMove;
+use App\Business\Models\TripOutput;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
 use App\Models\ShopTaxProfile;
@@ -132,7 +134,7 @@ class DocService
             throw new BooksException(__('Paid now cannot be more than the total.'));
         }
         if ($customer !== null && ! $overLimitAllowed && ($limit = Num::toInt((string) ($customer->credit_limit ?? '0'), Num::MONEY)) > 0) {
-            $owed = $this->books->partyBalance($customer) + $built['total'] - $paid;
+            $owed = $this->books->partyBalanceIn('receivable', $customer) + $built['total'] - $paid;
             if ($owed > $limit) {
                 throw new CreditLimitException(__(':name would owe :owed, over their limit of :limit.', ['name' => $customer->name, 'owed' => \App\Support\Money::format($owed / 100), 'limit' => \App\Support\Money::format($limit / 100)]));
             }
@@ -218,22 +220,43 @@ class DocService
     }
 
     /**
-     * Void a document: stock that came in goes back out at what it came in at, the entry is reversed,
-     * and what had been paid on it stays with the person as credit.
+     * Why a document cannot be voided on its own, or null: one made by another record (an expense's
+     * purchase, a trip's sale, an online order) is undone through that record, which passes $bySource.
      */
-    public function void(Doc $doc, string $reason, ?User $by = null): void
+    public static function ownedBy(Doc $doc): ?string
+    {
+        return match (true) {
+            Expense::query()->where('doc_id', $doc->getKey())->exists() => __('This purchase was made by an expense: undo it from Money, Expenses.'),
+            TripOutput::query()->where('doc_id', $doc->getKey())->exists() => __('This invoice was made by a trip: correct it on the trip\'s page.'),
+            $doc->source_type !== null => __('This was made automatically and cannot be voided here.'),
+            default => null,
+        };
+    }
+
+    /**
+     * Void a document: stock that came in goes back out at what it came in at, the entry is reversed,
+     * and what had been paid on it stays with the person as credit. When some of that stock has since
+     * gone out at another average, taking it back at its cost would leave the item with value but no
+     * stock, or worth less than nothing: it goes out at its share instead, and the difference is booked
+     * as a stock gain or loss.
+     */
+    public function void(Doc $doc, string $reason, ?User $by = null, bool $bySource = false): void
     {
         if (trim($reason) === '') {
             throw new BooksException(__('Say why it is voided.'));
         }
-        DB::transaction(function () use ($doc, $reason, $by) {
+        DB::transaction(function () use ($doc, $reason, $by, $bySource) {
             $locked = Doc::query()->whereKey($doc->getKey())->lockForUpdate()->first();
             if ($locked === null || $locked->status !== 'posted') {
                 throw new BooksException(__('Only a posted document can be voided.'));
             }
+            if (! $bySource && ($owner = self::ownedBy($locked)) !== null) {
+                throw new BooksException($owner);
+            }
             if ($this->books->isClosed($locked->date)) {
                 throw new BooksException(__('The books are closed for that day: it cannot be voided.'));
             }
+            $difference = 0; // laari the stock went out at less (or more) than it came in at
             foreach ($locked->lines()->whereNotNull('stock_move_id')->get() as $line) {
                 $move = StockMove::query()->find($line->stock_move_id);
                 $item = $line->item_id !== null ? Item::query()->find($line->item_id) : null;
@@ -242,10 +265,17 @@ class DocService
                 }
                 $quantity = Num::toInt((string) $move->quantity, Num::QUANTITY);
                 $value = abs(Num::toInt((string) $move->value, Num::MONEY));
-                $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:doc:'.$locked->getKey().':'.$line->getKey(), __('Voided :number', ['number' => $locked->number]), 'doc', $locked->getKey(), null, $by, $value);
+                $back = $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:doc:'.$locked->getKey().':'.$line->getKey(), __('Voided :number', ['number' => $locked->number]), 'doc', $locked->getKey(), null, $by, $value);
+                $difference += $value - abs(Num::toInt((string) $back->value, Num::MONEY));
             }
             if ($locked->entry_id !== null && ($entry = Entry::query()->find($locked->entry_id)) !== null) {
                 $this->books->reverse($entry, __('Voided :number: :reason', ['number' => $locked->number, 'reason' => $reason]), $by);
+            }
+            if ($difference !== 0) {
+                // The reversal took the stock out at its cost; the stock really went out at its share
+                $this->books->post($locked->date, __('Stock difference on voiding :number', ['number' => $locked->number]), $difference > 0
+                    ? [['account' => 'stock', 'debit' => $difference], ['account' => 'stock_change', 'credit' => $difference]]
+                    : [['account' => 'stock_change', 'debit' => -$difference], ['account' => 'stock', 'credit' => -$difference]], 'doc', $locked->getKey(), $by);
             }
             $locked->payments()->delete();
             $locked->forceFill(['status' => 'void', 'paid' => '0.00', 'voided_at' => now(), 'void_reason' => mb_substr($reason, 0, 200)])->save();
@@ -287,7 +317,8 @@ class DocService
                 throw new BooksException(__('Each line needs a quantity above zero and a price.'));
             }
             $total = Num::lineTotal($price, $line['quantity']);
-            $lineGst = $basis > 0 && ($line['gst'] ?? false) ? Num::divideRounded($total * $basis, 10000) : 0;
+            // No 'gst' on the line: the item's own setting (a line with no item has none)
+            $lineGst = $basis > 0 && ($line['gst'] ?? ($item !== null && (bool) $item->gst_applies)) ? Num::divideRounded($total * $basis, 10000) : 0;
             $subtotal += $total;
             $gst += $lineGst;
             $out[] = [

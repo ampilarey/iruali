@@ -47,7 +47,7 @@
                 @endif
                 <div class="flex justify-between font-semibold"><dt>{{ __('Total') }}</dt><dd data-total>{{ $money($doc->total) }}</dd></div>
                 <div class="flex justify-between"><dt>{{ __('Paid') }}</dt><dd data-paid>{{ $money($doc->paid) }}</dd></div>
-                <div class="flex justify-between gap-3 text-gray-600"><dt>{{ __('Profit') }} <span class="block text-xs">{{ __('Price before GST less what the stock cost') }}</span></dt><dd class="whitespace-nowrap" data-profit="{{ $profit }}">{{ \App\Support\Money::format($profit / 100) }}</dd></div>
+                <div class="flex justify-between gap-3 text-gray-600"><dt>{{ __('Profit') }} <span class="block text-xs">{{ (float) $doc->gst > 0 ? __('Price before GST less what the stock cost') : __('The price less what the stock cost') }}</span></dt><dd class="whitespace-nowrap" data-profit="{{ $profit }}">{{ \App\Support\Money::format($profit / 100) }}</dd></div>
             </dl>
         </section>
 

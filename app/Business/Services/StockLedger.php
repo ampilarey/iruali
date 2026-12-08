@@ -36,7 +36,10 @@ class StockLedger
      * (ten-thousandths of MVR) for stock coming in at a known cost; without it, stock coming in takes
      * the item's average cost. Stock going out never takes a cost: it takes its share of the value.
      * $value (laari, above zero) gives the exact value instead: a purchase line coming in at what it
-     * cost, or the same stock going back out when that purchase is voided.
+     * cost, or the same stock going back out when that purchase is voided. Going out, the exact value
+     * is used only when it leaves the item sensible (no value without stock, none below zero);
+     * otherwise the move takes its share at the average, and the caller books the difference between
+     * the move's value and what it asked for.
      */
     public function move(
         Item $item,
@@ -102,11 +105,18 @@ class StockLedger
                     ]));
                 }
                 // Its share of what the stock cost (or, given, what it came in at); the last of it takes all that is left
-                $value = $exact !== null ? -$exact : match (true) {
+                $share = match (true) {
                     $totalQty > 0 && $out >= $totalQty => -$totalValue - ($out > $totalQty ? self::value($out - $totalQty, $average) : 0),
                     $totalQty > 0 => -Num::divideRounded($totalValue * $out, $totalQty),
                     default => -self::value($out, $average),
                 };
+                // Back out at what it came in at, unless that would leave value with no stock, or stock
+                // worth less than nothing (some went out at another average since): then its share, and
+                // the caller books the difference as a stock gain or loss (DocService::void)
+                $leaves = $totalQty - $out;
+                $value = $exact !== null && ! ($leaves === 0 && $totalValue !== $exact) && ! ($leaves > 0 && $totalValue < $exact)
+                    ? -$exact
+                    : $share;
                 $cost = Num::divideRounded(abs($value) * 100000, $out);
             }
 

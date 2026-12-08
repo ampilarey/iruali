@@ -292,6 +292,20 @@ class DocService
     }
 
     /**
+     * What lines come to, before anything is posted (a summary to check first, or the whole amount paid now):
+     * priced and taxed exactly as posting them would be. Throws BooksException for lines that cannot be posted.
+     *
+     * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines
+     * @return array{subtotal: int, gst: int, total: int} laari
+     */
+    public function totals(array $lines, bool $sale): array
+    {
+        $built = $this->build($lines, $sale);
+
+        return ['subtotal' => $built['subtotal'], 'gst' => $built['gst'], 'total' => $built['total']];
+    }
+
+    /**
      * Lines checked and priced: each line's total before GST, its GST, and the document's totals. A
      * sale line without a price takes the item's sale price; a purchase line always needs one.
      *

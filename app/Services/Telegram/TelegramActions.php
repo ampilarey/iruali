@@ -184,10 +184,10 @@ class TelegramActions
         if ($shop) {
             $lines[] = '/orders - orders waiting to be packed or sent';
             $lines[] = '/today - today\'s orders and sales';
-            $lines[] = '/stock - your lowest stock; reply to a product with its new number (/stock mug to find one)';
+            $lines[] = '/stock - the stock of your listings, lowest first; reply to a product with its new number (/stock mug to find one). A listing linked to a Business tools item follows that item\'s stock and is changed in Business tools, not here.';
+            $lines[] = '/items - Business tools stock (what you really have: goods, raw materials, supplies), lowest first; /items ice to find one. With Business tools stock, the Stock button shows this, and "Listing stock" is /stock.';
             $lines[] = '/owe - Business tools: what you owe each supplier, the overdue first · /owed - who owes you · /business - the business today · /trips - open trips so far';
             $lines[] = 'Business tools entries, step by step: /bought /sold /paid (a supplier) /gotpaid /expense /count /paidworker /newtrip /tripexpense /catch /settle /processed';
-            $lines[] = '/items - Business tools stock (raw materials, supplies), lowest first; /items ice to find one';
             $lines[] = '/preorders - pre-orders waiting for your yes · /holiday on, /holiday off';
             $lines[] = 'Send a product photo here to start a new listing with the listing helper (where it is on for your shop).';
             $lines[] = 'Reply to a customer\'s message or question here to answer it.';

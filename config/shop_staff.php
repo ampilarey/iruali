@@ -43,7 +43,7 @@ return [
             'seller.help', 'seller.help.*',
             'seller.messages', 'seller.messages.*', // customers' item questions and the shop's thread with iruali
             'seller.terms.show', // the Seller Terms page; only the owner agrees (owner_only)
-            'seller.business.*', // Business tools, except set-up, fees, closing the books and settling a trip (owner_only)
+            'seller.business.*', // Business tools, except set-up, fees, closing the books and settling a trip or undoing it (owner_only)
         ],
 
         // Packing and handing over orders: the order pages (view, move the part along, delivery
@@ -129,11 +129,11 @@ return [
         'seller.settings.holiday', 'seller.settings.holiday.*',
         'seller.staff', 'seller.staff.*',
         'seller.terms.agree', // staff see the Seller Terms page but only the owner agrees to a new version
-        // Business tools: set-up, its fees, closing the books and settling a trip are the owner's
+        // Business tools: set-up (with the loss rule), its fees, closing the books and settling a trip (or undoing it) are the owner's
         'seller.business.setup', 'seller.business.setup.*',
         'seller.business.ask', 'seller.business.receipt',
         'seller.business.books.close', 'seller.business.books.accounts.store',
-        'seller.business.trips.settle',
+        'seller.business.trips.settle', 'seller.business.trips.unsettle',
     ],
 
     // An invitation link works for this many days

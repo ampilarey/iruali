@@ -763,10 +763,20 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
 - **People's own accounts.** A shop sends a person in its books a link; signed in, they see what is
   about them under My Account → Business with shops (a worker's pay and shares, a customer's
   bills to confirm or question; a question opens a message thread with the shop).
-- **Trips and shares (part 8).** Boats or fields with their usual share plan; who went, expenses,
-  what came back at this trip's price; settling divides the profit by units exactly (the asset takes
-  the rounding); the owner carries a loss unless it is carried into the next trip; settlement sheets.
-- **Processing (part 9).** Inputs out, outputs in, cost spread by weight or share, yield shown.
+- **Trips and shares (part 8).** Boats or fields with their usual share plan (units to 0.001); who
+  went, expenses, what came back at this trip's price (sold on invoice only while Selling is on, with
+  GST as the item has it); settling divides the profit by units exactly (the asset takes the
+  rounding) on the figures the owner was shown; the owner carries a loss unless it is carried into the
+  next trip (the shop's usual rule is set on the set-up page; each open trip can change it and the
+  owner's cut). While open, a wrong line is removed (its stock and income reversed, or its invoice
+  voided) and an expense undone on the trip page, even without Money; a trip with nothing on it can
+  be voided. Once settled it is fixed: its pages and the crew's sheet show the stored settlement, its
+  expenses and invoices cannot be undone elsewhere, and only the owner can undo the settlement, while
+  no share it booked has been paid. Paying shares is for the trip's people and says when it is more
+  than owed. The pages use the shop's words (Harvest, Field, Crop, Workers).
+- **Processing (part 9).** Inputs out, outputs in, cost spread by weight (outputs in one unit) or
+  share, the yield shown when everything is in one unit. An input whose stock is worth less than
+  nothing is refused; a void takes the outputs back out first and restores both sides exactly.
 - **Listings follow stock (part 10).** A listing linked to an item shows what the item allows; online
   orders, pre-order stock, cancels and returns move the item; iruali's commission is the shop's
   expense and a paid payout clears what iruali owed; the stock page, product form, bulk edit and CSV

@@ -128,7 +128,13 @@ Route::middleware(['auth', 'role:seller', 'business:trips'])->prefix('seller/bus
     Route::post('/trips/{trip}/members', [TripsController::class, 'member'])->name('trips.members')->whereNumber('trip');
     Route::post('/trips/{trip}/expenses', [TripsController::class, 'expense'])->name('trips.expenses')->whereNumber('trip');
     Route::post('/trips/{trip}/outputs', [TripsController::class, 'output'])->name('trips.outputs')->whereNumber('trip');
+    // While open: a wrong line removed, a trip expense undone (whatever the money feature), its terms, or the trip voided
+    Route::post('/trips/{trip}/outputs/{output}/void', [TripsController::class, 'voidOutput'])->name('trips.outputs.void')->whereNumber('trip')->whereNumber('output');
+    Route::post('/trips/{trip}/expenses/{expense}/undo', [TripsController::class, 'undoExpense'])->name('trips.expenses.void')->whereNumber('trip')->whereNumber('expense');
+    Route::post('/trips/{trip}/terms', [TripsController::class, 'terms'])->name('trips.terms')->whereNumber('trip');
+    Route::post('/trips/{trip}/void', [TripsController::class, 'void'])->name('trips.void')->whereNumber('trip');
     Route::post('/trips/{trip}/settle', [TripsController::class, 'settle'])->name('trips.settle')->whereNumber('trip');
+    Route::post('/trips/{trip}/unsettle', [TripsController::class, 'unsettle'])->name('trips.unsettle')->whereNumber('trip');
     Route::post('/trips/{trip}/pay', [TripsController::class, 'payShare'])->name('trips.pay')->whereNumber('trip');
     Route::get('/trips/{trip}/sheet', [TripsController::class, 'sheet'])->name('trips.sheet')->whereNumber('trip');
 });

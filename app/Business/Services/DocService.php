@@ -113,10 +113,14 @@ class DocService
      * sales when the shop is registered. A GST-registered shop's invoice takes the next number of its
      * iruali invoice series; others number S-000001. No customer: a cash sale, paid in full now.
      *
+     * $within runs in the same transaction once the invoice is posted (a trip's catch line records it),
+     * so a caller never wraps sale() in a transaction of its own (see GstService::withShopInvoiceNumber).
+     *
      * @param  list<array{item_id?: ?int, description?: ?string, quantity: int, unit_price: ?int, gst?: bool}>  $lines  a null price takes the item's sale price
      * @param  array{paid: int, account: Account, method?: string, reference?: ?string}|null  $paidNow
+     * @param  (\Closure(Doc): mixed)|null  $within
      */
-    public function sale(?Party $customer, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $note = null, ?array $paidNow = null, bool $overLimitAllowed = false, ?User $by = null): Doc
+    public function sale(?Party $customer, CarbonInterface|string $date, array $lines, ?CarbonInterface $due = null, ?string $note = null, ?array $paidNow = null, bool $overLimitAllowed = false, ?User $by = null, ?\Closure $within = null): Doc
     {
         if ($customer !== null && Party::query()->whereKey($customer->getKey())->doesntExist()) {
             throw new BooksException('That customer is not one of this shop\'s.');
@@ -140,7 +144,14 @@ class DocService
             }
         }
         $day = Carbon::parse($date)->startOfDay();
-        $post = fn (?int $taxSequence, ?string $taxNumber) => $this->postSale($customer, $day, $built, $due, $note, $paidNow, $taxSequence, $taxNumber, $by);
+        $post = function (?int $taxSequence, ?string $taxNumber) use ($customer, $day, $built, $due, $note, $paidNow, $by, $within): Doc {
+            $doc = $this->postSale($customer, $day, $built, $due, $note, $paidNow, $taxSequence, $taxNumber, $by);
+            if ($within !== null) {
+                $within($doc);
+            }
+
+            return $doc;
+        };
 
         // A registered shop's tax invoices are one unbroken series with its iruali invoices
         return self::gstBasis() > 0
@@ -227,7 +238,7 @@ class DocService
     {
         return match (true) {
             Expense::query()->where('doc_id', $doc->getKey())->exists() => __('This purchase was made by an expense: undo it from Money, Expenses.'),
-            TripOutput::query()->where('doc_id', $doc->getKey())->exists() => __('This invoice was made by a trip: correct it on the trip\'s page.'),
+            TripOutput::query()->where('doc_id', $doc->getKey())->exists() => __('This invoice is part of a trip: remove it on the trip\'s page while the trip is open.'),
             $doc->source_type !== null => __('This was made automatically and cannot be voided here.'),
             default => null,
         };

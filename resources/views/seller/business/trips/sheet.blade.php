@@ -18,10 +18,10 @@
         <div class="row">
             <div><p class="strong">{{ $shop->shopName() }}</p><p class="muted">{{ $trip->asset?->name }}</p></div>
             <div class="end"><h1>{{ __($word) }}: {{ $trip->name }}</h1><p class="muted">{{ $trip->started_on->format('j M Y') }}@if($trip->ended_on) – {{ $trip->ended_on->format('j M Y') }}@endif</p>
-                <p class="muted">{{ $trip->isOpen() ? __('Not settled yet: these figures can still change.') : __('Settled :date', ['date' => $trip->settled_at?->format('j M Y')]) }}</p></div>
+                <p class="muted">{{ match ($trip->status) { 'settled' => __('Settled :date', ['date' => $trip->settled_at?->format('j M Y')]), 'void' => __('Voided'), default => __('Not settled yet: these figures can still change.') } }}</p></div>
         </div>
         <h2>{{ __('What came back') }}</h2>
-        <table>@foreach($trip->outputs as $out)<tr><td>{{ $out->description }}</td><td class="num">{{ \App\Support\Money::format((float) $out->total) }}</td></tr>@endforeach
+        <table>@foreach($trip->countedOutputs as $out)<tr><td>{{ $out->description }}</td><td class="num">{{ \App\Support\Money::format((float) $out->total) }}</td></tr>@endforeach
             <tr class="grand"><td>{{ __('Income') }}</td><td class="num">{{ $money($figures['income']) }}</td></tr></table>
         <h2>{{ __('Expenses') }}</h2>
         <table>@foreach($trip->expenseRows as $expense)<tr><td>{{ $expense->account?->label() }}@if($expense->note) · {{ $expense->note }}@endif</td><td class="num">{{ \App\Support\Money::format((float) $expense->amount) }}</td></tr>@endforeach
@@ -32,7 +32,7 @@
         <table>
             <thead><tr><th>{{ __('Who') }}</th><th class="num">{{ __('Units') }}</th><th class="num">{{ __('Share') }}</th></tr></thead>
             @foreach($trip->members as $member)
-                <tr><td>{{ $member->party?->name ?? $trip->asset?->name }}</td><td class="num">{{ (float) $member->units }}</td><td class="num">{{ $money($figures['shares'][$member->id] ?? 0) }}</td></tr>
+                <tr><td>{{ $member->party?->name ?? $trip->asset?->name }}</td><td class="num">{{ (float) $member->units }}</td><td class="num" data-share="{{ $figures['shares'][$member->id] ?? 0 }}">{{ $money($figures['shares'][$member->id] ?? 0) }}</td></tr>
             @endforeach
         </table>
         @if($figures['profit'] < 0)<p class="note">{{ $trip->loss_rule === 'carry' ? __('No shares. The loss goes into the next one as an expense.') : __('No shares. The owner carries the loss.') }}</p>@endif

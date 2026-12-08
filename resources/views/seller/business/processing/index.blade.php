@@ -17,7 +17,7 @@
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div><label for="date" class="block text-sm font-medium text-gray-700">{{ __('Date') }}</label><input id="date" name="date" type="date" required value="{{ old('date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" class="{{ $field }}"></div>
                 <div><label for="method" class="block text-sm font-medium text-gray-700">{{ __('Spread the cost') }}</label>
-                    <select id="method" name="method" class="{{ $field }}"><option value="weight">{{ __('By weight (quantity)') }}</option><option value="share" @selected(old('method') === 'share')>{{ __('By the share I give each output') }}</option></select></div>
+                    <select id="method" name="method" class="{{ $field }}"><option value="weight">{{ __('By weight (what came out is in one unit)') }}</option><option value="share" @selected(old('method') === 'share')>{{ __('By the share I give each output') }}</option></select></div>
             </div>
             @foreach(['in' => __('In'), 'out' => __('Out')] as $side => $label)
                 <fieldset class="space-y-2" data-side="{{ $side }}">

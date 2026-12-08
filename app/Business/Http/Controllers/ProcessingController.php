@@ -29,19 +29,24 @@ class ProcessingController extends BusinessController
     public function store(Request $request, ProcessingService $processing): RedirectResponse
     {
         $this->settings();
+        // A row is empty, or has both its item and its quantity: half a row is a mistake to fix, never dropped
+        $half = __('Give each item a quantity, or leave the whole row empty.');
         $data = $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
             'method' => ['required', 'in:weight,share'],
             'note' => ['nullable', 'string', 'max:300'],
-            'in' => ['array'], 'in.*.item_id' => ['nullable', 'integer'], 'in.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
-            'out' => ['array'], 'out.*.item_id' => ['nullable', 'integer'], 'out.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:99999999'], 'out.*.share' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'in' => ['array'], 'in.*.item_id' => ['nullable', 'integer', 'required_with:in.*.quantity'], 'in.*.quantity' => ['nullable', 'required_with:in.*.item_id', 'numeric', 'gt:0', 'max:99999999'],
+            'out' => ['array'], 'out.*.item_id' => ['nullable', 'integer', 'required_with:out.*.quantity'], 'out.*.quantity' => ['nullable', 'required_with:out.*.item_id', 'numeric', 'gt:0', 'max:99999999'], 'out.*.share' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'waste_quantity' => ['nullable', 'numeric', 'gt:0', 'max:99999999'], 'waste_description' => ['nullable', 'string', 'max:200'],
+        ], [
+            'in.*.item_id.required_with' => $half, 'in.*.quantity.required_with' => $half,
+            'out.*.item_id.required_with' => $half, 'out.*.quantity.required_with' => $half,
         ]);
         $rows = function (array $lines, bool $share): array {
             $out = [];
             foreach ($lines as $line) {
-                if (empty($line['item_id']) || empty($line['quantity'])) {
-                    continue;
+                if (empty($line['item_id']) && empty($line['quantity'])) {
+                    continue; // an empty row
                 }
                 $out[] = ['item' => Item::query()->findOrFail($line['item_id']), 'quantity' => Num::toInt((string) $line['quantity'], Num::QUANTITY)] + ($share ? ['share' => isset($line['share']) ? (string) $line['share'] : null] : []);
             }

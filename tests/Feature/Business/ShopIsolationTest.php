@@ -53,27 +53,62 @@ class ShopIsolationTest extends TestCase
      */
     protected const ROUND_THE_MODELS = ['withoutGlobalScope', '->insert(', '->insertOrIgnore(', '->insertUsing(', '->upsert(', 'DB::table(', 'DB::statement(', 'DB::update(', 'DB::delete(', 'DB::insert(', 'DB::unprepared('];
 
-    /** @var array<string, string> "relative/file.php|construct" => why it is safe there */
-    protected const ALLOWED = [];
+    /** @var array<string, string> "file.php under app/|construct" => why it is safe there */
+    protected const ALLOWED = [
+        // Part 12: an invitation code names its shop only once looked up across shops; it reads the
+        // link's id and shop, the other side's link id of a linked pair, and the public mark's count and
+        // date. Reads only, never another shop's figures; everything after runs inside that shop's books.
+        'Support/BusinessInvites.php|DB::table(' => 'reads biz_links ids, a count and a date across shops (trade connections)',
+        // Part 11: which shops keep a person linked to this iruali account (shop and person ids only);
+        // what they show is then read inside each shop's own books.
+        'Support/BusinessAccounts.php|DB::table(' => 'reads biz_parties shop and person ids for one account (My Account)',
+    ];
+
+    /**
+     * Business tools code: everything in app/Business, and every file in app/Support that reads or
+     * writes a biz_ table (the few look-ups across shops live there, outside the models' shop scope).
+     *
+     * @return array<string, string> file under app/ => its code without comments
+     */
+    protected function businessCode(): array
+    {
+        $paths = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Business'), \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file->getExtension() === 'php') {
+                $paths[] = $file->getPathname();
+            }
+        }
+        $code = [];
+        foreach (array_merge($paths, glob(app_path('Support').'/*.php') ?: []) as $path) {
+            // Comments may name them; code may not
+            $text = implode('', array_map(fn ($t) => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all((string) file_get_contents($path))));
+            $relative = ltrim(str_replace(app_path(), '', $path), '/');
+            if (str_starts_with($relative, 'Business/') || preg_match('/[\'"]biz_/', $text) === 1) {
+                $code[$relative] = $text;
+            }
+        }
+
+        return $code;
+    }
 
     public function test_business_code_never_writes_round_the_models(): void
     {
+        $code = $this->businessCode();
+        $this->assertArrayHasKey('Support/BusinessInvites.php', $code, 'the cross-shop look-ups in app/Support are checked too');
         $found = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Business'), \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            $relative = ltrim(str_replace(app_path('Business'), '', $file->getPathname()), '/');
-            // Comments may name them; code may not
-            $code = implode('', array_map(fn ($t) => is_array($t) ? (in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $t[1]) : $t, token_get_all((string) file_get_contents($file->getPathname()))));
+        foreach ($code as $relative => $text) {
             foreach (self::ROUND_THE_MODELS as $construct) {
-                if (str_contains($code, $construct) && ! isset(self::ALLOWED[$relative.'|'.$construct])) {
+                if (str_contains($text, $construct) && ! isset(self::ALLOWED[$relative.'|'.$construct])) {
                     $found[] = $relative.' uses '.$construct;
                 }
             }
         }
         $this->assertSame([], $found);
+        // Nothing stays on the list once its use is gone
+        foreach (array_keys(self::ALLOWED) as $key) {
+            [$relative, $construct] = explode('|', $key, 2);
+            $this->assertTrue(isset($code[$relative]) && str_contains($code[$relative], $construct), "ALLOWED names {$key}, which is no longer used: remove it.");
+        }
     }
 
     protected function standIn(): Model

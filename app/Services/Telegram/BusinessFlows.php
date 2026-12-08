@@ -178,8 +178,34 @@ class BusinessFlows
         if ($value === 'ok' && $flow->step === 'confirm') {
             return $this->confirm($flow);
         }
+        if ($value === 'more' && $flow->step === 'confirm' && $this->mayAddLine($flow)) {
+            return $this->addLine($flow);
+        }
 
         return $this->answer($flow, ['press' => $value]);
+    }
+
+    /** Bought and Sold take several lines (a boat's mixed catch, a wholesale order), up to MAX_LINES. */
+    public const MAX_LINES = 10;
+
+    protected function mayAddLine(TelegramFlow $flow): bool
+    {
+        return in_array($flow->flow, ['bought', 'sold'], true) && count((array) (((array) $flow->data)['lines'] ?? [])) + 1 < self::MAX_LINES;
+    }
+
+    /**
+     * "Add a line": the line entered so far is kept, and the next one is asked for from its item.
+     *
+     * @return list<array{text: string, buttons: list<list<array{text: string, data?: string, url?: string}>>}>
+     */
+    protected function addLine(TelegramFlow $flow): array
+    {
+        $data = (array) $flow->data;
+        $data['lines'] = array_merge((array) ($data['lines'] ?? []), [['item' => $data['item'] ?? null, 'description' => $data['description'] ?? null, 'quantity' => (int) ($data['quantity'] ?? 0), 'price' => (int) ($data['price'] ?? 0)]]);
+        unset($data['item'], $data['description'], $data['quantity'], $data['price']);
+        $flow->forceFill(['data' => $data, 'step' => 'item', 'misses' => 0, 'expires_at' => now()->addMinutes(self::MINUTES)])->save();
+
+        return [$this->question($flow)];
     }
 
     // ---- Steps --------------------------------------------------------------------------------------
@@ -214,6 +240,10 @@ class BusinessFlows
         }
         $steps = self::FLOWS[$flow->flow][2];
         $next = $steps[array_search($flow->step, $steps, true) + 1] ?? 'confirm';
+        // A further line: paid now or owed was answered with the first one
+        if ($next === 'paid' && array_key_exists('account', (array) $flow->data)) {
+            $next = 'confirm';
+        }
         $flow->forceFill(['step' => $next, 'misses' => 0, 'expires_at' => now()->addMinutes(self::MINUTES)])->save();
 
         return [$this->question($flow)];
@@ -279,6 +309,7 @@ class BusinessFlows
                     $data['category'] = $account->getKey();
                     break;
                 }
+                unset($data['description']);
                 if ($press !== null && str_starts_with($press, 'i') && ($item = Item::query()->find((int) substr($press, 1))) !== null) {
                     $data['item'] = $item->getKey();
                     break;
@@ -286,7 +317,8 @@ class BusinessFlows
                 if ($text === null || $text === '') {
                     return 'Pick an item, or type its name. Example: Block ice';
                 }
-                $matches = Item::query()->active()->where('name', 'like', '%'.$text.'%')->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(6)->get();
+                $matches = Item::query()->active()->where(fn ($q) => $q->where('name', 'like', '%'.$text.'%')->orWhere('name_dv', 'like', '%'.$text.'%')->orWhere('code', $text))
+                    ->when(in_array($flow->flow, self::STOCK_ITEMS, true), fn ($q) => $q->where('tracks_stock', true))->orderBy('name')->limit(6)->get();
                 if ($matches->count() > 1) {
                     return [['text' => 'Which one?', 'buttons' => array_merge(array_map(fn ($i) => [['text' => Str::limit($i->name.' ('.$i->unit.')', 40), 'data' => 'bf:i'.$i->id]], $matches->all()), [$this->cancelRow()])]];
                 }
@@ -311,16 +343,15 @@ class BusinessFlows
                 break;
 
             case 'price':
-                if ($press === 'sp' && ($item = Item::query()->find($data['item'] ?? 0)) !== null && $item->sale_price !== null) {
-                    $data['price'] = Num::toInt((string) $item->sale_price, Num::MONEY);
-                    break;
-                }
-                $value = $this->number($text, Num::MONEY, self::MAX_PRICE);
+                $value = $press === 'sp' && ($item = Item::query()->find($data['item'] ?? 0)) !== null && $item->sale_price !== null
+                    ? Num::toInt((string) $item->sale_price, Num::MONEY)
+                    : $this->number($text, Num::MONEY, self::MAX_PRICE);
                 if ($value === null || $value < 0) {
                     return 'Type the price for one, in MVR. Example: 45.50';
                 }
                 // A total past what can be kept is a typing slip: asked again here, not lost at "Confirm"
-                if ($value > 0 && (int) ($data['quantity'] ?? 0) > intdiv(self::MAX_TOTAL * 1000, $value)) {
+                $room = self::MAX_TOTAL - array_sum(array_map(fn ($l) => Num::lineTotal((int) ($l['price'] ?? 0), (int) ($l['quantity'] ?? 0)), (array) ($data['lines'] ?? [])));
+                if ($value > 0 && (int) ($data['quantity'] ?? 0) > intdiv($room * 1000, $value)) {
                     return 'That comes to more than MVR 999,999,999.99, too big to keep. Check the quantity, and type the price for one again. Example: 45.50';
                 }
                 $data['price'] = $value;
@@ -442,10 +473,11 @@ class BusinessFlows
                     'count' => 'Which item did you count? Pick one, or type its name.',
                     'catch' => 'What came back? Pick the item.',
                     'processed' => 'What went in? Pick the item.',
-                    default => 'What? Pick an item, or type what it was.',
+                    default => (($data['lines'] ?? []) !== [] ? 'Line '.(count((array) $data['lines']) + 1).': what? ' : 'What? ').'Pick an item, or type what it was.',
                 },
                 'category' => 'What was it spent on?',
-                'quantity' => 'How much'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? Type a number, like 12.5',
+                'quantity' => (isset($data['description']) ? $this->notAnItem($flow->flow, (string) $data['description'])."\n" : '')
+                    .'How much'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? Type a number, like 12.5',
                 'counted' => 'How much is really there'.(($unit = $this->unit($data)) ? ' ('.$unit.')' : '').'? The books say '.$this->booksSay($data).'.',
                 'price' => 'Price for one, in MVR? Like 45.50',
                 'amount' => 'How much, in MVR?',
@@ -521,6 +553,9 @@ class BusinessFlows
                 $buttons[] = [['text' => 'Skip', 'data' => 'bf:skip']];
             } elseif ($flow->step === 'confirm') {
                 $buttons[] = [['text' => '✅ Confirm', 'data' => 'bf:ok']];
+                if ($this->mayAddLine($flow)) {
+                    $buttons[] = [['text' => '➕ Add a line', 'data' => 'bf:more']];
+                }
             }
             $buttons[] = $this->cancelRow();
 
@@ -538,10 +573,32 @@ class BusinessFlows
         $account = isset($data['account']) && $data['account'] ? Account::query()->find($data['account'])?->name : null;
         $lines = ['Check, then press Confirm:', self::NAMES[$flow->flow]];
         if (in_array($flow->flow, ['bought', 'sold'], true)) {
-            $total = Num::lineTotal((int) ($data['price'] ?? 0), (int) ($data['quantity'] ?? 0));
             $lines[] = ($flow->flow === 'bought' ? 'From: ' : 'To: ').($party ?? 'Cash sale').(isset($data['new_party']) ? ' (new)' : '');
-            $lines[] = $what.': '.Num::plain((int) $data['quantity'], Num::QUANTITY).($item ? ' '.$item->unit : '').' × '.Money::format(((int) $data['price']) / 100).' = '.Money::format($total / 100).(DocService::gstBasis() > 0 ? ' (before GST)' : '');
-            $lines[] = $account !== null ? 'Paid now from/into: '.$account : 'Paid: later';
+            $docLines = $this->docLines($data);
+            $warnings = [];
+            foreach ($docLines as $line) {
+                $lineItem = $line['item_id'] !== null ? Item::query()->find($line['item_id']) : null;
+                $lines[] = ($lineItem !== null ? $lineItem->name : (string) $line['description']).': '.Num::plain($line['quantity'], Num::QUANTITY).($lineItem ? ' '.$lineItem->unit : '')
+                    .' × '.Money::format($line['unit_price'] / 100).' = '.Money::format(Num::lineTotal($line['unit_price'], $line['quantity']) / 100);
+                if ($lineItem === null) {
+                    $warnings[] = $this->notAnItem($flow->flow, (string) $line['description']);
+                }
+            }
+            // The totals as posting will make them, GST included where the shop and the item have it (DocService)
+            try {
+                $totals = app(DocService::class)->totals($docLines, $flow->flow === 'sold');
+                if ($totals['gst'] > 0) {
+                    $lines[] = 'GST: '.Money::format($totals['gst'] / 100);
+                    $lines[] = 'Total with GST: '.Money::format($totals['total'] / 100);
+                } elseif (count($docLines) > 1) {
+                    $lines[] = 'Total: '.Money::format($totals['total'] / 100);
+                }
+                $lines[] = $account !== null ? 'Paid now '.($flow->flow === 'bought' ? 'from ' : 'into ').$account.': '.Money::format($totals['total'] / 100) : 'Paid: later';
+            } catch (BooksException $e) {
+                $lines[] = $account !== null ? 'Paid now '.($flow->flow === 'bought' ? 'from ' : 'into ').$account : 'Paid: later';
+                $warnings[] = '⚠️ This cannot be saved as it is: '.$e->getMessage();
+            }
+            array_push($lines, ...$warnings);
         } elseif (in_array($flow->flow, ['paid', 'gotpaid', 'paidworker'], true)) {
             $lines[] = ($flow->flow === 'gotpaid' ? 'From: ' : 'To: ').$party;
             $lines[] = 'Amount: '.Money::format(((int) $data['amount']) / 100).' · '.$account;
@@ -635,21 +692,18 @@ class BusinessFlows
         if ($party === null && isset($data['new_party'])) {
             $party = Party::query()->create(['name' => $data['new_party'], 'is_supplier' => $flow->flow === 'bought', 'is_customer' => $flow->flow === 'sold']);
         }
-        $line = ['item_id' => $data['item'] ?? null, 'description' => $data['description'] ?? null, 'quantity' => (int) ($data['quantity'] ?? 0), 'unit_price' => (int) ($data['price'] ?? 0)];
-
         switch ($flow->flow) {
             case 'bought':
-                $line['gst'] = true;
-                $total = Num::lineTotal($line['unit_price'], $line['quantity']);
-                $doc = app(DocService::class)->purchase($party ?? throw new BooksException('Pick a supplier.'), today(), [$line], null, null, null,
-                    $account ? ['paid' => $total + (DocService::gstBasis() > 0 ? Num::divideRounded($total * DocService::gstBasis(), 10000) : 0), 'account' => $account] : null, $actor);
-
-                return 'Saved: purchase '.$doc->number.', '.Money::format($doc->totalLaari() / 100).($doc->openLaari() > 0 ? ' (owed)' : ' (paid)').'. '.route('seller.business.purchases.show', $doc);
             case 'sold':
-                $line['gst'] = true;
-                $total = Num::lineTotal($line['unit_price'], $line['quantity']);
-                $doc = app(DocService::class)->sale($party, today(), [$line], null, null,
-                    $account ? ['paid' => $total + (DocService::gstBasis() > 0 ? Num::divideRounded($total * DocService::gstBasis(), 10000) : 0), 'account' => $account] : null, false, $actor);
+                // Paid now is paid in full: the total as DocService works it out, GST included (no second copy of the rule)
+                $lines = $this->docLines($data);
+                $paidNow = $account ? ['paid' => app(DocService::class)->totals($lines, $flow->flow === 'sold')['total'], 'account' => $account] : null;
+                if ($flow->flow === 'bought') {
+                    $doc = app(DocService::class)->purchase($party ?? throw new BooksException('Pick a supplier.'), today(), $lines, null, null, null, $paidNow, $actor);
+
+                    return 'Saved: purchase '.$doc->number.', '.Money::format($doc->totalLaari() / 100).($doc->openLaari() > 0 ? ' (owed)' : ' (paid)').'. '.route('seller.business.purchases.show', $doc);
+                }
+                $doc = app(DocService::class)->sale($party, today(), $lines, null, null, $paidNow, false, $actor);
 
                 return 'Saved: invoice '.$doc->number.', '.Money::format($doc->totalLaari() / 100).($doc->openLaari() > 0 ? ' (owed)' : ' (paid)').'. Share it: '.route('seller.business.invoices.show', $doc);
             case 'paid':
@@ -782,6 +836,38 @@ class BusinessFlows
 
         // Only what is owed on bills (or invoices): a supplier who is also a worker is not paid their wages here
         return $flow->flow === 'paid' ? -app(Books::class)->partyBalanceIn('payable', $party) : app(Books::class)->partyBalanceIn('receivable', $party);
+    }
+
+    /**
+     * Bought's or Sold's lines as DocService takes them: those kept with "Add a line", then the one entered last.
+     * GST follows the item's own "GST applies" (the shop's registration is DocService's to apply); something
+     * typed that is not an item has GST, as a new line on the website starts with it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array{item_id: ?int, description: ?string, quantity: int, unit_price: int, gst: bool}>
+     */
+    protected function docLines(array $data): array
+    {
+        $out = [];
+        foreach (array_merge((array) ($data['lines'] ?? []), [['item' => $data['item'] ?? null, 'description' => $data['description'] ?? null, 'quantity' => $data['quantity'] ?? 0, 'price' => $data['price'] ?? 0]]) as $line) {
+            $item = isset($line['item']) && $line['item'] ? Item::query()->find((int) $line['item']) : null;
+            $out[] = [
+                'item_id' => $item?->getKey(),
+                'description' => $item === null ? (string) ($line['description'] ?? '') : null,
+                'quantity' => (int) ($line['quantity'] ?? 0),
+                'unit_price' => (int) ($line['price'] ?? 0),
+                'gst' => $item === null || (bool) $item->gst_applies,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Said when what was typed for Bought or Sold is not one of the shop's items. */
+    protected function notAnItem(string $flow, string $words): string
+    {
+        return '"'.Str::limit($words, 40).'" is not one of your items: '.($flow === 'bought' ? 'it is booked as an expense, not stock.' : 'no stock is taken out for it.')
+            .' If that is a typing slip, press Cancel and start again.';
     }
 
     /** The people each flow is for: workers (Paid a worker), suppliers (Bought, Paid a supplier) or customers. */

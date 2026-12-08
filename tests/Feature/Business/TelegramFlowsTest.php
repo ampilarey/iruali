@@ -582,4 +582,69 @@ class TelegramFlowsTest extends TestCase
             $this->assertContains('Paid now: '.$account, $this->buttons('500'));
         }
     }
+
+    public function test_gst_follows_each_item_and_the_summary_shows_the_total_with_gst(): void
+    {
+        \App\Models\ShopTaxProfile::create(['user_id' => $this->shop->id, 'gst_registered' => true, 'tin' => '1012345GST501', 'registered_name' => 'Catch N Go', 'business_address' => 'Malé']);
+        if ($this->in(fn () => DocService::gstBasis()) !== 800) {
+            $this->markTestSkipped('The test TIN is not a valid one, or the GST rate is not 8%.');
+        }
+        $this->in(fn () => Item::query()->create(['name' => 'Fresh tuna', 'unit' => 'kg', 'kind' => 'goods', 'tracks_stock' => false, 'gst_applies' => false]));
+        $cash = $this->in(fn () => app(Books::class)->account('cash')->id);
+
+        $this->says('➕ Bought', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('10', '500');
+        $this->says('10', '500');
+        $this->press('bf:a'.$cash, '500');
+        $this->assertStringContainsString("Block ice: 10 kg × MVR 10.00 = MVR 100.00\nGST: MVR 8.00\nTotal with GST: MVR 108.00\nPaid now from Cash: MVR 108.00", $this->lastText('500'));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: purchase P-000001, MVR 108.00 (paid)', $this->lastText('500'));
+
+        // An item without GST has none, on Telegram as in the books
+        $this->says('➕ Sold', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Resort Kitchen'), '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Fresh tuna'), '500');
+        $this->says('2', '500');
+        $this->says('50', '500');
+        $this->press('bf:owe', '500');
+        $this->assertStringNotContainsString('GST', $this->lastText('500'));
+        $this->press('bf:ok', '500');
+        $this->in(function () {
+            $sale = Doc::query()->where('kind', 'sale')->sole();
+            $this->assertSame(10000, $sale->totalLaari());
+            $this->assertSame(0, Num::toInt((string) $sale->gst, Num::MONEY));
+            $this->assertSame(800, Num::toInt((string) Doc::query()->where('kind', 'purchase')->sole()->gst, Num::MONEY));
+            $this->assertSame(0, Doc::query()->where('kind', 'purchase')->sole()->openLaari());
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
+
+    public function test_bought_takes_several_lines_and_says_when_a_name_is_not_an_item(): void
+    {
+        $this->says('➕ Bought', '500');
+        $this->press('bf:p'.$this->id(Party::class, 'Ali Ice Plant'), '500');
+        $this->says('Blok ice', '500'); // a typing slip: not one of the shop's items
+        $this->assertStringContainsString('not one of your items', $this->lastText('500'));
+        $this->says('5', '500');
+        $this->says('2', '500');
+        $this->press('bf:owe', '500');
+        $this->assertStringContainsString('"Blok ice" is not one of your items: it is booked as an expense, not stock.', $this->lastText('500'));
+        $this->assertContains('➕ Add a line', $this->buttons('500'));
+
+        $this->press('bf:more', '500');
+        $this->press('bf:i'.$this->id(Item::class, 'Block ice'), '500');
+        $this->says('10', '500');
+        $this->says('1.40', '500');
+        // Paid now or owed was answered already: straight to the whole entry
+        $this->assertStringContainsString("Blok ice: 5 × MVR 2.00 = MVR 10.00\nBlock ice: 10 kg × MVR 1.40 = MVR 14.00\nTotal: MVR 24.00\nPaid: later", $this->lastText('500'));
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('Saved: purchase P-000001, MVR 24.00 (owed)', $this->lastText('500'));
+        $this->in(function () {
+            $this->assertSame(2, Doc::query()->sole()->lines()->count());
+            $this->assertSame(110000, Num::toInt((string) Item::query()->where('name', 'Block ice')->value('stock_qty'), Num::QUANTITY));
+            $this->assertSame([], app(BooksCheck::class)->problems());
+        });
+    }
 }

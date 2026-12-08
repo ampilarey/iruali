@@ -30,8 +30,9 @@ class BusinessArea
             $state = BusinessAccess::state($shop, $feature);
             abort_if($state === ShopFeature::OFF, 404);
 
-            if ($state === ShopFeature::READ_ONLY && ! $request->isMethodSafe()) {
-                $held = ShopFeature::where('shop_id', $shop->id)->where('feature', $feature)->whereNotNull('held_at')->exists();
+            if ($state === ShopFeature::READ_ONLY && ! $request->isMethodSafe() && ! $this->firstSetUp($request, $feature, $shop)) {
+                // "people" has no row of its own: it is read-only for a fee when a tool it comes with is
+                $held = ShopFeature::where('shop_id', $shop->id)->when($feature !== 'people', fn ($q) => $q->where('feature', $feature))->whereNotNull('held_at')->exists();
                 $message = $held
                     ? __('This feature is read-only until its fee is paid. You can still see and download everything.')
                     : __('This feature is read-only: you can see and download everything, but not change it.');
@@ -45,6 +46,16 @@ class BusinessArea
         BusinessContext::set($shop);
 
         return $next($request);
+    }
+
+    /**
+     * Choosing the kind of business the first time is not bookkeeping: a shop with only trade connections
+     * (free, so people is read-only) sets up once to accept an invitation (ConnectionService::accept).
+     */
+    protected function firstSetUp(Request $request, string $feature, \App\Models\User $shop): bool
+    {
+        return $feature === 'people' && $request->routeIs('seller.business.setup.store')
+            && BusinessContext::for($shop, fn () => \App\Business\Models\Setting::current()) === null;
     }
 
     public function terminate(): void

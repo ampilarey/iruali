@@ -26,7 +26,7 @@
             @if($ownShop)
                 <p class="mt-2 text-sm text-gray-600" data-own-shop>{{ __('Every tool is on for iruali\'s own shop, free.') }}</p>
             @endif
-            @if($due > 0)
+            @if($isOwner && $due > 0)
                 <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-business-due>{{ __('Fees not paid yet: :amount. They come off your next payout.', ['amount' => \App\Support\Money::format($due)]) }}</p>
             @endif
         </section>
@@ -45,17 +45,20 @@
                             </div>
                             <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $stateClass($state) }}">{{ $stateLabel($state) }}</span>
                         </div>
-                        @if(! $ownShop && $isOwner && $row && $row->charged() && $state !== 'off')
+                        {{-- A price and next charge only for a tool being charged: not one off, read-only, or read-only for an unpaid fee --}}
+                        @if(! $ownShop && $isOwner && $row && $state === 'on' && $row->chargeable())
                             <p class="mt-2 text-xs text-gray-600" data-feature-price>
                                 {{ $row->billing === 'monthly' ? __(':amount a month', ['amount' => \App\Support\Money::format((float) $row->price)]) : __(':amount once', ['amount' => \App\Support\Money::format((float) $row->price)]) }}
-                                @if($row->trial_until && $row->trial_until->copy()->endOfDay()->isFuture()) · {{ __('free until :date', ['date' => $row->trial_until->format('j M Y')]) }}@endif
+                                @if($row->onTrial()) · {{ __('free until :date', ['date' => $row->trial_until->format('j M Y')]) }}@endif
                                 @if($row->billing === 'monthly' && $row->billed_until) · {{ __('next charge :date', ['date' => $row->billed_until->copy()->addDay()->format('j M Y')]) }}@endif
                             </p>
                         @endif
-                        @if($row && $row->held_at)
+                        @if(! $ownShop && $row && $row->held_at)
                             <p class="mt-2 text-xs font-medium text-amber-900" data-feature-held>{{ __('Read-only until its fee is paid. Nothing has been deleted.') }}</p>
+                        @elseif(! $ownShop && $row && $state === 'read_only' && $row->readableUntil())
+                            <p class="mt-2 text-xs text-gray-600" data-feature-readable>{{ __('Switched off. You can still see and download everything in it until :date.', ['date' => $row->readableUntil()->format('j M Y')]) }}</p>
                         @endif
-                        @if($state === 'off' && $feature['key'] !== 'people' && $isOwner)
+                        @if($state !== 'on' && ! ($row && $row->held_at) && $feature['key'] !== 'people' && $isOwner)
                             @if($row && $row->asked_at && $row->asked_at->gt(now()->subWeek()))
                                 <p class="mt-2 text-xs text-gray-600" data-feature-asked>{{ __('You asked on :date. iruali will let you know.', ['date' => $row->asked_at->format('j M')]) }}</p>
                             @else

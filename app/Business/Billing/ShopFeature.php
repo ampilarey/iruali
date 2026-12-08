@@ -2,6 +2,7 @@
 
 namespace App\Business\Billing;
 
+use App\Business\Support\Num;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,7 +28,13 @@ class ShopFeature extends Model
 
     public const MONTHLY = 'monthly';
 
-    protected $fillable = ['shop_id', 'feature', 'state', 'billing', 'price', 'trial_until', 'billing_from', 'billed_until', 'held_at', 'asked_at', 'note', 'changed_by'];
+    /**
+     * Features that are never charged for: `people` has no price of its own, and `connections` stays free
+     * (docs/BUSINESS_TOOLS_PLAN.md: every connected business brings another business onto iruali).
+     */
+    public const FREE = ['people', 'connections'];
+
+    protected $fillable = ['shop_id', 'feature', 'state', 'billing', 'price', 'trial_until', 'billing_from', 'billed_until', 'held_at', 'grace_until', 'asked_at', 'note', 'changed_by'];
 
     protected $casts = [
         'turned_off_at' => 'datetime',
@@ -36,6 +43,7 @@ class ShopFeature extends Model
         'billing_from' => 'date',
         'billed_until' => 'date',
         'held_at' => 'datetime',
+        'grace_until' => 'date',
         'asked_at' => 'datetime',
     ];
 
@@ -56,18 +64,33 @@ class ShopFeature extends Model
         return (string) (config('business.features.'.$this->feature.'.name') ?? $this->feature);
     }
 
+    /** It has a price (whether or not it is charged now) */
     public function charged(): bool
     {
-        return $this->billing !== null && (float) $this->price > 0;
+        return $this->billing !== null && Num::toInt((string) $this->price, Num::MONEY) > 0 && ! in_array($this->feature, self::FREE, true);
     }
 
     /**
-     * Whether fees run for it now: it has a price, and is on, or read-only only because a fee went
-     * unpaid (it is still the shop's). One an admin set to read-only, or off, is not charged.
+     * Whether fees run for it now: it has a price and is on. One that is off, set read-only by an admin,
+     * or read-only because a fee went unpaid is not charged for that time.
      */
     public function chargeable(): bool
     {
-        return $this->charged() && ($this->state === self::ON || ($this->state === self::READ_ONLY && $this->held_at !== null));
+        return $this->charged() && $this->state === self::ON;
+    }
+
+    /** Switched off, but still readable and downloadable until this moment (BusinessAccess::KEEP_DAYS); null otherwise */
+    public function readableUntil(): ?\Carbon\CarbonInterface
+    {
+        $until = $this->state === self::OFF ? $this->turned_off_at?->copy()->addDays(BusinessAccess::KEEP_DAYS) : null;
+
+        return $until !== null && $until->isFuture() ? $until : null;
+    }
+
+    /** On a trial now: nothing is charged up to and including trial_until */
+    public function onTrial(): bool
+    {
+        return $this->trial_until !== null && $this->trial_until->copy()->endOfDay()->isFuture();
     }
 
     protected static function booted(): void

@@ -120,7 +120,7 @@ class AnonymiseTest extends TestCase
         'product_change_requests.rejection_reason', 'products.rejection_reason', 'seller_verifications.rejection_reason', 'wallet_transactions.note',
         'points_transactions.note', 'bank_statement_lines.description', 'expenses.description', 'shop_discount_codes.applies_to',
         'seller_bank_accounts.bank_name_other', 'item_requests.title', 'product_reviews.title', 'banners.title',
-        'categories.meta_title', 'products.meta_title', 'products.preorder_note', 'seller_payouts.invoice_details',
+        'categories.meta_title', 'products.meta_title', 'products.preorder_note', 'seller_payouts.invoice_details', 'shop_feature_charges.receipt_details',
         // Counts and years, not people
         'newsletter_issues.recipients_count', 'sms_campaigns.recipients_count', 'users.birthday_offer_year',
         // Kept as-is: hashed or already random, or files that are never copied to the staging site

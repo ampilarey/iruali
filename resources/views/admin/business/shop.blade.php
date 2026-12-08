@@ -19,16 +19,18 @@
         <form method="POST" action="{{ route('admin.business.save', $shop) }}" class="space-y-3" data-business-features-form>
             @csrf @method('PUT')
             @foreach($features as $key => $info)
-                @php $row = $rows->get($key); $old = fn ($name, $default) => old("features.$key.$name", $default); @endphp
+                @php $row = $rows->get($key); $old = fn ($name, $default) => old("features.$key.$name", $default); $free = in_array($key, \App\Business\Billing\ShopFeature::FREE, true); @endphp
                 <fieldset class="rounded-lg bg-white p-4 shadow" data-feature="{{ $key }}">
                     <legend class="sr-only">{{ $info['name'] }}</legend>
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <p class="font-semibold text-gray-900">{{ $info['name'] }}@if($info['addon']) <span class="text-xs font-normal text-gray-500">add-on</span>@endif</p>
                         <p class="text-xs text-gray-500">
-                            @if($row?->asked_at && ($row->state ?? 'off') === 'off')<span class="font-semibold text-amber-800" data-asked>Asked {{ $row->asked_at->format('j M Y') }}</span>@endif
+                            @if($row?->asked_at && ($row->state ?? 'off') !== 'on')<span class="font-semibold text-amber-800" data-asked>Asked {{ $row->asked_at->format('j M Y') }}</span>@endif
                             @if($row?->held_at)<span class="font-semibold text-red-700" data-held>Read-only since {{ $row->held_at->format('j M Y') }}: a fee is unpaid</span>@endif
-                            @if($row?->billing_from && $row->charged()) · charged from {{ $row->billing_from->format('j M Y') }}@endif
-                            @if($row?->billed_until) · charged to {{ $row->billed_until->format('j M Y') }}@endif
+                            @if($row?->state === 'on' && $row->grace_until && ! $row->grace_until->isPast())<span class="font-semibold text-amber-800" data-grace>On while a fee is unpaid, until {{ $row->grace_until->format('j M Y') }}</span>@endif
+                            @if($row?->readableUntil())<span data-readable-until>Off: the shop can still read it until {{ $row->readableUntil()->format('j M Y') }}</span>@endif
+                            @if($row?->billing_from && $row->chargeable()) · charged from {{ $row->billing_from->format('j M Y') }}@endif
+                            @if($row?->billed_until && $row->charged()) · charged to {{ $row->billed_until->format('j M Y') }}@endif
                         </p>
                     </div>
                     <p class="text-xs text-gray-600">{{ $info['summary'] }}</p>
@@ -39,6 +41,9 @@
                                     <option value="{{ $value }}" @selected($old('state', $row->state ?? 'off') === $value)>{{ $label }}</option>
                                 @endforeach
                             </select></div>
+                        @if($free)
+                            <p class="self-end pb-2 text-sm text-gray-600 sm:col-span-3" data-free>Free: no price. Every connected business brings another one onto iruali.</p>
+                        @else
                         <div><label for="price-{{ $key }}" class="block text-xs font-medium text-gray-700">Price (MVR, 0 = free)</label>
                             <input id="price-{{ $key }}" name="features[{{ $key }}][price]" type="number" min="0" step="0.01" inputmode="decimal" value="{{ $old('price', $row ? number_format((float) $row->price, 2, '.', '') : '0') }}" class="{{ $field }}"></div>
                         <div><label for="billing-{{ $key }}" class="block text-xs font-medium text-gray-700">Charged</label>
@@ -48,12 +53,19 @@
                             </select></div>
                         <div><label for="trial-{{ $key }}" class="block text-xs font-medium text-gray-700">Free until (trial)</label>
                             <input id="trial-{{ $key }}" name="features[{{ $key }}][trial_until]" type="date" value="{{ $old('trial_until', $row?->trial_until?->toDateString()) }}" class="{{ $field }}"></div>
+                        @endif
                     </div>
+                    @error("features.$key.price")<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
                     <div class="mt-2"><label for="note-{{ $key }}" class="block text-xs font-medium text-gray-700">Note (staff only)</label>
                         <input id="note-{{ $key }}" name="features[{{ $key }}][note]" maxlength="255" value="{{ $old('note', $row?->note) }}" class="{{ $field }}"></div>
                 </fieldset>
             @endforeach
-            <p class="text-xs text-gray-600">Prices include GST when iruali is GST-registered. The first charge is made on the day a feature is switched on, or the day after its trial ends. People and businesses comes with any other feature and has no price.</p>
+            <div class="space-y-1 text-xs text-gray-600" data-form-help>
+                <p>Prices include GST when iruali is GST-registered. The first charge is made on the day a feature is switched on, or the day after its trial ends. Changing or clearing a trial charges from that day on, never for the free days before.</p>
+                <p>On is charged. Read-only (the shop sees and downloads everything, changes nothing) is not charged. Off is not charged, and stays read-only for {{ \App\Business\Billing\BusinessAccess::KEEP_DAYS }} days so the shop can download its records (Seller Terms).</p>
+                <p>Switching a feature On while a fee is unpaid keeps it on for {{ (int) config('business.grace_days', 14) }} days from today; still unpaid then, it turns read-only again.</p>
+                <p>People and businesses has no price: it is on with any paid feature on, and read-only with only Trade connections, which stays free.</p>
+            </div>
             <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Save features</button>
         </form>
 

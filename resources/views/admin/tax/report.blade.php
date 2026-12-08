@@ -125,7 +125,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
-                        @foreach(['commission' => __('Commission'), 'delivery' => __('Delivery fees')] as $key => $label)
+                        @foreach(['commission' => __('Commission'), 'delivery' => __('Delivery fees'), 'business' => __('Business tools fees')] as $key => $label)
                             @php $line = $report['iruali'][$key]; @endphp
                             <tr data-line="{{ $key }}">
                                 <td class="px-4 py-2 font-medium text-gray-900">{{ $label }}</td>

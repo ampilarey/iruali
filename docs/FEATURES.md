@@ -743,8 +743,13 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
 `app/Business`; every table `biz_*` carries the shop and is read only through `OfShop`
 (`ShopIsolationTest` proves one shop never reaches another's rows).
 
-- **Fees (part 1).** Monthly fees charged in advance from the next payout, receipts `INV-B-000001`;
-  unpaid for 14 days → that feature read-only (pages open, changes refused). `business:bill` daily.
+- **Fees (part 1).** Monthly fees charged in advance from the next payout, receipts `INV-B-000001`
+  (the shop's tax details kept as issued; in iruali's GST report and Finance income in the month paid);
+  unpaid for 14 days → that feature read-only (pages open, changes refused), paid → on at once.
+  `business:bill` daily. Never charged for days free (trial), off, read-only (by an admin or for an
+  unpaid fee) or while the shop is suspended; a charge is never due before the day it is made. An
+  admin switching a feature on while a fee is unpaid keeps it on for 14 days more. Trade connections
+  stay free, and do not open people and the books by themselves.
 - **People and books (part 2).** Suppliers, customers, workers; double-entry books in laari
   (`Books`, the only writer); opening balances; statements printable and shared by a signed link;
   closing the books through a day. `business:check` proves the books nightly.

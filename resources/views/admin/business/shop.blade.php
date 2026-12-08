@@ -26,7 +26,7 @@
                         <p class="text-xs text-gray-500">
                             @if($row?->asked_at && ($row->state ?? 'off') === 'off')<span class="font-semibold text-amber-800" data-asked>Asked {{ $row->asked_at->format('j M Y') }}</span>@endif
                             @if($row?->held_at)<span class="font-semibold text-red-700" data-held>Read-only since {{ $row->held_at->format('j M Y') }}: a fee is unpaid</span>@endif
-                            @if($row?->billing_from) · on since {{ $row->billing_from->format('j M Y') }}@endif
+                            @if($row?->billing_from && $row->charged()) · charged from {{ $row->billing_from->format('j M Y') }}@endif
                             @if($row?->billed_until) · charged to {{ $row->billed_until->format('j M Y') }}@endif
                         </p>
                     </div>
@@ -92,7 +92,7 @@
                                     </form>
                                     <div class="mt-1 flex gap-1">
                                         <form method="POST" action="{{ route('admin.business.charges.waive', $charge) }}" onsubmit="return confirm('Waive this charge? The shop does not pay it.')">@csrf<button class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">Waive</button></form>
-                                        <form method="POST" action="{{ route('admin.business.charges.void', $charge) }}" onsubmit="return confirm('Void this charge? Use this for a charge made in error.')">@csrf<button class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">Void</button></form>
+                                        <form method="POST" action="{{ route('admin.business.charges.void', $charge) }}" onsubmit="return confirm('Void this charge? Use this for a charge made in error. A one-time fee is charged again at the next run unless its price is set to 0 first.')">@csrf<button class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">Void</button></form>
                                     </div>
                                 @endif
                             </td>

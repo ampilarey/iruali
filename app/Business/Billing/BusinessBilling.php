@@ -19,9 +19,10 @@ use Throwable;
 /**
  * Charging for Business tools features (docs/BUSINESS_TOOLS_BUILD.md, part 1).
  *
- * - A charged feature (a price above zero) that is on or read-only makes its charges from the day it
- *   was switched on, or the day after its trial ends: a one-time feature once, a monthly feature one
- *   whole month at a time, in advance.
+ * - A feature with a price that is on makes its charges from the day it started to be charged for
+ *   (ShopFeature::$billing_from: switched on with a price, or a price put on it), or the day after its
+ *   trial ends: a one-time feature once, a monthly feature one whole month at a time, in advance.
+ *   Never for days it was free, off or set read-only by an admin, and never twice for a month.
  * - A charge is taken from the shop's next payout: it is a SellerAdjustment, and counts as paid when
  *   the payout that settles it is paid. An admin can record a transfer instead, or waive or void it.
  * - A charge still unpaid `business.grace_days` after its due day turns its feature read-only: the shop
@@ -87,13 +88,14 @@ class BusinessBilling
     public function charge(ShopFeature $feature, Carbon $today): int
     {
         $shop = $feature->shop;
-        if ($shop === null || OwnShop::is($shop) || ! $this->chargeable($feature)) {
+        // A shop that is suspended or no longer approved has no Business tools (BusinessAccess), so no fees
+        if ($shop === null || OwnShop::is($shop) || ! $shop->isSeller() || ! $feature->chargeable()) {
             return 0;
         }
 
         $made = DB::transaction(function () use ($feature, $today, $shop) {
             $row = ShopFeature::whereKey($feature->id)->lockForUpdate()->first();
-            if ($row === null || ! $this->chargeable($row)) {
+            if ($row === null || ! $row->chargeable()) {
                 return [];
             }
             $start = $this->firstDay($row);
@@ -103,8 +105,9 @@ class BusinessBilling
 
             $made = [];
             if ($row->billing === ShopFeature::ONE_TIME) {
-                // Once only: a one-time feature that has any charge (even a void one) is not charged again
-                if (! $row->charges()->exists() && $start->lte($today)) {
+                // Once only: not again when a one-time charge is due, paid or waived. One made in error
+                // and voided is made again (at the price now set; price zero for none)
+                if (! $row->charges()->whereNull('period_to')->where('status', '!=', ShopFeatureCharge::VOID)->exists() && $start->lte($today)) {
                     $made[] = $this->makeCharge($row, $shop, $start, null);
                 }
 
@@ -128,12 +131,6 @@ class BusinessBilling
         }
 
         return count($made);
-    }
-
-    /** A priced feature that is on, or read-only only because a charge went unpaid */
-    protected function chargeable(ShopFeature $feature): bool
-    {
-        return $feature->charged() && ($feature->state === ShopFeature::ON || ($feature->state === ShopFeature::READ_ONLY && $feature->held_at !== null));
     }
 
     /** The first day a feature is charged for: the day it was switched on, or the day after its trial. */

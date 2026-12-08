@@ -59,4 +59,13 @@ class ShopFeature extends Model
     {
         return $this->billing !== null && (float) $this->price > 0;
     }
+
+    /**
+     * Whether fees run for it now: it has a price, and is on, or read-only only because a fee went
+     * unpaid (it is still the shop's). One an admin set to read-only, or off, is not charged.
+     */
+    public function chargeable(): bool
+    {
+        return $this->charged() && ($this->state === self::ON || ($this->state === self::READ_ONLY && $this->held_at !== null));
+    }
 }

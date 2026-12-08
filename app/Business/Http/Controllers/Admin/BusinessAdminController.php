@@ -80,10 +80,18 @@ class BusinessAdminController extends Controller
             if (! $row->exists && $values['state'] === ShopFeature::OFF && $price == 0 && $values['trial_until'] === null && $values['note'] === null) {
                 continue; // nothing to keep for a feature never switched on
             }
+            $wasCharged = $row->exists && $row->chargeable();
             $row->fill($values);
             if ($values['state'] !== ShopFeature::OFF) {
                 $row->asked_at = null; // asked and answered
                 $row->billing_from ??= now()->startOfDay();
+            }
+            // Charging starts today when the feature starts to be charged for (switched on with a price, a
+            // price put on a free one, on again after being off) or is charged another way: never for the
+            // days before. A month already charged is not charged again (BusinessBilling goes on from
+            // billed_until).
+            if ($row->chargeable() && (! $wasCharged || $row->isDirty('billing'))) {
+                $row->billing_from = now()->startOfDay();
             }
             // An admin choosing the state answers for it: an unpaid-fee pause no longer applies
             if ($row->isDirty('state')) {

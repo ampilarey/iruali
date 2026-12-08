@@ -239,6 +239,37 @@ class BusinessFeaturesTest extends TestCase
         $this->actingAs($other)->get(route('seller.business.receipt', $charge->id))->assertNotFound();
     }
 
+    public function test_a_real_payout_takes_the_fee_and_shows_it_to_the_shop(): void
+    {
+        // The shop has MVR 900 of earnings waiting, and a MVR 150 fee
+        $this->shop->bankAccount()->create(['bank' => 'bml', 'account_name' => 'Catch N Go', 'account_number' => '7730000000001']);
+        $order = \App\Models\Order::factory()->create(['status' => 'delivered', 'payment_status' => 'paid']);
+        \App\Models\SellerOrder::create(['order_id' => $order->id, 'seller_id' => $this->shop->id, 'status' => 'delivered', 'subtotal' => 1000, 'commission_rate' => 10, 'commission_amount' => 100, 'seller_earnings' => 900]);
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '150', 'billing' => 'monthly']]);
+        $this->bill('2027-01-10');
+        $payouts = app(\App\Services\PayoutService::class);
+        $this->assertEquals(750.0, $payouts->balances($this->shop)['available'], 'earnings less the fee');
+
+        // The admin pays the shop (the marketplace's own payout code, untouched): MVR 750 leaves, the fee is settled
+        Carbon::setTestNow('2027-01-12 10:00:00');
+        $payout = $payouts->createPayout($this->shop, null, 'TRX-9', null, $this->admin);
+        $this->assertNotNull($payout);
+        $this->assertSame('750.00', $payout->fresh()->amount);
+
+        // The fee counts as paid as soon as the shop opens its Business tools page (no wait for the nightly run)
+        $page = $this->actingAs($this->shop)->get(route('seller.business.home'))->assertOk()->assertDontSee('data-business-due', false);
+        $charge = ShopFeatureCharge::sole();
+        $this->assertSame(['paid', 'payout', '2027-01-12'], [$charge->status, $charge->paid_by, $charge->paid_on->toDateString()]);
+        $this->assertStringContainsString(route('seller.business.receipt', $charge->id), $page->getContent());
+        $this->assertSame(0, $this->bill('2027-01-30')['paused']);
+
+        // iruali's invoice for that payout counts the fee among the deductions settled
+        $invoice = app(\App\Services\GstService::class)->commissionInvoice($payout->fresh());
+        $this->assertEquals(-150.0, $invoice['adjustments']);
+        // ... and the shop's earnings page names it
+        $this->actingAs($this->shop)->get(route('seller.earnings'))->assertOk()->assertSee('Business tools: Stock');
+    }
+
     public function test_waive_and_void_drop_the_payout_deduction(): void
     {
         $this->setFeatures(['stock' => ['state' => 'on', 'price' => '100', 'billing' => 'monthly'], 'buying' => ['state' => 'on', 'price' => '80', 'billing' => 'monthly']]);
@@ -268,6 +299,70 @@ class BusinessFeaturesTest extends TestCase
         $this->assertSame(0, $this->bill('2027-03-10')['charged']);
         $this->actingAs($own)->get(route('seller.business.home'))->assertOk()->assertSee('data-own-shop', false);
         $this->asAdmin()->get(route('admin.business.shop', $own))->assertOk()->assertSee('data-own-shop', false);
+    }
+
+    public function test_a_feature_is_never_charged_for_days_it_was_free_off_or_already_paid_for(): void
+    {
+        $periods = fn () => ShopFeatureCharge::orderBy('id')->get()->map(fn ($c) => $c->period_from->toDateString().' '.$c->amount)->all();
+
+        // Free from 10 January; a price from 1 June: June is the first month charged, not the months it was free
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '0']]);
+        $this->bill('2027-05-31');
+        Carbon::setTestNow('2027-06-01 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '150', 'billing' => 'monthly']]);
+        $this->bill('2027-06-01');
+        $this->assertSame(['2027-06-01 150.00'], $periods());
+
+        // Switched off on 20 June, on again on 5 September: nothing for the months it was off
+        Carbon::setTestNow('2027-06-20 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'off', 'price' => '150', 'billing' => 'monthly']]);
+        $this->assertSame(0, $this->bill('2027-08-15')['charged']);
+        Carbon::setTestNow('2027-09-05 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '150', 'billing' => 'monthly']]);
+        $this->bill('2027-09-05');
+        $this->assertSame(['2027-06-01 150.00', '2027-09-05 150.00'], $periods());
+
+        // Off and on again inside the month already charged (5 Sep – 4 Oct): not charged twice for it
+        Carbon::setTestNow('2027-09-10 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'off', 'price' => '150', 'billing' => 'monthly']]);
+        Carbon::setTestNow('2027-09-20 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '150', 'billing' => 'monthly']]);
+        $this->assertSame(0, $this->bill('2027-09-20')['charged']);
+        $this->assertSame(1, $this->bill('2027-10-05')['charged']);
+        $this->assertSame('2027-10-05 150.00', last($periods()));
+
+        // A new price applies from the next month charged
+        Carbon::setTestNow('2027-10-20 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '200', 'billing' => 'monthly']]);
+        $this->assertSame(0, $this->bill('2027-10-20')['charged']);
+        $this->bill('2027-11-05');
+        $this->assertSame('2027-11-05 200.00', last($periods()));
+
+        // A suspended shop has no Business tools, and is not charged for them
+        $this->shop->forceFill(['status' => 'suspended'])->save();
+        $this->assertSame(0, $this->bill('2027-12-05')['charged']);
+    }
+
+    public function test_a_one_time_fee_made_in_error_and_voided_is_charged_again_at_the_right_price(): void
+    {
+        $this->setFeatures(['trips' => ['state' => 'on', 'price' => '900', 'billing' => 'one_time']]);
+        $this->bill('2027-01-10');
+        $this->asAdmin()->post(route('admin.business.charges.void', ShopFeatureCharge::sole()))->assertSessionHasNoErrors();
+        $this->setFeatures(['trips' => ['state' => 'on', 'price' => '500', 'billing' => 'one_time']]);
+        $this->assertSame(1, $this->bill('2027-01-11')['charged']);
+        $this->assertSame(['void 900.00', 'due 500.00'], ShopFeatureCharge::orderBy('id')->get()->map(fn ($c) => $c->status.' '.$c->amount)->all());
+        // Waived is settled: not charged again
+        $this->asAdmin()->post(route('admin.business.charges.waive', ShopFeatureCharge::where('status', 'due')->sole()))->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->bill('2027-02-11')['charged']);
+
+        // A monthly feature changed to one-time owes the one-time fee once
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '100', 'billing' => 'monthly']]);
+        $this->bill('2027-02-11');
+        Carbon::setTestNow('2027-02-20 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '1000', 'billing' => 'one_time']]);
+        $this->assertSame(1, $this->bill('2027-03-11')['charged']);
+        $this->assertSame(0, $this->bill('2027-04-11')['charged']);
+        $this->assertSame(['100.00', '1000.00'], ShopFeatureCharge::where('feature', 'stock')->orderBy('id')->pluck('amount')->all());
     }
 
     public function test_business_context_follows_the_shop_and_is_cleared_after_the_response(): void

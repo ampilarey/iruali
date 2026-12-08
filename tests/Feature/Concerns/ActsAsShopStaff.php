@@ -185,6 +185,10 @@ trait ActsAsShopStaff
                 'trip' => 1,
                 'batch' => 1,
                 'listing' => 1,
+                // Business tools → Connections (part 12)
+                'link' => 1,
+                'inbox' => 1,
+                'code' => str_repeat('a', 32),
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

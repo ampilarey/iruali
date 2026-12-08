@@ -196,6 +196,8 @@ class DocService
         $entry = $this->books->post($day, $label, $entryLines, 'doc', $doc->getKey(), $by);
         $doc->forceFill(['entry_id' => $entry->getKey()])->save();
 
+        // A linked customer gets it in their inbox as a bill to confirm (part 12)
+        app(ConnectionService::class)->sentInvoice($doc);
         if ($customer !== null) {
             if ($paid > 0 && $paidNow !== null) {
                 $this->payments->record($customer, 'in', $paid, $day, $paidNow['account'], $paidNow['method'] ?? 'cash', $paidNow['reference'] ?? null, null, [$doc->getKey()], $by);

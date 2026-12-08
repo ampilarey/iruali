@@ -4280,5 +4280,7 @@
     "Number": "ނަންބަރު",
     "Selling": "ވިއްކުން",
     "Money": "ފައިސާ",
-    "Set by Business tools stock": "ބިޒްނަސް ޓޫލްސް ސްޓޮކުން ބަލައިގެން"
+    "Set by Business tools stock": "ބިޒްނަސް ޓޫލްސް ސްޓޮކުން ބަލައިގެން",
+    "Trades on iruali with :count business since :date|Trades on iruali with :count businesses since :date": ":date އިން ފެށިގެން :count ވިޔަފާރިއަކާ އިރުއަލީގައި ވިޔަފާރިކުރޭ|:date އިން ފެށިގެން :count ވިޔަފާރިއަކާ އިރުއަލީގައި ވިޔަފާރިކުރޭ",
+    "Connections": "ގުޅުންތައް"
 }

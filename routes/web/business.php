@@ -3,6 +3,7 @@
 use App\Business\Http\Controllers\BooksController;
 use App\Business\Http\Controllers\BusinessHomeController;
 use App\Business\Http\Controllers\BuyingController;
+use App\Business\Http\Controllers\ConnectionsController;
 use App\Business\Http\Controllers\MoneyController;
 use App\Business\Http\Controllers\PeopleController;
 use App\Business\Http\Controllers\ProcessingController;
@@ -137,6 +138,20 @@ Route::middleware(['auth', 'role:seller', 'business:staff'])->prefix('seller/bus
     Route::post('/workers/{party}/entry', [WorkersController::class, 'entry'])->name('workers.entry')->whereNumber('party');
     Route::post('/workers/{party}/pay', [WorkersController::class, 'pay'])->name('workers.pay')->whereNumber('party');
 });
+
+// Part 12: trade connections
+Route::middleware(['auth', 'role:seller', 'business:connections'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::get('/connections', [ConnectionsController::class, 'index'])->name('connections.index');
+    Route::post('/connections/invite', [ConnectionsController::class, 'invite'])->name('connections.invite')->middleware('throttle:20,60,seller.business.invite');
+    Route::post('/connections/{link}/end', [ConnectionsController::class, 'end'])->name('connections.end')->whereNumber('link');
+    Route::get('/inbox', [ConnectionsController::class, 'inbox'])->name('inbox.index');
+    Route::post('/inbox/{inbox}/confirm', [ConnectionsController::class, 'confirm'])->name('inbox.confirm')->whereNumber('inbox');
+    Route::post('/inbox/{inbox}/question', [ConnectionsController::class, 'question'])->name('inbox.question')->whereNumber('inbox');
+    Route::post('/connect/{code}', [ConnectionsController::class, 'accept'])->name('connections.accept')->where('code', '[A-Za-z0-9]{32}');
+});
+// The invitation link: opened signed in (the page says to sign in as the shop when not)
+Route::get('/business/connect/{code}', [ConnectionsController::class, 'showInvite'])->name('business.connect')
+    ->where('code', '[A-Za-z0-9]{32}')->middleware(['auth', 'throttle:30,1,business.connect']);
 
 // A trip's settlement sheet by its signed link, for the crew (no sign-in)
 Route::get('/business/trips/{shop}/{trip}', [TripsController::class, 'shared'])->name('business.trip.shared')

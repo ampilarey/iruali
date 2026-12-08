@@ -50,6 +50,10 @@
                 <div class="min-w-0">
                     <h1 class="font-display text-xl lg:text-3xl font-bold text-dark truncate">{{ $title }}</h1>
                     @include('sellers._verified_badge', ['seller' => $seller, 'style' => 'inline'])
+                    @if($trades = \App\Support\BusinessInvites::badge($seller->id))
+                        {{-- Business tools trade connections (part 12): only how many and since when, never anyone's figures --}}
+                        <span class="ms-1 inline-flex items-center rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800" data-trades-badge>{{ trans_choice('Trades on iruali with :count business since :date|Trades on iruali with :count businesses since :date', $trades['count'], ['count' => $trades['count'], 'date' => \Illuminate\Support\Carbon::parse($trades['since'])->format('M Y')]) }}</span>
+                    @endif
                     <p class="text-sm text-gray-600 flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         @if($seller->homeIsland)
                             <span class="inline-flex items-center gap-1" data-shop-based-in><x-icon name="map-pin" class="w-4 h-4" />{{ __('Based in :place', ['place' => $seller->homeIsland->label()]) }}</span>

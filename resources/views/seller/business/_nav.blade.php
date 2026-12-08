@@ -27,6 +27,9 @@
     if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'staff')) {
         $bizLinks['seller.business.workers.index'] = [__('Workers'), 'seller.business.workers.*'];
     }
+    if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'connections')) {
+        $bizLinks['seller.business.connections.index'] = [__('Connections'), ['seller.business.connections.*', 'seller.business.inbox.*']];
+    }
 @endphp
 @if(count($bizLinks) > 1)
     <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>

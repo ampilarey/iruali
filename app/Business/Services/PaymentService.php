@@ -66,6 +66,8 @@ class PaymentService
             if ($against === null) {
                 $this->applyCredit($party, $direction, $docIds);
             }
+            // A linked business is asked to confirm it (part 12)
+            app(ConnectionService::class)->sentPayment($payment);
 
             return $payment->refresh();
         });

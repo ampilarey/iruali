@@ -167,8 +167,23 @@ class PeopleController extends BusinessController
     {
         $this->settings();
         $person = Party::query()->findOrFail($party);
+        try {
+            $url = $links->inviteUrl($person);
+        } catch (\App\Business\Services\BooksException $e) {
+            return back()->withErrors(['account_link' => $e->getMessage()]);
+        }
 
-        return back()->with('account_link', $links->inviteUrl($person))->with('success', __('Send :name this link. They open it signed in to their own iruali account.', ['name' => $person->name]));
+        return back()->with('account_link', $url)->with('success', __('Send :name this link. They open it signed in to their own iruali account.', ['name' => $person->name]));
+    }
+
+    /** Take the person's iruali account off them (linked by mistake, or to send a new link). */
+    public function accountUnlink(int $party, \App\Business\Services\AccountLinks $links): RedirectResponse
+    {
+        $this->settings();
+        $person = Party::query()->findOrFail($party);
+        $links->unlink($person);
+
+        return back()->with('success', __(':name is unlinked: they no longer see anything from your shop.', ['name' => $person->name]));
     }
 
     /** @return array{0: Carbon, 1: Carbon} the statement's days: this year so far unless chosen */

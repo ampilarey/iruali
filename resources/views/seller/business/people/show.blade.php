@@ -60,8 +60,10 @@
 
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-account-link>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Their own iruali account') }}</h2>
+            @error('account_link')<p class="mt-1 text-sm text-red-700">{{ $message }}</p>@enderror
             @if($party->user_id)
                 <p class="mt-1 text-sm text-green-700">{{ __('Linked: they see what is about them (pay, shares, bills) in their iruali account and on Telegram.') }}</p>
+                <form method="POST" action="{{ route('seller.business.people.account-unlink', $party) }}" class="mt-2">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700" onclick="return confirm(@js(__('Unlink their account? They will no longer see anything from your shop.')))">{{ __('Unlink') }}</button></form>
             @else
                 <p class="mt-1 text-sm text-gray-600">{{ __('Send them a link: signed in to their own iruali account, they see their pay and shares, or the bills you send them, and can confirm them.') }}</p>
                 @if(session('account_link'))<p class="mt-2 break-all rounded bg-gray-50 p-2 text-sm" dir="ltr" data-account-link-url>{{ session('account_link') }}</p>@endif

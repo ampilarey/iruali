@@ -44,7 +44,11 @@ class BusinessAccountController extends Controller
     public function answer(Request $request, int $shop, int $doc, AccountLinks $links): RedirectResponse
     {
         $data = $request->validate(['status' => ['required', 'in:confirmed,questioned'], 'note' => ['nullable', 'required_if:status,questioned', 'string', 'max:500']]);
-        $links->answer($request->user(), $shop, $doc, $data['status'], $data['note'] ?? null);
+        try {
+            $links->answer($request->user(), $shop, $doc, $data['status'], $data['note'] ?? null);
+        } catch (BooksException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', $data['status'] === 'confirmed' ? __('Thank you: the shop sees it is confirmed.') : __('The shop sees your question.'));
     }

@@ -93,6 +93,7 @@ class PaymentService
                 $this->applyCredit($party, $locked->direction);
             }
         });
+        app(ConnectionService::class)->withdrawn($payment); // part 12: a linked shop can no longer confirm it (never fails the void)
     }
 
     /**

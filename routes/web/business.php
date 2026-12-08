@@ -45,6 +45,7 @@ Route::middleware(['auth', 'role:seller', 'business:people'])->prefix('seller/bu
     Route::post('/people/{party}/opening/{entry}/undo', [PeopleController::class, 'undoOpening'])->name('people.opening.undo')->whereNumber('party')->whereNumber('entry');
     Route::get('/people/{party}/statement', [PeopleController::class, 'statement'])->name('people.statement')->whereNumber('party');
     Route::post('/people/{party}/account-link', [PeopleController::class, 'accountLink'])->name('people.account-link')->whereNumber('party');
+    Route::post('/people/{party}/account-unlink', [PeopleController::class, 'accountUnlink'])->name('people.account-unlink')->whereNumber('party');
 
     Route::get('/books', [BooksController::class, 'index'])->name('books');
     Route::post('/books/accounts', [BooksController::class, 'storeAccount'])->name('books.accounts.store');
@@ -161,8 +162,12 @@ Route::middleware(['auth', 'role:seller', 'business:connections'])->prefix('sell
     Route::post('/connections/{link}/end', [ConnectionsController::class, 'end'])->name('connections.end')->whereNumber('link');
     Route::get('/inbox', [ConnectionsController::class, 'inbox'])->name('inbox.index');
     Route::post('/inbox/{inbox}/confirm', [ConnectionsController::class, 'confirm'])->name('inbox.confirm')->whereNumber('inbox');
-    Route::post('/inbox/{inbox}/question', [ConnectionsController::class, 'question'])->name('inbox.question')->whereNumber('inbox');
-    Route::post('/connect/{code}', [ConnectionsController::class, 'accept'])->name('connections.accept')->where('code', '[A-Za-z0-9]{32}');
+    Route::post('/inbox/{inbox}/question', [ConnectionsController::class, 'question'])->name('inbox.question')->whereNumber('inbox')->middleware('throttle:20,60,seller.business.inbox.question');
+});
+// Accepting an invitation: any approved shop, with or without trade connections yet (they are free and
+// switched on by accepting), so not behind business:connections
+Route::middleware(['auth', 'role:seller', 'business'])->prefix('seller/business')->name('seller.business.')->group(function () {
+    Route::post('/connect/{code}', [ConnectionsController::class, 'accept'])->name('connections.accept')->where('code', '[A-Za-z0-9]{32}')->middleware('throttle:20,60,seller.business.connections.accept');
 });
 // The invitation link: opened signed in (the page says to sign in as the shop when not)
 Route::get('/business/connect/{code}', [ConnectionsController::class, 'showInvite'])->name('business.connect')

@@ -111,6 +111,7 @@ return [
             'seller.business.invoices.index', 'seller.business.invoices.show', 'seller.business.invoices.print', 'seller.business.owed',
             'seller.business.trips.index', 'seller.business.trips.show', 'seller.business.trips.sheet',
             'seller.business.batches.index', 'seller.business.batches.show',
+            'seller.business.connections.index', 'seller.business.inbox.index',
             'seller.settings.telegram', 'seller.settings.telegram.*',
             'seller.help', 'seller.help.*',
             'seller.terms.show',

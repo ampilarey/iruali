@@ -33,6 +33,27 @@
                             <div><dt class="text-xs text-gray-500">{{ __('Difference') }}</dt><dd class="{{ ($b['difference'] ?? 0) !== 0 ? 'font-semibold text-red-700' : 'text-gray-700' }}" data-difference="{{ $b['difference'] }}">{{ $money($b['difference']) }}</dd></div>
                         </dl>
                         <p class="text-xs text-gray-500">{{ __('Above zero: they owe you. Below zero: you owe them.') }}</p>
+                        @php $differs = $row['differs']; @endphp
+                        @if($differs['rows'] !== [] || ($differs['rest'] ?? 0) !== 0)
+                            <div class="rounded-lg bg-gray-50 p-3 text-sm" data-differs>
+                                <p class="text-xs font-semibold text-gray-700">{{ __('What differs') }}</p>
+                                <ul class="mt-1 space-y-1">
+                                    @foreach($differs['rows'] as $line)
+                                        <li class="flex flex-wrap items-baseline justify-between gap-x-2" data-differs-row>
+                                            <span class="min-w-0">{{ $line['label'] }} · <span class="text-gray-600">{{ $line['status'] }}</span></span>
+                                            <span class="whitespace-nowrap">{{ $money($line['amount']) }}</span>
+                                        </li>
+                                    @endforeach
+                                    @if(($differs['rest'] ?? 0) !== 0)
+                                        <li class="flex flex-wrap items-baseline justify-between gap-x-2 text-gray-600">
+                                            <span class="min-w-0">{{ __('The rest: something only one of you typed in') }}</span>
+                                            <span class="whitespace-nowrap">{{ $money($differs['rest']) }}</span>
+                                        </li>
+                                    @endif
+                                </ul>
+                            </div>
+                        @endif
+                        <span hidden data-differs-rest="{{ $differs['rest'] }}"></span>
                         @if($row['link']->status === 'linked')
                             <form method="POST" action="{{ route('seller.business.connections.end', $row['link']) }}">@csrf<button type="submit" class="min-h-11 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('End this connection? Both of you keep your own records.')))">{{ __('End the connection') }}</button></form>
                         @endif

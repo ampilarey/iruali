@@ -294,6 +294,7 @@ class DocService
                 $this->payments->applyCredit($party, $locked->kind === 'purchase' ? 'out' : 'in');
             }
         });
+        app(ConnectionService::class)->withdrawn($doc); // part 12: a linked shop can no longer confirm it (never fails the void)
     }
 
     /** The next number in the shop's series for a kind (the unique index stops two taking the same). */

@@ -43,7 +43,7 @@ return [
             'seller.help', 'seller.help.*',
             'seller.messages', 'seller.messages.*', // customers' item questions and the shop's thread with iruali
             'seller.terms.show', // the Seller Terms page; only the owner agrees (owner_only)
-            'seller.business.*', // Business tools, except set-up, fees, closing the books and settling a trip (owner_only)
+            'seller.business.*', // Business tools, except set-up, fees, closing the books and settling a trip (owner_only) and the owner's own money in and out (MoneyController)
         ],
 
         // Packing and handing over orders: the order pages (view, move the part along, delivery
@@ -104,7 +104,7 @@ return [
             'seller.business.home', 'seller.business.dashboard',
             'seller.business.money.*', 'seller.business.expenses.*', 'seller.business.reports.*',
             'seller.business.workers.*',
-            'seller.business.books', 'seller.business.export',
+            'seller.business.books', 'seller.business.export', 'seller.business.books.accounts.store', // adding a cash or bank account or an expense category
             'seller.business.people.index', 'seller.business.people.show', 'seller.business.people.statement',
             'seller.business.items.index', 'seller.business.items.show', 'seller.business.counts.index', 'seller.business.counts.show',
             'seller.business.purchases.index', 'seller.business.purchases.show', 'seller.business.owe',
@@ -132,7 +132,7 @@ return [
         // Business tools: set-up, its fees, closing the books and settling a trip are the owner's
         'seller.business.setup', 'seller.business.setup.*',
         'seller.business.ask', 'seller.business.receipt',
-        'seller.business.books.close', 'seller.business.books.accounts.store',
+        'seller.business.books.close',
         'seller.business.trips.settle',
     ],
 

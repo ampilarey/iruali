@@ -54,7 +54,7 @@ class BooksController extends BusinessController
         return back()->with('success', __(':name was added.', ['name' => $name]));
     }
 
-    /** Close the books through a day (the shop's owner: Business tools are the owner's for now). */
+    /** Close the books through a day: the shop's owner only (owner_only in config/shop_staff.php, part 11). */
     public function close(Request $request, Books $books): RedirectResponse
     {
         $this->settings();

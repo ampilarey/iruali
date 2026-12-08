@@ -771,8 +771,13 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
   orders, pre-order stock, cancels and returns move the item; iruali's commission is the shop's
   expense and a paid payout clears what iruali owed; the stock page, product form, bulk edit and CSV
   import cannot change a linked listing.
-- **Workers and roles (part 11).** Wages, bonuses, deductions, advances; roles storekeeper, buyer,
-  sales and accountant, and managers for everything but the owner's pages (`config/shop_staff.php`).
+- **Workers and roles (part 11).** Wages (dated, so last month's go in last month), bonuses,
+  deductions, advances; each worker's page with their statement (wages, shares from trips, advances,
+  paid, balance) and an Undo on each wage and payment; a worker still owed stays listed when archived.
+  Roles storekeeper, buyer (suppliers only in People), sales (customers only) and accountant, and
+  managers for everything but the owner's pages (`config/shop_staff.php`); the owner's own money in
+  and out (and its undo) is the owner's, opening balances the owner's or a manager's, and going over
+  a credit limit needs the owner or a manager.
 - **Trade connections (part 12).** Linked shops (invited by link or SMS): invoices arrive as bills to
   confirm, payments ask to be confirmed, a question opens a message thread, both balances side by
   side; the public page shows only how many and since when.

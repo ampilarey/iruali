@@ -29,7 +29,7 @@
         </section>
 
         @if($item->tracks_stock)
-            @unless($hasOpening)
+            @if(! $hasOpening && \App\Business\Http\Controllers\PeopleController::maySetOpenings()){{-- booked against the owner's money: the owner or a manager --}}
                 <form method="POST" action="{{ route('seller.business.items.opening', $item) }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-3 sm:p-6" data-opening-stock>
                     @csrf
                     <h2 class="text-base font-semibold text-gray-900 sm:col-span-3">{{ __('Opening stock') }}</h2>
@@ -39,7 +39,7 @@
                     <div><label for="o-date" class="block text-sm font-medium text-gray-700">{{ __('As of') }}</label><input id="o-date" name="date" type="date" required value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" class="{{ $field }}"></div>
                     <div class="sm:col-span-3"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save opening stock') }}</button></div>
                 </form>
-            @endunless
+            @endif
 
             <form method="POST" action="{{ route('seller.business.items.adjust', $item) }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-2 sm:p-6" data-adjust-stock>
                 @csrf

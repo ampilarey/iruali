@@ -74,7 +74,7 @@ class MoneyController extends BusinessController
             'note' => ['nullable', 'string', 'max:300'],
         ]);
         // The owner's own money in and out is the owner's to record (part 11)
-        abort_if(in_array($data['kind'], ['owner_in', 'owner_out'], true) && ! $request->user()?->is($this->shop()), 403);
+        abort_if(in_array($data['kind'], Transfer::OWNERS, true) && ! $request->user()?->is($this->shop()), 403);
         $find = fn (?int $id) => $id ? Account::query()->where('is_money', true)->find($id) : null;
         try {
             $money->transfer($data['kind'], $find($data['from_account_id'] ?? null), $find($data['to_account_id'] ?? null), Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $data['note'] ?? null, $request->user());
@@ -88,8 +88,11 @@ class MoneyController extends BusinessController
     public function voidTransfer(Request $request, int $transfer, MoneyService $money): RedirectResponse
     {
         $this->settings();
+        $row = Transfer::query()->findOrFail($transfer);
+        // ...and to undo: undoing it changes the owner's money just as recording it does
+        abort_if(in_array($row->kind, Transfer::OWNERS, true) && ! $request->user()?->is($this->shop()), 403);
         try {
-            $money->voidTransfer(Transfer::query()->findOrFail($transfer), $request->user());
+            $money->voidTransfer($row, $request->user());
         } catch (BooksException $e) {
             return back()->withErrors(['transfer' => $e->getMessage()]);
         }

@@ -9,6 +9,7 @@ use App\Business\Services\BooksException;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
 use App\Models\User;
+use App\Support\CurrentShop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,6 +20,10 @@ use Illuminate\View\View;
  * Business tools → People (docs/BUSINESS_TOOLS_BUILD.md, part 2): suppliers, customers and workers in
  * one list; each person's page shows what they owe or are owed, a dated statement that prints and is
  * shared by a signed link, and their opening balance (what was owed before Business tools).
+ *
+ * Staff see what their role allows (part 11): a buyer only suppliers and what is owed to them as
+ * suppliers, sales only customers and what they owe; neither sees a worker's pay nor adds a worker.
+ * Opening balances (booked against the owner's money) are the owner's or a manager's.
  */
 class PeopleController extends BusinessController
 {
@@ -26,7 +31,8 @@ class PeopleController extends BusinessController
     {
         $this->settings();
         $search = trim((string) $request->query('q', ''));
-        $role = in_array($request->query('role'), ['supplier', 'customer', 'worker'], true) ? (string) $request->query('role') : null;
+        [$only, $accounts] = $this->seen();
+        $role = $only ?? (in_array($request->query('role'), ['supplier', 'customer', 'worker'], true) ? (string) $request->query('role') : null);
         $archived = $request->boolean('archived');
 
         $people = Party::query()
@@ -34,16 +40,18 @@ class PeopleController extends BusinessController
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$search.'%')->orWhere('phone', 'like', '%'.$search.'%')))
             ->when($role, fn ($q, $role) => $q->where('is_'.$role, true))
             ->orderBy('name')->paginate(30)->withQueryString();
-        $balances = $people->getCollection()->mapWithKeys(fn (Party $party) => [$party->getKey() => $books->partyBalance($party)]);
+        $balances = $people->getCollection()->mapWithKeys(fn (Party $party) => [$party->getKey() => $this->balanceOf($books, $party, $accounts)]);
 
-        return view('seller.business.people.index', compact('people', 'balances', 'search', 'role', 'archived'));
+        return view('seller.business.people.index', compact('people', 'balances', 'search', 'role', 'archived', 'only'));
     }
 
     public function create(): View
     {
         $this->settings();
 
-        return view('seller.business.people.form', ['party' => new Party(['is_customer' => true])]);
+        [$only] = $this->seen();
+
+        return view('seller.business.people.form', ['party' => new Party(['is_'.($only ?? 'customer') => true]), 'only' => $only]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -57,18 +65,21 @@ class PeopleController extends BusinessController
     public function show(Request $request, int $party, Books $books): View
     {
         $settings = $this->settings();
-        $person = Party::query()->findOrFail($party);
+        $person = $this->person($party);
+        [$only, $accounts] = $this->seen();
         [$from, $to] = $this->period($request);
 
         return view('seller.business.people.show', [
             'party' => $person,
             'settings' => $settings,
-            'balance' => $books->partyBalance($person),
-            'statement' => $books->statement($person, $from, $to),
+            'balance' => $this->balanceOf($books, $person, $accounts),
+            'statement' => $books->statement($person, $from, $to, $accounts),
             'from' => $from,
             'to' => $to,
-            'openings' => Entry::query()->where('source_type', 'opening')->where('source_id', $person->getKey())->whereNull('reverses_id')->orderBy('date')->get(),
-            'shareUrl' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(30), ['shop' => $this->shop()->id, 'party' => $person->getKey(), 'from' => $from->toDateString(), 'to' => $to->toDateString()]),
+            'only' => $only,
+            'openings' => $only === null ? Entry::query()->where('source_type', 'opening')->where('source_id', $person->getKey())->whereNull('reverses_id')->orderBy('date')->get() : collect(),
+            // The link the person is sent opens only what the sender may see
+            'shareUrl' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(30), ['shop' => $this->shop()->id, 'party' => $person->getKey(), 'from' => $from->toDateString(), 'to' => $to->toDateString()] + ($accounts !== [] ? ['only' => $accounts[0]] : [])),
         ]);
     }
 
@@ -104,6 +115,7 @@ class PeopleController extends BusinessController
     public function opening(Request $request, int $party, Books $books): RedirectResponse
     {
         $this->settings();
+        self::mustSetOpenings();
         $person = Party::query()->findOrFail($party);
         $data = $request->validate([
             'direction' => ['required', 'in:they_owe,we_owe'],
@@ -128,6 +140,7 @@ class PeopleController extends BusinessController
     public function undoOpening(Request $request, int $party, int $entry, Books $books): RedirectResponse
     {
         $this->settings();
+        self::mustSetOpenings();
         $person = Party::query()->findOrFail($party);
         $opening = Entry::query()->where('source_type', 'opening')->where('source_id', $person->getKey())->findOrFail($entry);
         try {
@@ -143,10 +156,11 @@ class PeopleController extends BusinessController
     public function statement(Request $request, int $party, Books $books): View
     {
         $this->settings();
-        $person = Party::query()->findOrFail($party);
+        $person = $this->person($party);
+        [, $accounts] = $this->seen();
         [$from, $to] = $this->period($request);
 
-        return view('seller.business.people.statement', ['party' => $person, 'shop' => $this->shop(), 'statement' => $books->statement($person, $from, $to), 'from' => $from, 'to' => $to, 'back' => route('seller.business.people.show', $person)]);
+        return view('seller.business.people.statement', ['party' => $person, 'shop' => $this->shop(), 'statement' => $books->statement($person, $from, $to, $accounts), 'from' => $from, 'to' => $to, 'back' => route('seller.business.people.show', $person)]);
     }
 
     /** The statement shared by its signed link (no sign-in): read for the shop in the link. */
@@ -154,11 +168,13 @@ class PeopleController extends BusinessController
     {
         $owner = User::query()->findOrFail($shop);
         [$from, $to] = $this->period($request);
+        // Sent by a buyer or sales: only what is owed to the supplier, or by the customer (the link is signed)
+        $accounts = in_array($request->query('only'), ['payable', 'receivable'], true) ? [(string) $request->query('only')] : [];
 
-        return BusinessContext::for($owner, function () use ($owner, $party, $books, $from, $to) {
+        return BusinessContext::for($owner, function () use ($owner, $party, $books, $from, $to, $accounts) {
             $person = Party::query()->findOrFail($party);
 
-            return view('seller.business.people.statement', ['party' => $person, 'shop' => $owner, 'statement' => $books->statement($person, $from, $to), 'from' => $from, 'to' => $to, 'back' => null]);
+            return view('seller.business.people.statement', ['party' => $person, 'shop' => $owner, 'statement' => $books->statement($person, $from, $to, $accounts), 'from' => $from, 'to' => $to, 'back' => null]);
         });
     }
 
@@ -202,6 +218,51 @@ class PeopleController extends BusinessController
         return $from->gt($to) ? [$to, $from] : [$from, $to];
     }
 
+    /**
+     * What the signed-in person's role sees of People: [only suppliers or customers, only these
+     * accounts]. A buyer: suppliers, what is owed to them; sales: customers, what they owe; the owner,
+     * a manager and the accountant: everyone, everything.
+     *
+     * @return array{0: ?string, 1: list<string>}
+     */
+    protected function seen(): array
+    {
+        return match (CurrentShop::role()) {
+            'buyer' => ['supplier', ['payable']],
+            'sales' => ['customer', ['receivable']],
+            default => [null, []],
+        };
+    }
+
+    /** One of the shop's people the signed-in person may see (a 404 otherwise). */
+    protected function person(int $party): Party
+    {
+        [$only] = $this->seen();
+
+        return Party::query()->when($only, fn ($q, string $only) => $q->where('is_'.$only, true))->findOrFail($party);
+    }
+
+    /**
+     * What the person owes the shop (above zero) or is owed (below zero), in the accounts given (all when none).
+     *
+     * @param  list<string>  $accounts
+     */
+    protected function balanceOf(Books $books, Party $party, array $accounts): int
+    {
+        return $accounts === [] ? $books->partyBalance($party) : array_sum(array_map(fn (string $key) => $books->partyBalanceIn($key, $party), $accounts));
+    }
+
+    /** Opening balances are booked against the owner's money: the owner's or a manager's to enter or undo. */
+    public static function maySetOpenings(): bool
+    {
+        return in_array(CurrentShop::role(), ['owner', 'manager'], true);
+    }
+
+    protected static function mustSetOpenings(): void
+    {
+        abort_unless(self::maySetOpenings(), 403);
+    }
+
     /** @return array<string, mixed> */
     protected function validated(Request $request): array
     {
@@ -216,6 +277,12 @@ class PeopleController extends BusinessController
         ]);
         foreach (['is_supplier', 'is_customer', 'is_worker'] as $flag) {
             $data[$flag] = $request->boolean($flag);
+        }
+        // A buyer adds suppliers and sales add customers; neither adds a worker
+        [$only] = $this->seen();
+        if ($only !== null) {
+            $data['is_'.$only] = true;
+            $data['is_worker'] = false;
         }
 
         return $data;

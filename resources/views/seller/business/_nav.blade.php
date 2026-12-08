@@ -30,6 +30,8 @@
     if (\App\Business\Billing\BusinessAccess::readable($bizShop, 'connections')) {
         $bizLinks['seller.business.connections.index'] = [__('Connections'), ['seller.business.connections.*', 'seller.business.inbox.*']];
     }
+    // Staff see only the pages their role opens (config/shop_staff.php)
+    $bizLinks = array_filter($bizLinks, fn ($link, $route) => \App\Support\CurrentShop::can($route), ARRAY_FILTER_USE_BOTH);
 @endphp
 @if(count($bizLinks) > 1)
     <nav class="flex flex-wrap gap-2" aria-label="{{ __('Business tools') }}" data-business-nav>

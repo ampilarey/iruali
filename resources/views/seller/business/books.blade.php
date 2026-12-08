@@ -5,7 +5,8 @@
 
 @section('content')
 @php
-    $money = fn (int $laari) => ($laari < 0 ? '−' : '').\App\Support\Money::format(abs($laari) / 100);
+    // $money is the controller's list of cash and bank accounts: the amount formatter has its own name
+    $mvr = fn (int $laari) => ($laari < 0 ? '−' : '').\App\Support\Money::format(abs($laari) / 100);
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
@@ -21,7 +22,7 @@
             <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900 sm:px-6">{{ __('Cash and bank') }}</h2>
             <ul class="divide-y divide-gray-100">
                 @foreach($money as $account)
-                    <li class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"><span>{{ $account->label() }}</span><span class="font-semibold">{{ $money($balances[$account->id] ?? 0) }}</span></li>
+                    <li class="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"><span>{{ $account->label() }}</span><span class="font-semibold" data-money-account="{{ $account->id }}">{{ $mvr($balances[$account->id] ?? 0) }}</span></li>
                 @endforeach
             </ul>
         </section>
@@ -35,6 +36,7 @@
             </p>
         </section>
 
+        @if(\App\Support\CurrentShop::can('seller.business.books.accounts.store'))
         <form method="POST" action="{{ route('seller.business.books.accounts.store') }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-3 sm:p-6" data-add-account>
             @csrf
             <h2 class="text-base font-semibold text-gray-900 sm:col-span-3">{{ __('Add an account') }}</h2>
@@ -48,7 +50,12 @@
             @error('name')<p class="text-sm text-red-600 sm:col-span-3">{{ $message }}</p>@enderror
             <div class="sm:col-span-3"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Add') }}</button></div>
         </form>
+        @endif
 
+        {{-- Closing the books is the owner's (owner_only in config/shop_staff.php); staff only see how far they are closed --}}
+        @unless(\App\Support\CurrentShop::can('seller.business.books.close'))
+            <p class="rounded-lg bg-white p-4 text-sm text-gray-600 shadow" data-closed-through>{{ $settings->closed_through ? __('Closed through :date: nothing on or before that day can be entered or undone.', ['date' => $settings->closed_through->format('j M Y')]) : __('The books are not closed yet. Only the owner closes them.') }}</p>
+        @else
         <form method="POST" action="{{ route('seller.business.books.close') }}" class="space-y-3 rounded-lg bg-white p-4 shadow sm:p-6" data-close-books>
             @csrf
             <h2 class="text-base font-semibold text-gray-900">{{ __('Close the books') }}</h2>
@@ -58,6 +65,7 @@
             @error('closed_through')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
             <button type="submit" class="min-h-11 rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50" onclick="return confirm(@js(__('Close the books through this day? This cannot be undone.')))">{{ __('Close the books') }}</button>
         </form>
+        @endunless
     </div>
 </div>
 @endsection

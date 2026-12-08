@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
-{{-- Business tools → workers and pay (part 11): what each worker is owed, wages, bonuses, deductions, payments --}}
+{{-- Business tools → workers and pay (part 11): what each worker is owed (archived or no longer ticked
+     workers too, while anything is owed either way), wages, bonuses, deductions, payments --}}
 @section('title', __('Workers and pay'))
 
 @section('content')
@@ -17,26 +18,15 @@
         @forelse($rows as $row)
             <section class="space-y-2 rounded-lg bg-white p-4 shadow sm:p-6" data-worker="{{ $row['party']->id }}">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <a href="{{ route('seller.business.people.show', $row['party']) }}" class="font-semibold text-gray-900 underline">{{ $row['party']->name }}</a>
+                    <a href="{{ route('seller.business.workers.show', $row['party']) }}" class="inline-flex min-h-11 items-center font-semibold text-gray-900 underline">{{ $row['party']->name }}</a>
                     <span class="text-sm text-gray-700">{{ __('Wages :wages · shares :shares', ['wages' => $money($row['wages']), 'shares' => $money($row['shares'])]) }}</span>
                 </div>
+                @if($row['party']->archived || ! $row['party']->is_worker)<p class="text-xs text-gray-500">{{ $row['party']->archived ? __('Archived') : __('No longer ticked as a worker') }} · {{ __('listed while anything is owed') }}</p>@endif
                 @if($row['wages'] < 0)<p class="text-sm text-amber-800">{{ __(':name owes back :amount of an advance.', ['name' => $row['party']->name, 'amount' => $money(-$row['wages'])]) }}</p>@endif
-                <form method="POST" action="{{ route('seller.business.workers.entry', $row['party']) }}" class="flex flex-wrap items-end gap-2">@csrf
-                    <input type="hidden" name="date" value="{{ now()->toDateString() }}">
-                    <select name="kind" aria-label="{{ __('What') }}" class="min-h-11 rounded-lg border border-gray-300 px-2 text-sm"><option value="wage">{{ __('Wages due') }}</option><option value="bonus">{{ __('Bonus') }}</option><option value="deduction">{{ __('Deduction') }}</option></select>
-                    <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required aria-label="{{ __('Amount (MVR)') }}" placeholder="{{ __('MVR') }}" class="min-h-11 w-28 rounded-lg border border-gray-300 px-2 text-sm">
-                    <input name="note" maxlength="100" aria-label="{{ __('For (optional)') }}" placeholder="{{ __('For, e.g. March') }}" class="min-h-11 w-32 rounded-lg border border-gray-300 px-2 text-sm">
-                    <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Add') }}</button>
-                </form>
-                <form method="POST" action="{{ route('seller.business.workers.pay', $row['party']) }}" class="flex flex-wrap items-end gap-2">@csrf
-                    <input type="hidden" name="date" value="{{ now()->toDateString() }}">
-                    <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required value="{{ $row['wages'] > 0 ? \App\Business\Support\Num::toDecimal($row['wages'], 2) : '' }}" aria-label="{{ __('Pay (MVR)') }}" class="min-h-11 w-28 rounded-lg border border-gray-300 px-2 text-sm">
-                    <select name="account_id" aria-label="{{ __('Paid from') }}" class="min-h-11 rounded-lg border border-gray-300 px-2 text-sm">@foreach($accounts as $account)<option value="{{ $account->id }}">{{ $account->label() }}</option>@endforeach</select>
-                    <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white">{{ $row['wages'] > 0 ? __('Pay wages') : __('Pay an advance') }}</button>
-                </form>
+                @include('seller.business.workers._forms', ['worker' => $row['party'], 'wages' => $row['wages']])
             </section>
         @empty
-            <p class="rounded-lg bg-white p-4 text-sm text-gray-600 shadow">{{ __('Add your workers in People (tick "Worker").') }} <a class="font-semibold underline" href="{{ route('seller.business.people.create') }}">{{ __('Add a person') }}</a></p>
+            <p class="rounded-lg bg-white p-4 text-sm text-gray-600 shadow">{{ __('Add your workers in People (tick "Worker").') }} @if(\App\Support\CurrentShop::can('seller.business.people.create'))<a class="font-semibold underline" href="{{ route('seller.business.people.create') }}">{{ __('Add a person') }}</a>@endif</p>
         @endforelse
     </div>
 </div>

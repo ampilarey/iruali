@@ -20,10 +20,16 @@
                 <h2 class="text-base font-semibold text-gray-900">{{ $row['shop']->shopName() }}</h2>
                 <a href="{{ $row['statement'] }}" class="text-sm font-semibold text-primary-700 underline">{{ __('Statement') }}</a>
             </div>
-            @if($row['party']->is_worker)
-                <p class="text-sm" data-my-pay>{{ __('Wages owed to you: :wages · shares owed to you: :shares', ['wages' => $money($row['wages']), 'shares' => $money($row['shares'])]) }}</p>
+            @if($row['pay'])
+                <p class="text-sm" data-my-pay>
+                    @if($row['wages'] < 0)
+                        {{ __('Advance you owe back: :advance · shares owed to you: :shares', ['advance' => $money(-$row['wages']), 'shares' => $money($row['shares'])]) }}
+                    @else
+                        {{ __('Wages owed to you: :wages · shares owed to you: :shares', ['wages' => $money($row['wages']), 'shares' => $money($row['shares'])]) }}
+                    @endif
+                </p>
             @endif
-            @if($row['balance'] > 0 && ! $row['party']->is_worker)<p class="text-sm font-semibold text-gray-900">{{ __('You owe :amount', ['amount' => $money($row['balance'])]) }}</p>@endif
+            @if($row['balance'] > 0 && ! $row['pay'])<p class="text-sm font-semibold text-gray-900">{{ __('You owe :amount', ['amount' => $money($row['balance'])]) }}</p>@endif
             @if($row['docs']->isNotEmpty())
                 <ul class="divide-y divide-gray-100 text-sm">
                     @foreach($row['docs'] as $doc)

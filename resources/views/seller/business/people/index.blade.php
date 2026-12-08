@@ -14,16 +14,20 @@
             <form method="GET" class="flex min-w-0 flex-1 flex-wrap gap-2" role="search">
                 <label for="people-q" class="sr-only">{{ __('Search') }}</label>
                 <input id="people-q" name="q" value="{{ $search }}" placeholder="{{ __('Name or phone') }}" class="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-sm">
-                <label for="people-role" class="sr-only">{{ __('Show') }}</label>
-                <select id="people-role" name="role" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">
-                    <option value="">{{ __('Everyone') }}</option>
-                    <option value="supplier" @selected($role === 'supplier')>{{ __('Suppliers') }}</option>
-                    <option value="customer" @selected($role === 'customer')>{{ __('Customers') }}</option>
-                    <option value="worker" @selected($role === 'worker')>{{ __('Workers') }}</option>
-                </select>
+                @if($only === null){{-- a buyer sees suppliers only, sales customers only --}}
+                    <label for="people-role" class="sr-only">{{ __('Show') }}</label>
+                    <select id="people-role" name="role" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm">
+                        <option value="">{{ __('Everyone') }}</option>
+                        <option value="supplier" @selected($role === 'supplier')>{{ __('Suppliers') }}</option>
+                        <option value="customer" @selected($role === 'customer')>{{ __('Customers') }}</option>
+                        <option value="worker" @selected($role === 'worker')>{{ __('Workers') }}</option>
+                    </select>
+                @endif
                 <button type="submit" class="min-h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">{{ __('Search') }}</button>
             </form>
-            <a href="{{ route('seller.business.people.create') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Add a person') }}</a>
+            @if(\App\Support\CurrentShop::can('seller.business.people.create'))
+                <a href="{{ route('seller.business.people.create') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Add a person') }}</a>
+            @endif
         </div>
 
         <section class="rounded-lg bg-white shadow" data-people>

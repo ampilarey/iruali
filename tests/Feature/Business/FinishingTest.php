@@ -116,8 +116,9 @@ class FinishingTest extends TestCase
     {
         $manager = $this->staffMember($this->shop, 'manager');
         $this->actingAs($manager)->get(route('seller.business.invoices.index'))->assertOk();
-        $this->assertNotSame(200, $this->actingAs($manager)->get(route('seller.business.setup'))->status());
-        $this->assertNotSame(200, $this->actingAs($manager)->post(route('seller.business.books.close'), ['date' => today()->toDateString()])->status());
+        $this->actingAs($manager)->get(route('seller.business.setup'))->assertForbidden();
+        $this->actingAs($manager)->post(route('seller.business.books.close'), ['closed_through' => today()->toDateString()])->assertForbidden();
+        $this->assertNull(BusinessContext::for($this->shop, fn () => Setting::current()?->closed_through));
         $this->actingAs($this->shop)->get(route('seller.help.business', ['feature' => 'trips']))->assertOk()
             ->assertSee('data-help-feature="trips"', false)->assertSee('the captain 2')->assertSee('A farm: a harvest shared');
     }

@@ -17,7 +17,10 @@ use Illuminate\Support\Facades\Route;
 /*
 | Seller Centre → Business tools (docs/BUSINESS_TOOLS_BUILD.md). Route names seller.business.*,
 | under role:seller and the business middleware (business:{feature} on a feature's own pages).
-| The shop's owner only for now: these routes are not in config/shop_staff.php.
+| Staff open them by their role's list in config/shop_staff.php (part 11: managers everything but
+| the owner_only list there; storekeeper, buyer, sales and accountant their own pages). A few owner's
+| actions are checked in the controllers: the owner's own money in and out (MoneyController), going
+| over a credit limit (owner or manager, SellingController), opening balances (owner or manager).
 */
 Route::middleware(['auth', 'role:seller', 'business'])->prefix('seller/business')->name('seller.business.')->group(function () {
     Route::get('/', [BusinessHomeController::class, 'home'])->name('home');
@@ -151,8 +154,11 @@ Route::middleware(['auth', 'role:seller', 'business:processing'])->prefix('selle
 // Part 11: workers and pay
 Route::middleware(['auth', 'role:seller', 'business:staff'])->prefix('seller/business')->name('seller.business.')->group(function () {
     Route::get('/workers', [WorkersController::class, 'index'])->name('workers.index');
+    Route::get('/workers/{party}', [WorkersController::class, 'show'])->name('workers.show')->whereNumber('party');
     Route::post('/workers/{party}/entry', [WorkersController::class, 'entry'])->name('workers.entry')->whereNumber('party');
     Route::post('/workers/{party}/pay', [WorkersController::class, 'pay'])->name('workers.pay')->whereNumber('party');
+    Route::post('/workers/{party}/entries/{entry}/undo', [WorkersController::class, 'undoEntry'])->name('workers.entries.undo')->whereNumber('party')->whereNumber('entry');
+    Route::post('/workers/{party}/payments/{payment}/undo', [WorkersController::class, 'voidPayment'])->name('workers.payments.void')->whereNumber('party')->whereNumber('payment');
 });
 
 // Part 12: trade connections

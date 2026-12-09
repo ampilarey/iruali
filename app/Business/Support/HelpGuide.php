@@ -70,7 +70,7 @@ class HelpGuide
                     __('A shop: 10 bags of rice at 400.00 and later 10 bags at 440.00. The average cost is 420.00 a bag, and each bag sold costs 420.00.'),
                 ],
                 'notes' => [
-                    __('A mistake? Undo an opening, an adjustment or a waste on the item\'s page, and Undo this count on a posted count: the stock and the books go back exactly.'),
+                    __('A mistake? Undo an opening, an adjustment or a waste on the item\'s page, and Undo this count on a posted count: the stock and the books go back. If some of it has gone out since at another cost, the difference is booked as a stock gain or loss.'),
                     __('Selling before you enter what you bought? The owner can let stock go below zero; when it comes back above zero its value is corrected.'),
                     __('On Telegram, Stock shows this stock; Listing stock changes the stock of a listing that is not linked to an item.'),
                 ],

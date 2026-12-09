@@ -14,6 +14,7 @@
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
         @error('count')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror
+        @error('stock')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</p>@enderror{{-- Undo this count refused: why --}}
         <p class="text-sm text-gray-600">{{ $draft ? ($review ? __('Check the differences, then post them. Items left empty are not changed.') : __('Enter what you count. Leave an item empty to leave it as it is.')) : ($count->status === 'void' ? __('Posted :date, then undone.', ['date' => $count->posted_at?->format('j M Y H:i')]) : __('Posted :date.', ['date' => $count->posted_at?->format('j M Y H:i')])) }}</p>
 
         <form method="POST" action="{{ route('seller.business.counts.update', $count) }}" class="rounded-lg bg-white shadow" data-count-form>

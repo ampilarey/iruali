@@ -8,6 +8,7 @@ use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\Setting;
+use App\Business\Models\StockCount;
 use App\Business\Models\StockMove;
 use App\Business\Models\TripOutput;
 use App\Business\Services\Books;
@@ -18,6 +19,7 @@ use App\Business\Services\ProcessingService;
 use App\Business\Services\StockService;
 use App\Business\Services\TripService;
 use App\Business\Support\BusinessContext;
+use App\Business\Support\HelpGuide;
 use App\Business\Support\Num;
 use App\Models\TelegramLink;
 use App\Models\User;
@@ -409,5 +411,33 @@ class FinalStockTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.items.undo', $move->id))->assertSessionHasNoErrors();
         $this->assertSame([100000, 15000], BusinessContext::for($this->shop, fn () => $this->state($ice)));
         $this->assertBooksRight();
+    }
+
+    // ---- final-17: a refused count undo says why on the count page -------------------------------------
+
+    public function test_a_refused_count_undo_shows_why_on_the_count_page(): void
+    {
+        $ice = $this->item('Ice');
+        $this->stock->opening($ice, 50000, 20000, '2027-03-01');
+        $count = $this->stock->startCount('2027-03-02');
+        $count->lines()->where('item_id', $ice->id)->update(['counted' => '45.000']);
+        $this->stock->postCount($count);
+        $this->books->closeThrough('2027-03-10');
+        BusinessContext::clear();
+
+        $page = route('seller.business.counts.show', $count->id);
+        $this->actingAs($this->shop)->from($page)->followingRedirects()->post(route('seller.business.counts.undo', $count->id))
+            ->assertOk()->assertSee('The books are closed through 10 Mar 2027: no stock can move on or before that day.');
+        $this->assertSame('posted', BusinessContext::for($this->shop, fn () => StockCount::query()->findOrFail($count->id)->status));
+        $this->assertBooksRight();
+    }
+
+    // ---- final-20: the help does not promise "exactly" -------------------------------------------------
+
+    public function test_the_stock_help_does_not_promise_an_undo_puts_the_books_back_exactly(): void
+    {
+        $notes = implode(' ', HelpGuide::tools()['stock']['notes']);
+        $this->assertStringNotContainsString('exactly', $notes);
+        $this->assertStringContainsString('stock gain or loss', $notes);
     }
 }

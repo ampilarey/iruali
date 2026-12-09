@@ -13,6 +13,8 @@
     $roleLabel = fn (string $role) => match ($role) { 'captain' => $lead, 'crew' => $member, default => __(ucfirst($role)) };
     $counted = $trip->outputs->filter(fn ($out) => $out->counts());
     $nothingPosted = $counted->isEmpty() && $trip->expenseRows->isEmpty();
+    // Only what the signed-in person's role may do (an accountant sees trips read-only)
+    $can = fn (string $route) => \App\Support\CurrentShop::can('seller.business.'.$route);
 @endphp
 @section('title', $trip->name)
 
@@ -30,7 +32,7 @@
                 <p class="mt-1 text-sm font-semibold text-red-700" data-void>{{ __('Voided. Nothing was posted on it.') }}</p>
             @elseif(! $open)
                 <p class="mt-1 text-sm font-semibold text-green-700" data-settled>{{ __('Settled :date. It cannot be changed.', ['date' => $trip->settled_at?->format('j M Y')]) }}</p>
-            @else
+            @elseif($can('trips.terms'))
                 <details class="mt-2" data-trip-terms>
                     <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-primary-700">{{ __('Change the loss rule or owner\'s cut') }}</summary>
                     <form method="POST" action="{{ route('seller.business.trips.terms', $trip) }}" class="grid grid-cols-1 gap-2 sm:grid-cols-3">@csrf
@@ -54,7 +56,7 @@
                         <span>{{ $row->party?->name ?? $trip->asset?->name }} <span class="text-xs text-gray-500">{{ $row->party ? $roleLabel($row->role) : __($settings->word('asset')) }} · {{ trans_choice(':count unit|:count units', (float) $row->units, ['count' => (float) $row->units]) }}</span></span>
                         <span class="flex items-center gap-2">
                             <span class="font-semibold" data-share="{{ $figures['shares'][$row->id] ?? 0 }}">{{ $money($figures['shares'][$row->id] ?? 0) }}</span>
-                            @if($open)
+                            @if($open && $can('trips.members'))
                                 <form method="POST" action="{{ route('seller.business.trips.members', $trip) }}" class="flex items-center gap-1">@csrf
                                     @if($row->party_id)<input type="hidden" name="party_id" value="{{ $row->party_id }}"><input type="hidden" name="role" value="{{ $row->role }}">@endif
                                     <label class="sr-only" for="u{{ $row->id }}">{{ __('Units') }}</label>
@@ -69,7 +71,7 @@
                     </li>
                 @endforeach
             </ul>
-            @if($open && $workers->isNotEmpty())
+            @if($open && $workers->isNotEmpty() && $can('trips.members'))
                 <form method="POST" action="{{ route('seller.business.trips.members', $trip) }}" class="mt-2 flex flex-wrap items-end gap-2">@csrf
                     <div><label for="add-party" class="block text-xs text-gray-600">{{ __('Add') }}</label><select id="add-party" name="party_id" class="min-h-11 rounded-lg border border-gray-300 px-2 text-sm">@foreach($workers as $worker)<option value="{{ $worker->id }}">{{ $worker->name }}</option>@endforeach</select></div>
                     <div><label for="add-role" class="block text-xs text-gray-600">{{ __('Role') }}</label><select id="add-role" name="role" class="min-h-11 rounded-lg border border-gray-300 px-2 text-sm"><option value="crew">{{ $member }}</option><option value="captain">{{ $lead }}</option></select></div>
@@ -88,7 +90,7 @@
                         <span class="flex items-center gap-2">
                             @unless($counts)<span class="text-xs text-gray-500">{{ __('Removed') }}</span>@endunless
                             <span class="font-semibold {{ $counts ? '' : 'line-through' }}">{{ \App\Support\Money::format((float) $out->total) }}</span>
-                            @if($open && $counts)
+                            @if($open && $counts && $can('trips.outputs.void'))
                                 <form method="POST" action="{{ route('seller.business.trips.outputs.void', [$trip, $out]) }}">@csrf
                                     <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js($out->destination === 'sold' ? __('Remove this line? Its invoice is voided.') : __('Remove this line? Its stock goes back out.')))">{{ __('Remove') }}</button>
                                 </form>
@@ -99,7 +101,7 @@
                     <li class="py-2 text-gray-500">{{ __('Nothing yet.') }}</li>
                 @endforelse
             </ul>
-            @if($open)
+            @if($open && $can('trips.outputs'))
                 <form method="POST" action="{{ route('seller.business.trips.outputs', $trip) }}" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" data-output-form>@csrf
                     <div class="col-span-2"><label for="o-dest" class="block text-xs text-gray-600">{{ __('Where it went') }}</label><select id="o-dest" name="destination" class="{{ $field }}"><option value="stock">{{ __('Into my stock') }}</option>@if($canSell)<option value="sold">{{ __('Sold to someone') }}</option>@endif</select></div>
                     <div class="col-span-2"><label for="o-item" class="block text-xs text-gray-600">{{ __('Item') }}</label><select id="o-item" name="item_id" class="{{ $field }}"><option value="">—</option>@foreach($items as $item)<option value="{{ $item->id }}">{{ $item->name }} ({{ $item->unit }})</option>@endforeach</select></div>
@@ -123,7 +125,7 @@
                         <span>{{ $expense->account?->label() }}@if($expense->note) · {{ $expense->note }}@endif</span>
                         <span class="flex items-center gap-2">
                             <span class="font-semibold">{{ \App\Support\Money::format((float) $expense->amount) }}</span>
-                            @if($open)
+                            @if($open && $can('trips.expenses.void'))
                                 <form method="POST" action="{{ route('seller.business.trips.expenses.void', [$trip, $expense]) }}">@csrf
                                     <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this expense?')))">{{ __('Undo') }}</button>
                                 </form>
@@ -134,7 +136,7 @@
                     <li class="py-2 text-gray-500">{{ __('Nothing yet.') }}</li>
                 @endforelse
             </ul>
-            @if($open)
+            @if($open && $can('trips.expenses'))
                 <form method="POST" action="{{ route('seller.business.trips.expenses', $trip) }}" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" data-trip-expense-form>@csrf
                     <div class="col-span-2"><label for="e-cat" class="block text-xs text-gray-600">{{ __('Spent on') }}</label><select id="e-cat" name="account_id" class="{{ $field }}">@foreach($categories as $category)<option value="{{ $category->id }}">{{ $category->label() }}</option>@endforeach</select></div>
                     <div><label for="e-amount" class="block text-xs text-gray-600">{{ __('Amount (MVR)') }}</label><input id="e-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required class="{{ $field }}"></div>
@@ -171,7 +173,7 @@
             </section>
         @endunless
 
-        @if(! $open && ! $void && collect($owed)->filter()->isNotEmpty())
+        @if(! $open && ! $void && collect($owed)->filter()->isNotEmpty() && $can('trips.pay'))
             <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-pay-shares>
                 <h2 class="text-base font-semibold text-gray-900">{{ __('Pay shares') }}</h2>
                 @foreach($trip->members->filter(fn ($m) => $m->party && ($owed[$m->party_id] ?? 0) > 0) as $row)
@@ -187,7 +189,7 @@
             </section>
         @endif
 
-        @if(($open && $nothingPosted) || (! $open && ! $void && $isOwner))
+        @if(($open && $nothingPosted && $can('trips.void')) || (! $open && ! $void && $isOwner))
             <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-trip-undo>
                 @if($open)
                     <p class="text-sm text-gray-600">{{ __('Started by mistake? With nothing on it yet, it can be voided.') }}</p>

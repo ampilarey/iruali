@@ -16,7 +16,7 @@
         <section class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-4 shadow sm:p-6">
             <div><p class="text-xs text-gray-500">{{ __('Stock value') }}</p><p class="text-2xl font-bold text-gray-900" data-stock-value="{{ $total }}">{{ $money($total) }}</p></div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('seller.business.items.create') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Add an item') }}</a>
+                @if(\App\Support\CurrentShop::can('seller.business.items.create'))<a href="{{ route('seller.business.items.create') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Add an item') }}</a>@endif
                 <a href="{{ route('seller.business.counts.index') }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Stock counts') }}</a>
             </div>
         </section>
@@ -60,14 +60,16 @@
         </section>
         {{ $items->links() }}
 
-        <form method="POST" action="{{ route('seller.business.units.store') }}" class="flex flex-wrap items-end gap-2 rounded-lg bg-white p-4 shadow sm:p-6" data-add-unit>
-            @csrf
-            <div class="min-w-0 flex-1"><label for="unit" class="block text-sm font-medium text-gray-700">{{ __('Add a unit of your own') }}</label>
-                <input id="unit" name="unit" maxlength="20" required placeholder="{{ __('For example: crate') }}" class="mt-1 block min-h-11 w-full rounded-lg border border-gray-300 px-3 text-sm"></div>
-            <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Add') }}</button>
-            <p class="w-full text-xs text-gray-500">{{ __('Units:') }} {{ implode(', ', $settings->unitList()) }}</p>
-            @error('unit')<p class="w-full text-sm text-red-600">{{ $message }}</p>@enderror
-        </form>
+        @if(\App\Support\CurrentShop::can('seller.business.units.store'))
+            <form method="POST" action="{{ route('seller.business.units.store') }}" class="flex flex-wrap items-end gap-2 rounded-lg bg-white p-4 shadow sm:p-6" data-add-unit>
+                @csrf
+                <div class="min-w-0 flex-1"><label for="unit" class="block text-sm font-medium text-gray-700">{{ __('Add a unit of your own') }}</label>
+                    <input id="unit" name="unit" maxlength="20" required placeholder="{{ __('For example: crate') }}" class="mt-1 block min-h-11 w-full rounded-lg border border-gray-300 px-3 text-sm"></div>
+                <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Add') }}</button>
+                <p class="w-full text-xs text-gray-500">{{ __('Units:') }} {{ implode(', ', $settings->unitList()) }}</p>
+                @error('unit')<p class="w-full text-sm text-red-600">{{ $message }}</p>@enderror
+            </form>
+        @endif
     </div>
 </div>
 @endsection

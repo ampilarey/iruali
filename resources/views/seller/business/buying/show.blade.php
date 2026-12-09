@@ -7,6 +7,8 @@
 @php
     $money = fn ($v) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $v, 2) / 100);
     $qty = fn ($v) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $v, 3), 3);
+    // Only what the signed-in person's role may do (an accountant sees purchases read-only)
+    $can = fn (string $route) => \App\Support\CurrentShop::can('seller.business.'.$route);
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => __('Purchase :number', ['number' => $doc->number])])
@@ -56,7 +58,7 @@
                     @foreach($doc->payments as $share)
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                             <span>{{ $share->payment?->date->format('j M Y') }} · {{ $money($share->amount) }}@if($share->payment && $share->payment->amountLaari() !== \App\Business\Support\Num::toInt((string) $share->amount, 2)) <span class="text-xs text-gray-500">({{ __('of :amount', ['amount' => $money($share->payment->amount)]) }})</span>@endif</span>
-                            @if($share->payment && ! $share->payment->voided_at)
+                            @if($share->payment && ! $share->payment->voided_at && $can('supplier-payments.void'))
                                 <form method="POST" action="{{ route('seller.business.supplier-payments.void', $share->payment_id) }}">@csrf
                                     <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this payment?')))">{{ __('Undo') }}</button>
                                 </form>
@@ -67,12 +69,12 @@
             </section>
         @endif
 
-        @if($doc->status === 'posted')
+        @if($doc->status === 'posted' && $doc->openLaari() > 0 && $can('supplier-payments.create'))
             <div class="flex flex-wrap gap-2">
-                @if($doc->openLaari() > 0)
-                    <a href="{{ route('seller.business.supplier-payments.create', ['party' => $doc->party_id]) }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Pay :name', ['name' => $doc->party?->name]) }}</a>
-                @endif
+                <a href="{{ route('seller.business.supplier-payments.create', ['party' => $doc->party_id]) }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Pay :name', ['name' => $doc->party?->name]) }}</a>
             </div>
+        @endif
+        @if($doc->status === 'posted' && $can('purchases.void'))
             <details class="rounded-lg bg-white p-4 shadow sm:p-6">
                 <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-red-700">{{ __('Void this purchase') }}</summary>
                 <form method="POST" action="{{ route('seller.business.purchases.void', $doc) }}" class="mt-2 space-y-2" data-void>

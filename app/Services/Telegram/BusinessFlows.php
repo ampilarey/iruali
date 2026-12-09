@@ -280,7 +280,7 @@ class BusinessFlows
                     $data['party'] = null;
                     break;
                 }
-                if ($press !== null && str_starts_with($press, 'p') && ($party = Party::query()->find((int) substr($press, 1))) !== null) {
+                if ($press !== null && str_starts_with($press, 'p') && ($party = Party::query()->pickable()->find((int) substr($press, 1))) !== null) {
                     // Wages are paid to workers only, as on the website
                     if ($flow->flow === 'paidworker' && ! $party->is_worker) {
                         return $party->name.' is not one of your workers. Pick a worker from the buttons, or mark them as a worker on the website first.';
@@ -507,7 +507,7 @@ class BusinessFlows
 
             if ($flow->step === 'party') {
                 // The recent ones: those with the latest entries in the books, then the rest by name
-                $parties = Party::query()->active()->where(self::partyFlag($flow->flow), true)
+                $parties = Party::query()->active()->pickable()->where(self::partyFlag($flow->flow), true)
                     ->orderByDesc(EntryLine::query()->selectRaw('MAX(biz_entry_lines.id)')->whereColumn('biz_entry_lines.party_id', 'biz_parties.id'))
                     ->orderBy('name')->limit(6)->get();
                 foreach ($parties->chunk(2) as $pair) {
@@ -923,7 +923,7 @@ class BusinessFlows
      */
     protected function partiesNamed(string $flow, string $text): Collection
     {
-        $named = fn () => Party::query()->active()->where('name', 'like', '%'.$text.'%')->orderBy('name')->limit(6);
+        $named = fn () => Party::query()->active()->pickable()->where('name', 'like', '%'.$text.'%')->orderBy('name')->limit(6);
         $marked = $named()->where(self::partyFlag($flow), true)->get();
 
         return $marked->isNotEmpty() || $flow === 'paidworker' ? $marked : $named()->get();

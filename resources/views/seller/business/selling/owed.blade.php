@@ -24,6 +24,10 @@
                             </a>
                             <span class="shrink-0 font-semibold text-gray-900">{{ $money($row['owed']) }}</span>
                         </div>
+                        {{-- iruali's payouts clear what it owes (OnlineSales::clear): nothing to record or remind by hand --}}
+                        @if($row['party']->isOnlineSales())
+                            <p class="text-xs text-gray-500" data-owed-by-iruali>{{ __(':amount owed by iruali until your payout', ['amount' => $money($row['owed'])]) }}</p>
+                        @else
                         <div class="flex flex-wrap gap-2">
                             <a href="{{ route('seller.business.customer-payments.create', ['party' => $row['party']->id]) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Record a payment') }}</a>
                             @if($row['late'] > 0 && $row['party']->phone)
@@ -32,6 +36,7 @@
                                 </form>
                             @endif
                         </div>
+                        @endif
                     </li>
                 @empty
                     <li class="px-4 py-6 text-sm text-gray-600 sm:px-6">{{ __('No customer owes you anything.') }}</li>

@@ -46,7 +46,7 @@ class SellingController extends BusinessController
         return view('seller.business.selling.form', [
             'draft' => $draft,
             'prefill' => $prefill,
-            'customers' => Party::query()->active()->where('is_customer', true)->orderBy('name')->get(),
+            'customers' => Party::query()->active()->pickable()->where('is_customer', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->orderBy('name')->get(),
             'accounts' => $this->moneyAccounts(),
             'rows' => min(30, max(3, count($prefill) + 1, (int) $request->query('lines', 5))),
@@ -75,7 +75,7 @@ class SellingController extends BusinessController
             'over_limit_ok' => ['nullable', 'boolean'],
             'draft_id' => ['nullable', 'integer'],
         ]);
-        $customer = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
+        $customer = ! empty($data['party_id']) ? Party::query()->pickable()->findOrFail($data['party_id']) : null;
         $lines = $this->lines($data['lines']);
         if ($lines === []) {
             return back()->withInput()->withErrors(['lines' => __('Add at least one line: an item or words, a quantity and a price.')]);
@@ -183,7 +183,8 @@ class SellingController extends BusinessController
     public function getPaid(Request $request, Books $books): View
     {
         $this->settings();
-        $party = Party::query()->findOrFail((int) $request->query('party'));
+        // iruali's payouts clear what it owes: nothing to receive from it by hand
+        $party = Party::query()->pickable()->findOrFail((int) $request->query('party'));
 
         return view('seller.business.selling.receive', [
             'party' => $party,
@@ -207,6 +208,9 @@ class SellingController extends BusinessController
             'docs.*' => ['integer'],
         ]);
         $party = Party::query()->findOrFail($data['party_id']);
+        if ($party->isOnlineSales()) {
+            return back()->withInput()->withErrors(['amount' => __('iruali\'s payouts clear what it owes: they are not entered by hand.')]);
+        }
         $account = Account::query()->where('is_money', true)->findOrFail($data['account_id']);
         try {
             $payments->record($party, 'in', Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $account, $data['method'], $data['reference'] ?? null, null, array_values(array_map('intval', $data['docs'] ?? [])), $request->user());

@@ -42,7 +42,7 @@ class BuyingController extends BusinessController
         return view('seller.business.buying.form', [
             'draft' => $draft,
             'prefill' => $prefill,
-            'suppliers' => Party::query()->active()->where('is_supplier', true)->orderBy('name')->get(),
+            'suppliers' => Party::query()->active()->pickable()->where('is_supplier', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->orderBy('name')->get(),
             'accounts' => $this->moneyAccounts(),
             'rows' => min(30, max(3, count($prefill) + 1, (int) $request->query('lines', 5))),
@@ -71,7 +71,7 @@ class BuyingController extends BusinessController
             'method' => ['nullable', 'in:'.implode(',', Payment::METHODS)],
             'draft_id' => ['nullable', 'integer'],
         ]);
-        $supplier = Party::query()->findOrFail($data['party_id']);
+        $supplier = Party::query()->pickable()->findOrFail($data['party_id']);
         $lines = $this->lines($data['lines']);
         if ($lines === []) {
             return back()->withInput()->withErrors(['lines' => __('Add at least one line: an item or words, a quantity and a price.')]);
@@ -140,7 +140,7 @@ class BuyingController extends BusinessController
     public function pay(Request $request, Books $books): View
     {
         $this->settings();
-        $party = Party::query()->findOrFail((int) $request->query('party'));
+        $party = Party::query()->pickable()->findOrFail((int) $request->query('party')); // iruali's payouts clear it, not payments
 
         return view('seller.business.buying.pay', [
             'party' => $party,
@@ -164,6 +164,9 @@ class BuyingController extends BusinessController
             'docs.*' => ['integer'],
         ]);
         $party = Party::query()->findOrFail($data['party_id']);
+        if ($party->isOnlineSales()) {
+            return back()->withInput()->withErrors(['amount' => __('iruali\'s payouts clear what it owes: they are not entered by hand.')]);
+        }
         $account = Account::query()->where('is_money', true)->findOrFail($data['account_id']);
         try {
             $payments->record($party, 'out', Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $account, $data['method'], $data['reference'] ?? null, null, array_values(array_map('intval', $data['docs'] ?? [])), $request->user());

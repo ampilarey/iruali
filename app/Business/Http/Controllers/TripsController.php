@@ -90,7 +90,7 @@ class TripsController extends BusinessController
             'isOwner' => (bool) request()->user()?->is($this->shop()),
             'workers' => Party::query()->active()->where('is_worker', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->where('tracks_stock', true)->orderBy('name')->get(),
-            'buyers' => Party::query()->active()->where('is_customer', true)->orderBy('name')->get(),
+            'buyers' => Party::query()->active()->pickable()->where('is_customer', true)->orderBy('name')->get(),
             'categories' => Account::query()->spendable()->orderBy('sort')->get(),
             'accounts' => $this->moneyAccounts(),
             'owed' => $row->members->filter(fn (TripMember $m) => $m->party !== null)->mapWithKeys(fn (TripMember $m) => [$m->party_id => $trips->sharesOwed($m->party)])->all(),
@@ -178,7 +178,7 @@ class TripsController extends BusinessController
             'party_id' => ['nullable', 'integer'],
         ]);
         $item = ! empty($data['item_id']) ? Item::query()->findOrFail($data['item_id']) : null;
-        $buyer = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
+        $buyer = ! empty($data['party_id']) ? Party::query()->pickable()->findOrFail($data['party_id']) : null;
 
         return $this->done(fn () => $trips->output($row, $item, (string) ($data['description'] ?? ''), Num::toInt((string) $data['quantity'], Num::QUANTITY), Num::toInt((string) $data['price'], Num::MONEY), $data['destination'], $buyer, $request->user()));
     }

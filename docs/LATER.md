@@ -395,10 +395,10 @@ Still open before Business tools is finished:
 
 Smaller things for later:
 
-- **Online sales (part 10):** a refund without a restock, a dispute refund, the shop's delivery charge
-  and unlinked lines in the same order are not matched against "owed by iruali", so a payout can
-  differ from the books by those. A cancel while stock is read-only leaves the sale and its cost
-  booked and the item short until the nightly check is read.
+- **Online sales (part 10):** a paid payout books what it paid (fees, refunds and disputes on booked
+  lines included), but the shop's own delivery charge and lines not linked to an item are never
+  booked, so the books show only the linked part of an order. A cancel while stock is read-only
+  leaves the sale and its cost booked and the item short until the nightly check is read.
 - **Telegram:** a chat linked to two shops enters for the shop whose feature is on and whose role
   allows it (no "which shop?" step); new items are made on the website only; New trip adds everyone
   as crew (a captain's units are set on the website).

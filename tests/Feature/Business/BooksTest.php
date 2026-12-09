@@ -104,6 +104,7 @@ class BooksTest extends TestCase
         $this->assertThrows(fn () => $this->books->reverse($entry->fresh()), BooksException::class);
         $this->assertThrows(fn () => $this->books->reverse($reversal), BooksException::class);
         $this->assertSame(2, Entry::query()->count());
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_closed_days_refuse_posting_and_undoing(): void
@@ -120,6 +121,7 @@ class BooksTest extends TestCase
         // Never closed through a later day than today, nor moved back
         $this->assertThrows(fn () => $this->books->closeThrough('2027-04-01'), BooksException::class);
         $this->assertThrows(fn () => $this->books->closeThrough('2027-01-31'), BooksException::class);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_statement_adds_up(): void
@@ -139,6 +141,7 @@ class BooksTest extends TestCase
         $this->assertSame(55000, $this->books->partyBalance($customer, '2027-03-15'));
         $this->assertSame(-125000, $this->books->balance('sales', null, '2027-03-15'), 'sales are credits; the 20 March invoice is after that day');
         $this->assertSame(-5000, $this->books->balance('sales', '2027-03-16'));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_one_shops_books_never_touch_anothers(): void
@@ -159,6 +162,7 @@ class BooksTest extends TestCase
             $this->assertNull(Party::query()->find($mine->id));
         });
         $this->assertSame(700, $this->books->balance('cash'));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_business_check_proves_the_books_and_reports_a_shop_that_does_not_add_up(): void

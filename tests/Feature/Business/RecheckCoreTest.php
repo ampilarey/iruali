@@ -196,6 +196,8 @@ class RecheckCoreTest extends TestCase
         // The shop owes them 900.00 for a purchase: that does not make room on their credit
         $this->docs->purchase($customer, today(), [['description' => 'Coconuts', 'quantity' => 1000, 'unit_price' => 90000, 'gst' => false]]);
 
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+
         $this->expectException(\App\Business\Services\CreditLimitException::class);
         $this->docs->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 150000, 'gst' => false]]);
     }
@@ -224,6 +226,7 @@ class RecheckCoreTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.business.purchases.create'))->assertOk()->assertDontSee('before GST');
         $this->actingAs($this->shop)->get(route('seller.business.invoices.show', $doc))->assertOk()->assertDontSee('before GST');
         $this->actingAs($this->shop)->get(route('seller.business.items.create'))->assertOk()->assertDontSee('GST applies');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_an_unticked_gst_box_stays_unticked_after_a_form_error(): void
@@ -277,6 +280,7 @@ class RecheckCoreTest extends TestCase
             $this->assertStringContainsString('Tuna', $e->getMessage());
         }
         $this->assertSame(29000, $this->level()['qty']);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_the_anonymiser_takes_peoples_names_out_of_the_books(): void
@@ -290,6 +294,7 @@ class RecheckCoreTest extends TestCase
 
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Aminath%')->exists());
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_numbers_in_exponent_form_or_too_large_give_a_form_error_not_a_server_error(): void
@@ -382,6 +387,7 @@ class RecheckCoreTest extends TestCase
 
         app(StockService::class)->opening($this->tuna, 1000, 100, today());
         $this->actingAs($this->shop)->post(route('seller.business.items.archive', $this->tuna->id))->assertSessionHasErrors('stock');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_stock_back_from_below_zero_is_valued_at_what_came_in(): void
@@ -421,6 +427,7 @@ class RecheckCoreTest extends TestCase
         BusinessContext::set($this->shop);
         $this->assertSame('farming', Setting::current()->kind);
         $this->assertSame('bunch', Setting::current()->unitList()[2], "A farm's own starting units come first");
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_kinds_own_expense_name_wins(): void

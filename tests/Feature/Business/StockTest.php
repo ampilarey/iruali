@@ -150,6 +150,8 @@ class StockTest extends TestCase
         $this->assertSame(13500, $books->balance('stock'));
         $this->assertSame(1500, $books->balance('stock_change'));
 
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+
         $this->expectException(BooksException::class);
         $this->stock->adjust($item, $this->qty('1'), ' ', today());
     }
@@ -195,6 +197,7 @@ class StockTest extends TestCase
         $this->ledger->move($item, $this->qty('10'), 'receipt', today(), $this->cost('1'));
         $this->ledger->move($item, $this->qty('-10'), 'issue', today());
         Notification::assertSentToTimes($this->shop, BusinessLowStock::class, 2);
+        $this->assertSame([], $this->stockProblems()); // ledger moves alone post no entry, so not the stock account
     }
 
     public function test_stock_pages_work_and_only_show_this_shops_items(): void
@@ -229,5 +232,6 @@ class StockTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.business.items.index'))->assertOk();
         $this->actingAs($this->shop)->post(route('seller.business.items.store'), ['name' => 'Bait', 'unit' => 'kg', 'kind' => 'supply'])->assertSessionHas('error');
         $this->assertSame(1, BusinessContext::for($this->shop, fn () => Item::query()->count()));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 }

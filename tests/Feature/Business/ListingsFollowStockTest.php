@@ -141,6 +141,7 @@ class ListingsFollowStockTest extends TestCase
         app(StockEdits::class)->apply([$this->pack->id => 40], [], ['products' => [$this->pack->id => 0]], 'stock_page');
         $this->assertSame(0, $this->pack->fresh()->stock_quantity);
         $this->assertTrue(StockEdits::linked($this->pack->id));
+        $this->booksAreRight();
     }
 
     public function test_a_listing_unlinked_with_orders_open_and_a_return_put_back(): void
@@ -175,6 +176,7 @@ class ListingsFollowStockTest extends TestCase
         $this->assertSame(5000, $this->level());
         $this->assertSame(1, $box->fresh()->stock_quantity);
         $this->assertSame(2, $this->pack->fresh()->stock_quantity); // the 2 kg pack follows the same item
+        $this->booksAreRight();
     }
 
     public function test_a_failure_inside_business_tools_leaves_the_order_untouched(): void
@@ -203,6 +205,7 @@ class ListingsFollowStockTest extends TestCase
         $this->assertSame(7, $stranger->fresh()->stock_quantity);
         $this->artisan('business:listings-check')->assertSuccessful();
         $this->actingAs($this->shop)->get(route('seller.stock'))->assertOk()->assertSee('data-follows-item', false)->assertSee('Set by Business tools stock');
+        $this->booksAreRight();
     }
 
     public function test_commission_is_an_expense_and_a_paid_payout_clears_what_iruali_owes(): void
@@ -398,6 +401,7 @@ class ListingsFollowStockTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.preorders.arrived', $this->pack), ['received' => [0 => 10]])->assertSessionHasErrors('received');
         $this->assertSame(5, $this->pack->fresh()->stock_quantity);
         $this->assertSame(10001, $this->level());
+        $this->booksAreRight();
     }
 
     public function test_audit_a_duplicate_follow_job_running_at_the_same_moment_books_once(): void
@@ -463,12 +467,14 @@ class ListingsFollowStockTest extends TestCase
     {
         $this->actingAs($this->shop)->get(route('seller.products.edit', $this->pack))->assertOk()
             ->assertSee('data-follows-item', false)->assertSee(route('seller.business.items.show', $this->fish->id), false);
+        $this->booksAreRight();
     }
 
     public function test_audit_the_nightly_check_skips_a_deleted_product(): void
     {
         $this->pack->delete();
         $this->artisan('business:listings-check')->assertSuccessful();
+        $this->booksAreRight();
     }
 
     public function test_audit_the_marketplace_reaches_business_tools_only_through_events(): void
@@ -476,6 +482,7 @@ class ListingsFollowStockTest extends TestCase
         foreach (['OrderService', 'FulfilmentService', 'ReturnService', 'PreorderService', 'PayoutService', 'ShopApprovalService', 'PaymentService'] as $service) {
             $this->assertStringNotContainsString('App\\Business', (string) file_get_contents(app_path('Services/'.$service.'.php')), $service);
         }
+        $this->booksAreRight();
     }
 
     public function test_audit_the_link_shape_is_checked(): void
@@ -489,6 +496,7 @@ class ListingsFollowStockTest extends TestCase
         BusinessContext::for($this->shop, fn () => $this->assertSame(0, ItemListing::query()->whereIn('product_id', [$sized->id, $plain->id])->count()));
         $store('v:'.$small->id)->assertSessionHasNoErrors();
         $this->assertSame(10, $small->fresh()->stock_quantity);
+        $this->booksAreRight();
     }
 
     // ---- Through the marketplace's own paths ---------------------------------------------------

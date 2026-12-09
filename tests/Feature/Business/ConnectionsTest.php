@@ -405,6 +405,7 @@ class ConnectionsTest extends TestCase
         $this->actingAs($accountant)->get(route('seller.business.inbox.index'))->assertOk()->assertSee('Bill from Catch N Go');
         $this->actingAs($accountant)->post(route('seller.business.inbox.confirm', $bill->id))->assertForbidden();
         $this->assertSame('waiting', $bill->refresh()->status);
+        $this->assertBooksAgree();
     }
 
     public function test_two_shops_trade_without_typing_anything_twice(): void
@@ -473,6 +474,7 @@ class ConnectionsTest extends TestCase
         // Nothing new is sent once ended
         BusinessContext::for($this->boat, fn () => app(DocService::class)->sale($customer, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 100]]));
         $this->assertSame(1, BusinessContext::for($this->resort, fn () => InboxItem::query()->count()));
+        $this->assertBooksAgree();
     }
 
     public function test_a_question_and_the_public_mark_shows_only_how_many(): void
@@ -491,6 +493,7 @@ class ConnectionsTest extends TestCase
 
         $page = $this->get(route('sellers.show', $this->boat))->assertOk()->assertSee('data-trades-badge', false)->assertSee('Trades on iruali with 1 business since Mar 2027');
         $page->assertDontSee('777.00')->assertDontSee('Lagoon Resort Kitchen');
+        $this->assertBooksAgree();
     }
 
     public function test_an_invitation_goes_by_sms(): void

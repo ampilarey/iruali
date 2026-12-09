@@ -96,6 +96,7 @@ class WorkersAndRolesTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.workers.pay', $this->worker->id), ['amount' => '2000', 'date' => today()->toDateString(), 'account_id' => $cash])
             ->assertSessionHas('success', 'Saved. More than was owed: the rest is an advance Hassan owes back.');
         $this->assertSame(-70000, $this->in(fn () => app(WorkerService::class)->wagesOwed($this->worker)));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     /**
@@ -250,6 +251,7 @@ class WorkersAndRolesTest extends TestCase
             app(TelegramInbox::class)->receive(['update_id' => $this->update++] + $update);
         }
         $this->assertSame(0, $this->in(fn () => app(WorkerService::class)->wagesOwed($this->worker)));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_only_the_owner_undoes_the_owners_own_money_in_or_out(): void

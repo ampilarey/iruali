@@ -68,6 +68,7 @@ class FinishingTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $lines); // never run as a formula
         $this->assertNotFalse($zip->getFromName('entry_lines.csv'));
         $zip->close();
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_the_help_page_in_both_languages(): void
@@ -75,6 +76,7 @@ class FinishingTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.help.business'))->assertOk()->assertSee('Trips and shares')->assertSee('Download everything at any time');
         app()->setLocale('dv');
         $this->assertSame('ދަތުރުތަކާއި ބައިތައް', __('Trips and shares'));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_the_admin_sees_usage_and_charges_and_opens_a_shop_read_only_with_an_audit_entry(): void
@@ -86,6 +88,7 @@ class FinishingTest extends TestCase
         $index->assertOk()->assertSee('data-feature-usage', false)->assertSee('data-usage="selling"', false);
         $this->get(route('admin.business.support', $this->shop))->assertOk()->assertSee('Read-only, opened as support')->assertSee('All proofs pass');
         $this->assertDatabaseHas('audit_logs', ['action' => 'business.support.opened', 'user_id' => $admin->id]);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_a_switched_off_feature_stays_read_only_for_90_days_and_a_closed_shop_downloads_from_my_account(): void
@@ -110,6 +113,7 @@ class FinishingTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('account.business.export'))->assertNotFound();
         Carbon::setTestNow('2027-07-01 10:00:00');
         $this->actingAs($shop)->get(route('account.business.export'))->assertNotFound();
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_managers_open_business_tools_but_not_the_owners_pages_and_help_has_a_page_per_tool(): void
@@ -121,5 +125,6 @@ class FinishingTest extends TestCase
         $this->assertNull(BusinessContext::for($this->shop, fn () => Setting::current()?->closed_through));
         $this->actingAs($this->shop)->get(route('seller.help.business', ['feature' => 'trips']))->assertOk()
             ->assertSee('data-help-feature="trips"', false)->assertSee('the captain 2')->assertSee('A farm: a harvest shared');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 }

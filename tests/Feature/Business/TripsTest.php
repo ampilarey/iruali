@@ -115,6 +115,7 @@ class TripsTest extends TestCase
         // Workers' shares rounded down (3,333.33, 1,666.66, 1,666.66); the boat takes the rest, 3,333.35
         $this->assertSame(['boat' => 333335, 'Hassan' => 333333, 'Ali' => 166666, 'Moosa' => 166666], $this->shares($trip));
         $this->assertSame(1000000, array_sum($this->shares($trip)));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_equal_shares_and_rounding_add_up_to_the_profit_exactly(): void
@@ -129,6 +130,7 @@ class TripsTest extends TestCase
         $this->assertSame(25000, $shares['Ali']);
         $this->assertSame(25001, $shares['boat']); // the rounding left over goes to the asset
         $this->assertSame(100001, array_sum($shares));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_an_owners_cut_comes_off_first_and_settling_books_the_workers_shares(): void
@@ -160,6 +162,7 @@ class TripsTest extends TestCase
         $this->assertSame(0, Num::toInt((string) $trip->carry_out, Num::MONEY));
         $this->assertSame(0, $this->books->balance('shares'));
         $this->assertSame(0, Num::toInt((string) $this->trip()->carried_in, Num::MONEY));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_loss_carried_into_the_next_trip_as_an_expense(): void
@@ -174,6 +177,7 @@ class TripsTest extends TestCase
         $this->assertSame(600000, $this->trips->figures($next)['profit']);
         // Taken once: a third trip carries nothing in
         $this->assertSame(0, Num::toInt((string) $this->trip()->carried_in, Num::MONEY));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_member_changed_before_settlement_and_a_settled_trip_refusing_changes(): void
@@ -220,6 +224,7 @@ class TripsTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.business.trips.show', $trip->id))->assertSee('data-settled', false);
         $shared = \Illuminate\Support\Facades\URL::temporarySignedRoute('business.trip.shared', now()->addDay(), ['shop' => $this->shop->id, 'trip' => $trip->id]);
         $this->get($shared)->assertOk()->assertSee('Hassan')->assertSee('Settled');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     /** @param  \Closure(): mixed  $change */
@@ -541,6 +546,7 @@ class TripsTest extends TestCase
         $this->trips->setAssetUnits($trip, '0.875');
         $this->sail($trip, 200000, 0); // 2,000 over 0.875 + 1.125 units
         $this->assertSame(['boat' => 87500, 'Ali' => 112500], $this->shares($trip));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_selling_must_be_on_to_sell_a_catch_but_trip_expenses_need_no_money_feature(): void

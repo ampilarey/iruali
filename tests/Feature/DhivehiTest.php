@@ -44,7 +44,8 @@ class DhivehiTest extends TestCase
 
     public function test_every_translated_view_string_has_a_dhivehi_entry(): void
     {
-        $this->assertNoMissingDhivehi(glob(resource_path('views/{,*/,*/*/}*.blade.php'), GLOB_BRACE));
+        // Every folder, however deep (seller/business/<tool>/ is four down)
+        $this->assertNoMissingDhivehi($this->files(resource_path('views'), '.blade.php'));
     }
 
     public function test_every_translated_string_in_customer_code_has_a_dhivehi_entry(): void
@@ -54,7 +55,39 @@ class DhivehiTest extends TestCase
             glob(app_path('Services/*.php')),
             glob(app_path('Http/Controllers/Customer/*.php')),
             glob(app_path('Http/Requests/*.php')),
+            glob(app_path('Support/*.php')), // staff roles on the invitation page, and the like
+            $this->files(app_path('Business'), '.php'), // Business tools: its messages reach shops, crews and customers
         ));
+    }
+
+    /** Words shown through __() from config/business.php: tool names and summaries, kinds of business and their words. */
+    public function test_business_tools_words_from_the_config_have_a_dhivehi_entry(): void
+    {
+        $dv = json_decode((string) file_get_contents(lang_path('dv.json')), true);
+        $words = [];
+        foreach ((array) config('business.features') as $feature) {
+            $words[] = $feature['name'];
+            $words[] = $feature['summary'];
+        }
+        foreach ((array) config('business.kinds') as $kind) {
+            $words[] = $kind['name'];
+            array_push($words, ...array_values($kind['words']));
+        }
+
+        $this->assertSame([], array_values(array_filter(array_unique($words), fn (string $word) => ! array_key_exists($word, $dv))), 'Missing from resources/lang/dv.json');
+    }
+
+    /** @return list<string> */
+    private function files(string $dir, string $suffix): array
+    {
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (str_ends_with($file->getPathname(), $suffix)) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        return $files;
     }
 
     public function test_dhivehi_dates_and_validation_messages_are_translated(): void

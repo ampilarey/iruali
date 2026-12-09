@@ -28,9 +28,10 @@
             <h2 class="text-base font-semibold text-gray-900">{{ __('Needs attention') }}</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 @if($overdue > 0)<li><a class="text-red-700 underline" href="{{ route('seller.business.owed') }}">{{ trans_choice(':count invoice is overdue|:count invoices are overdue', $overdue, ['count' => $overdue]) }}</a></li>@endif
+                @if($billsOverdue > 0)<li><a class="text-red-700 underline" href="{{ route('seller.business.owe') }}">{{ trans_choice(':count bill is overdue|:count bills are overdue', $billsOverdue, ['count' => $billsOverdue]) }}</a></li>@endif
                 @if($billsDue > 0)<li><a class="text-amber-800 underline" href="{{ route('seller.business.owe') }}">{{ trans_choice(':count bill is due within a week|:count bills are due within a week', $billsDue, ['count' => $billsDue]) }}</a></li>@endif
                 @if($low > 0)<li><a class="text-amber-800 underline" href="{{ route('seller.business.items.index', ['low' => 1]) }}">{{ trans_choice(':count item is low on stock|:count items are low on stock', $low, ['count' => $low]) }}</a></li>@endif
-                @if($overdue + $billsDue + $low === 0)<li class="text-gray-600">{{ __('Nothing needs you right now.') }}</li>@endif
+                @if($overdue + $billsOverdue + $billsDue + $low === 0)<li class="text-gray-600">{{ __('Nothing needs you right now.') }}</li>@endif
             </ul>
         </section>
     </div>

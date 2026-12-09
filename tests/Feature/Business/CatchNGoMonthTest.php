@@ -294,10 +294,22 @@ class CatchNGoMonthTest extends TestCase
         foreach (['cash' => 6068335, 'owed' => 653600, 'owe' => 394000, 'stock' => 907500, 'profit' => 1065835] as $tile => $value) {
             $dashboard->assertSee('data-tile="'.$tile.'" data-value="'.$value.'"', false);
         }
-        // Needs attention: Ibrahim's ice (due 7 Mar) is overdue; his boat's bill (due 20 Mar) is due within the
-        // week; the ice is down to 400 kg, at or below its 500 kg reorder level. Lagoon's invoice is due 11 Apr.
-        $dashboard->assertSeeInOrder(['data-attention', '1 invoice is overdue', '1 bill is due within a week', '1 item is low on stock'], false)
-            ->assertDontSee('Nothing needs you right now.');
+        // Needs attention on 31 Mar: Ibrahim's ice (due 7 Mar) is an overdue invoice; his boat's bill (due 20 Mar,
+        // 4,000.00 still owed) is 11 days late, an overdue bill, not one due within a week; the ice is down to
+        // 400 kg, at or below its 500 kg reorder level. Lagoon's invoice is due 11 Apr.
+        $dashboard->assertSeeInOrder(['data-attention', '1 invoice is overdue', '1 bill is overdue', '1 item is low on stock'], false)
+            ->assertDontSee('due within a week')->assertDontSee('Nothing needs you right now.');
+        // Bills from Ibrahim's boat (10 kg of yellowfin each) due on 31 Mar (today) and 3 Apr are due within the
+        // week; one due on 8 Apr, eight days on, is not yet
+        DB::beginTransaction();
+        BusinessContext::for($this->shop, function () {
+            foreach (['2027-03-31', '2027-04-03', '2027-04-08'] as $due) {
+                app(DocService::class)->purchase($this->people['Ibrahim'], today(), [['item_id' => $this->items['yellowfin']->id, 'quantity' => 10000, 'unit_price' => 3500, 'gst' => false]], Carbon::parse($due));
+            }
+        });
+        $this->actingAs($this->shop)->get(route('seller.business.dashboard'))->assertOk()
+            ->assertSeeInOrder(['data-attention', '1 invoice is overdue', '1 bill is overdue', '2 bills are due within a week', '1 item is low on stock'], false);
+        DB::rollBack();
         // All three dealt with: nothing needs the owner
         DB::beginTransaction();
         BusinessContext::for($this->shop, function () {

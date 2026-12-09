@@ -42,7 +42,9 @@ class MoneyController extends BusinessController
             'stock' => $books->balance('stock'),
             'profit' => $reports->profit(today()->startOfMonth(), today())['net'],
             'overdue' => Doc::query()->where('kind', 'sale')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<', today()->toDateString())->count(),
-            'billsDue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->count(),
+            // A bill past its due date is overdue, not "due within a week": only bills due today to a week on are
+            'billsOverdue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<', today()->toDateString())->count(),
+            'billsDue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '>=', today()->toDateString())->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->count(),
             'low' => Item::query()->active()->where('tracks_stock', true)->whereNotNull('reorder_level')->whereColumn('stock_qty', '<=', 'reorder_level')->count(),
             'shop' => $this->shop(),
         ]);

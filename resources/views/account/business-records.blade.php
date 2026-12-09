@@ -5,7 +5,11 @@
 @section('title', __('Business records'))
 
 @section('content')
-@php $money = fn (int $laari) => \App\Support\Money::format(abs($laari) / 100); @endphp
+@php
+    $money = fn (int $laari) => \App\Support\Money::format(abs($laari) / 100);
+    /* each account apart: a customer who is also owed wages shows both */
+    $kinds = ['receivable' => __('Customer'), 'payable' => __('Supplier'), 'wages_owed' => __('Wages'), 'shares_owed' => __('Shares')];
+@endphp
 <div class="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 lg:px-8" data-business-records>
     <div>
         <a href="{{ route('account') }}" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">{{ __('My Account') }}</a>
@@ -43,13 +47,18 @@
         <h2 class="border-b border-gray-100 px-4 py-3 text-base font-semibold text-gray-900 sm:px-6">{{ __('What is owed, person by person') }}</h2>
         <ul class="divide-y divide-gray-100">
             @forelse($people as $row)
-                <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3 text-sm sm:px-6" data-records-person="{{ $row['party']->id }}">
-                    <span class="min-w-0 break-words font-medium text-gray-900">{{ $row['party']->name }}</span>
-                    @if($row['balance'] > 0)
-                        <span class="font-semibold text-green-700">{{ __('Owes you :amount', ['amount' => $money($row['balance'])]) }}</span>
-                    @else
-                        <span class="font-semibold text-red-700">{{ __('You owe :amount', ['amount' => $money($row['balance'])]) }}</span>
-                    @endif
+                <li class="px-4 py-3 text-sm sm:px-6" data-records-person="{{ $row['party']->id }}">
+                    <span class="block min-w-0 break-words font-medium text-gray-900">{{ $row['party']->name }}</span>
+                    @foreach($row['balances'] as $account => $balance)
+                        <div class="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1" data-records-balance="{{ $account }}">
+                            <span class="text-gray-600">{{ $kinds[$account] ?? '' }}</span>
+                            @if($balance > 0)
+                                <span class="font-semibold text-green-700">{{ __('Owes you :amount', ['amount' => $money($balance)]) }}</span>
+                            @else
+                                <span class="font-semibold text-red-700">{{ __('You owe :amount', ['amount' => $money($balance)]) }}</span>
+                            @endif
+                        </div>
+                    @endforeach
                 </li>
             @empty
                 <li class="px-4 py-4 text-sm text-gray-600 sm:px-6">{{ __('Nobody owes you anything, and you owe nobody.') }}</li>

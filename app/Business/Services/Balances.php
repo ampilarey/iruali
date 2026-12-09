@@ -2,6 +2,7 @@
 
 namespace App\Business\Services;
 
+use App\Business\Models\Account;
 use App\Business\Models\Doc;
 use App\Business\Models\EntryLine;
 use App\Business\Models\Party;
@@ -47,33 +48,42 @@ class Balances
         return $this->credits('receivable', -1);
     }
 
+    /** The accounts a person's balance is kept in, each apart, in the order the closed shop's summary shows them */
+    public const PERSON_ACCOUNTS = ['receivable', 'payable', 'wages_owed', 'shares_owed'];
+
     /**
-     * Everyone the shop owes or who owes it, by their whole balance (laari: above zero they owe the shop,
-     * below zero the shop owes them), by name: a closed shop's read-only summary (My Account → Business
-     * records). One grouped sum over the books, however many people there are.
+     * Everyone the shop owes or who owes it, by name, with each account kept apart: a closed shop's
+     * read-only summary (My Account → Business records). What a customer owes is not netted off against
+     * the wages or shares the shop owes the same person, nor what a boat is owed for its catch against
+     * the ice it bought: a debt each way is shown each way. Each balance in laari: above zero they owe
+     * the shop, below zero the shop owes them. One grouped sum over the books, however many people.
      *
-     * @return Collection<int, array{party: Party, balance: int}>
+     * @return Collection<int, array{party: Party, balances: array<string, int>}> balances: account key => laari, none at zero
      */
     public function everyone(): Collection
     {
         $balances = $this->balancesByPerson();
 
         return Party::query()->whereIn('id', array_keys($balances))->orderBy('name')->get()
-            ->map(fn (Party $party) => ['party' => $party, 'balance' => $balances[(int) $party->getKey()]])->values();
+            ->map(fn (Party $party) => ['party' => $party, 'balances' => $balances[(int) $party->getKey()]])->values();
     }
 
-    /** @return array<int, int> person id => balance in laari, leaving out everyone at zero */
+    /** @return array<int, array<string, int>> person id => account key => balance in laari, leaving out every balance at zero */
     protected function balancesByPerson(): array
     {
+        $keys = Account::query()->whereIn('key', self::PERSON_ACCOUNTS)->pluck('key', 'id')->all();
+        $rows = EntryLine::query()->whereNotNull('party_id')->whereIn('account_id', array_keys($keys))->groupBy('party_id', 'account_id')->toBase()
+            ->selectRaw('party_id, account_id, COALESCE(SUM(debit), 0) AS debits, COALESCE(SUM(credit), 0) AS credits')->get();
         $balances = [];
-        foreach (EntryLine::query()->whereNotNull('party_id')->groupBy('party_id')->toBase()->selectRaw('party_id, COALESCE(SUM(debit), 0) AS debits, COALESCE(SUM(credit), 0) AS credits')->get() as $row) {
+        foreach ($rows as $row) {
             $balance = Num::toInt((string) $row->debits, Num::MONEY) - Num::toInt((string) $row->credits, Num::MONEY);
             if ($balance !== 0) {
-                $balances[(int) $row->party_id] = $balance;
+                $balances[(int) $row->party_id][(string) $keys[(int) $row->account_id]] = $balance;
             }
         }
+        $order = array_flip(self::PERSON_ACCOUNTS);
 
-        return $balances;
+        return array_map(fn (array $byAccount) => array_replace(array_intersect_key($order, $byAccount), $byAccount), $balances);
     }
 
     /** @return Collection<int, array{party: Party, credit: int}> */

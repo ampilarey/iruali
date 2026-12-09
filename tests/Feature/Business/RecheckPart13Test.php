@@ -9,6 +9,7 @@ use App\Business\Models\Item;
 use App\Business\Models\Party;
 use App\Business\Models\Setting;
 use App\Business\Notifications\ClosedShopRecords;
+use App\Business\Services\Balances;
 use App\Business\Services\Books;
 use App\Business\Services\BooksCheck;
 use App\Business\Services\DocService;
@@ -16,6 +17,7 @@ use App\Business\Services\Export;
 use App\Business\Services\MoneyService;
 use App\Business\Services\PaymentService;
 use App\Business\Services\StockService;
+use App\Business\Services\WorkerService;
 use App\Business\Support\BusinessContext;
 use App\Models\Role;
 use App\Models\User;
@@ -190,6 +192,47 @@ class RecheckPart13Test extends TestCase
         $this->assertNotSame('', $number);
         $this->assertArrayHasKey('fees.csv', $files);
         $this->assertArrayHasKey('fee_receipts/'.$number.'.html', $files);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+    }
+
+    public function test_a_closed_shops_records_keep_what_a_person_owes_apart_from_what_they_are_owed(): void
+    {
+        Notification::fake();
+        BusinessContext::for($this->shop, function () {
+            Setting::query()->create(['kind' => 'fishing']);
+            $books = app(Books::class);
+            $books->ensureAccounts();
+            // Hassan buys on account (owes 300.00) and works for the shop (owed 300.00 in wages)
+            $hassan = Party::query()->create(['name' => 'Hassan Both', 'is_customer' => true, 'is_worker' => true]);
+            app(DocService::class)->sale($hassan, today(), [['description' => 'Tuna loins', 'quantity' => 1000, 'unit_price' => 30000]], today()->addDays(30));
+            app(WorkerService::class)->entry($hassan, 'wage', 30000, today());
+            // A boat that sells to the shop (owed 120.00) and buys ice from it (owes 45.00)
+            $boat = Party::query()->create(['name' => 'Boat Both Ways', 'is_supplier' => true, 'is_customer' => true]);
+            app(DocService::class)->purchase($boat, today(), [['description' => 'Skipjack', 'quantity' => 1000, 'unit_price' => 12000]], today()->addDays(30));
+            app(DocService::class)->sale($boat, today(), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 4500]], today()->addDays(30));
+            // As the shop's own pages see them
+            $this->assertSame(30000, app(Balances::class)->owedByCustomers()->firstWhere('party.id', $hassan->id)['owed'] ?? null);
+            $this->assertSame(30000, app(WorkerService::class)->wagesOwed($hassan));
+        });
+        app(ShopApprovalService::class)->rejectShop($this->shop, $this->admin);
+
+        $page = $this->actingAs($this->shop->fresh())->get(route('account.business.records'))->assertOk()
+            ->assertDontSee('Nobody owes you anything, and you owe nobody.')
+            ->assertSee('Hassan Both')->assertSee('Boat Both Ways');
+        $html = (string) $page->getContent();
+        $person = function (string $name) use ($html): string {
+            $this->assertSame(1, preg_match('#<li[^>]*data-records-person="\d+"[^>]*>\s*<span[^>]*>'.preg_quote(e($name), '#').'</span>.*?</li>#s', $html, $match), "{$name} is listed once");
+
+            return $match[0];
+        };
+        $hassan = $person('Hassan Both');
+        $this->assertStringContainsString('data-records-balance="receivable"', $hassan);
+        $this->assertStringContainsString(e(__('Owes you :amount', ['amount' => Money::format(300)])), $hassan);
+        $this->assertStringContainsString('data-records-balance="wages_owed"', $hassan);
+        $this->assertStringContainsString(e(__('You owe :amount', ['amount' => Money::format(300)])), $hassan);
+        $boat = $person('Boat Both Ways');
+        $this->assertStringContainsString(e(__('Owes you :amount', ['amount' => Money::format(45)])), $boat);
+        $this->assertStringContainsString(e(__('You owe :amount', ['amount' => Money::format(120)])), $boat);
         $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 

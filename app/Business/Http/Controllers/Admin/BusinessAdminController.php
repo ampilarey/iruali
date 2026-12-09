@@ -135,8 +135,12 @@ class BusinessAdminController extends Controller
             $wasCharged = $row->exists && $row->chargeable();
             $row->fill($values);
             if ($values['state'] !== ShopFeature::OFF) {
-                $row->asked_at = null; // asked and answered
                 $row->billing_from ??= $today;
+                // Asked and answered: switched on, or given another state. A read-only tool left as it was
+                // while the form saves other tools is still asked for
+                if ($row->state === ShopFeature::ON || $row->isDirty('state')) {
+                    $row->asked_at = null;
+                }
             }
             // Charging starts today when the feature starts to be charged for (switched on with a price, a
             // price put on a free one, on again after being off or read-only) or is charged another way, or

@@ -135,10 +135,10 @@ class AppServiceProvider extends ServiceProvider
             'severity' => 'info',
         ]);
 
-        // Admin inbox: shops asking for a Business tools feature, and features read-only for an unpaid fee
+        // Admin inbox: shops asking for a Business tools feature (off, or read-only), and features read-only for an unpaid fee
         \App\Support\AdminInbox::register('business_requests', fn () => [
             'label' => 'Shops asking for Business tools',
-            'count' => \App\Business\Billing\ShopFeature::where('state', 'off')->whereNotNull('asked_at')->count(),
+            'count' => \App\Business\Billing\ShopFeature::where('state', '!=', 'on')->whereNotNull('asked_at')->count(),
             'route' => 'admin.business.index',
             'severity' => 'info',
         ]);

@@ -69,7 +69,7 @@
                             </td>
                             <td class="px-4 py-2">
                                 @foreach($row['features'] as $feature)
-                                    <span class="me-1 inline-block rounded-full px-2 py-0.5 text-xs {{ $feature->state === 'on' ? 'bg-green-100 text-green-800' : ($feature->state === 'read_only' ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-700') }}">{{ $feature->name() }}{{ $feature->asked_at && $feature->state === 'off' ? ' (asked '.$feature->asked_at->format('j M').')' : '' }}{{ $feature->held_at ? ' (unpaid)' : '' }}</span>
+                                    <span class="me-1 inline-block rounded-full px-2 py-0.5 text-xs {{ $feature->state === 'on' ? 'bg-green-100 text-green-800' : ($feature->state === 'read_only' ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-700') }}">{{ $feature->name() }}{{ $feature->asked_at && $feature->state !== 'on' ? ' (asked '.$feature->asked_at->format('j M').')' : '' }}{{ $feature->held_at ? ' (unpaid)' : '' }}</span>
                                 @endforeach
                             </td>
                             <td class="px-4 py-2 text-end">{{ isset($due[$row['shop']->id]) ? \App\Support\Money::format((float) $due[$row['shop']->id]->total) : '—' }}</td>

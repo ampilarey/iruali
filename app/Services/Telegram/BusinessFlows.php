@@ -775,7 +775,8 @@ class BusinessFlows
                 if ($difference === 0) {
                     return 'No change: '.$item->name.' matches the books.';
                 }
-                app(StockService::class)->adjust($item, $difference, 'Counted on Telegram', today(), null, 'count', $actor);
+                // An adjustment with the reason, so it is undone on the item's page like any other
+                app(StockService::class)->adjust($item, $difference, 'Counted on Telegram', today(), null, 'adjust', $actor);
 
                 return 'Saved: '.$item->name.' is now '.Num::plain((int) $data['counted'], Num::QUANTITY).' '.$item->unit.' ('.($difference > 0 ? '+' : '').Num::plain($difference, Num::QUANTITY).').';
         }

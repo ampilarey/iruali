@@ -19,9 +19,13 @@ use App\Business\Services\StockService;
 use App\Business\Services\TripService;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
+use App\Models\TelegramLink;
 use App\Models\User;
+use App\Services\Telegram\TelegramInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Concerns\ActsAsShopStaff;
 use Tests\TestCase;
 
@@ -376,6 +380,34 @@ class FinalStockTest extends TestCase
         $this->actingAs($manager)->post(route('seller.business.items.undo', $opening->id))->assertSessionHasNoErrors();
         $this->assertTrue(BusinessContext::for($this->shop, fn () => StockService::undone($opening)));
         $this->assertSame(0, BusinessContext::for($this->shop, fn () => $this->books->balance('owner')));
+        $this->assertBooksRight();
+    }
+
+    // ---- final-8: a count entered on Telegram can be undone --------------------------------------------
+
+    public function test_a_count_entered_on_telegram_can_be_undone_on_the_items_page(): void
+    {
+        Notification::fake();
+        config(['sms.driver' => 'log', 'services.telegram.bot_token' => '123:abc']);
+        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => 1]]));
+        $link = new TelegramLink;
+        $link->forceFill(['user_id' => $this->shop->id, 'shop_id' => $this->shop->id, 'scope' => TelegramLink::SHOP_OWNER, 'chat_id' => '500', 'chat_type' => 'private', 'active' => true])->save();
+        $ice = $this->item('Block ice');
+        $this->stock->opening($ice, 100000, 15000, today());
+        BusinessContext::clear();
+
+        $update = 1;
+        $chat = ['id' => 500, 'type' => 'private'];
+        app(TelegramInbox::class)->receive(['update_id' => $update++, 'message' => ['text' => '✅ Count', 'chat' => $chat, 'from' => ['id' => 500]]]);
+        app(TelegramInbox::class)->receive(['update_id' => $update++, 'callback_query' => ['id' => 'cb1', 'from' => ['id' => 500], 'data' => 'bf:i'.$ice->id, 'message' => ['message_id' => 77, 'chat' => $chat]]]);
+        app(TelegramInbox::class)->receive(['update_id' => $update++, 'message' => ['text' => '97.5', 'chat' => $chat, 'from' => ['id' => 500]]]);
+        app(TelegramInbox::class)->receive(['update_id' => $update++, 'callback_query' => ['id' => 'cb2', 'from' => ['id' => 500], 'data' => 'bf:ok', 'message' => ['message_id' => 77, 'chat' => $chat]]]);
+        $move = BusinessContext::for($this->shop, fn () => StockMove::query()->where('reason', 'Counted on Telegram')->firstOrFail());
+        $this->assertSame([97500, 14625], BusinessContext::for($this->shop, fn () => $this->state($ice)));
+
+        $this->actingAs($this->shop)->get(route('seller.business.items.show', $ice->id))->assertOk()->assertSee('data-undo-move="'.$move->id.'"', false)->assertSee('Counted on Telegram');
+        $this->actingAs($this->shop)->post(route('seller.business.items.undo', $move->id))->assertSessionHasNoErrors();
+        $this->assertSame([100000, 15000], BusinessContext::for($this->shop, fn () => $this->state($ice)));
         $this->assertBooksRight();
     }
 }

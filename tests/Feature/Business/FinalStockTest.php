@@ -4,6 +4,7 @@ namespace Tests\Feature\Business;
 
 use App\Business\Billing\ShopFeature;
 use App\Business\Models\Asset;
+use App\Business\Models\Doc;
 use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\Party;
@@ -354,6 +355,101 @@ class FinalStockTest extends TestCase
         app(ProcessingService::class)->void($batch);
         $this->assertSame([-5000, 0], $this->state($loin));
         $this->assertSame([10000, 100000], $this->state($tuna));
+        $this->assertSame(0, $this->books->balance('stock_change'));
+        $this->assertBooksRight();
+    }
+
+    // ---- r3 review: a correction a later one has replaced is not undone (it would count twice) ---------
+
+    /**
+     * Two receipts while below zero: 5 kg sold at no cost (-5 kg = 0.00); P1 2 kg at 4.00 (8.00: -3 kg,
+     * corrected by -20.00 to 4.00 each, -3 kg = -12.00); P2 10 kg at 1.00 (10.00: 7 kg, corrected by
+     * +9.00 to 1.00 each, 7 kg = 7.00). P2's correction revalued all the stock at its cost, so P1's no
+     * longer counts in the item's value. Undoing P1 leaves its correction standing: the 2 kg go out at
+     * their share (2.00), and the 6.00 between that and what they came in at is a stock gain.
+     *
+     * @return array{Item, Doc, Doc}
+     */
+    protected function twoReceiptsBelowZero(): array
+    {
+        $this->belowZero();
+        $ice = $this->item('Ice');
+        $this->sell($ice, 5000);
+        $p1 = app(DocService::class)->purchase($this->supplier(), today(), [['item_id' => $ice->id, 'quantity' => 2000, 'unit_price' => 400, 'gst' => false]]);
+        $this->assertSame([-3000, -1200], $this->state($ice));
+        $p2 = app(DocService::class)->purchase($this->supplier(), today(), [['item_id' => $ice->id, 'quantity' => 10000, 'unit_price' => 100, 'gst' => false]]);
+        $this->assertSame([7000, 700], $this->state($ice));
+        $this->assertBooksRight();
+
+        return [$ice, $p1, $p2];
+    }
+
+    public function test_voiding_the_first_of_two_purchases_made_below_zero_values_the_stock_left_at_what_it_cost(): void
+    {
+        [$ice, $p1] = $this->twoReceiptsBelowZero();
+        $revalue = StockMove::query()->where('kind', 'revalue')->whereNull('key')->orderBy('id')->firstOrFail();
+
+        app(DocService::class)->void($p1, 'Wrong supplier');
+        $this->assertSame([5000, 500], $this->state($ice), 'The 5 kg left came in at 1.00');
+        $this->assertSame('1.0000', (string) $ice->avg_cost);
+        $this->assertSame(500, $this->books->balance('stock_change'), '10.00 bought, 5.00 left: the 5 kg sold cost 5.00');
+        $this->assertFalse(StockService::undone($revalue), 'P2 replaced P1\'s correction, so it stays');
+        $this->assertBooksRight();
+    }
+
+    public function test_undoing_opening_stock_after_a_later_purchase_below_zero_values_the_stock_left_at_what_it_cost(): void
+    {
+        $this->belowZero();
+        $ice = $this->item('Ice');
+        $this->sell($ice, 5000);
+        $this->stock->opening($ice, 2000, 40000, today());
+        $this->assertSame([-3000, -1200], $this->state($ice));
+        app(DocService::class)->purchase($this->supplier(), today(), [['item_id' => $ice->id, 'quantity' => 10000, 'unit_price' => 100, 'gst' => false]]);
+        $this->assertSame([7000, 700], $this->state($ice));
+
+        $this->stock->undoMove(StockMove::query()->where('kind', 'opening')->firstOrFail());
+        $this->assertSame([5000, 500], $this->state($ice));
+        $this->assertSame(500, $this->books->balance('stock_change'));
+        $this->assertSame(0, $this->books->balance('owner'));
+        $this->assertBooksRight();
+    }
+
+    /**
+     * Still below zero: 5 kg sold (-5 kg = 0.00), +2 kg at 4.00 (-3 kg = -12.00), +3 kg at 1.00 (0 kg =
+     * 0.00 after its +9.00 correction). Undoing the +2 takes them out at the 8.00 they came in at: -2 kg
+     * = -8.00, short and never shown as worth something. Stock below zero has no settled value; the next
+     * stock coming in values it at its own cost (2 kg at 1.00: 0 kg = 0.00, and the gain or loss is 2.00,
+     * the 5 kg sold at 1.00 less the 3 kg found at 1.00).
+     */
+    public function test_undoing_the_first_of_two_adjustments_made_below_zero_does_not_value_a_shortage_as_stock(): void
+    {
+        $this->belowZero();
+        $ice = $this->item('Ice');
+        $this->sell($ice, 5000);
+        $this->stock->adjust($ice, 2000, 'Found', today(), 40000);
+        $this->stock->adjust($ice, 3000, 'Found', today(), 10000);
+        $this->assertSame([0, 0], $this->state($ice));
+
+        $this->stock->undoMove(StockMove::query()->where('kind', 'adjust')->where('quantity', '2.000')->firstOrFail());
+        $this->assertSame([-2000, -800], $this->state($ice));
+        $this->assertBooksRight();
+
+        app(DocService::class)->purchase($this->supplier(), today(), [['item_id' => $ice->id, 'quantity' => 2000, 'unit_price' => 100, 'gst' => false]]);
+        $this->assertSame([0, 0], $this->state($ice));
+        $this->assertSame(200, $this->books->balance('stock_change'));
+        $this->assertBooksRight();
+    }
+
+    /** Once the later purchase is voided (its correction undone), the first one's correction is the one standing again. */
+    public function test_voiding_both_purchases_made_below_zero_latest_first_puts_everything_back(): void
+    {
+        [$ice, $p1, $p2] = $this->twoReceiptsBelowZero();
+
+        app(DocService::class)->void($p2, 'Wrong supplier');
+        $this->assertSame([-3000, -1200], $this->state($ice), 'Back as after P1');
+        app(DocService::class)->void($p1, 'Wrong supplier');
+        $this->assertSame([-5000, 0], $this->state($ice), 'Back as after the sale');
+        $this->assertSame(0, $this->books->balance('stock'));
         $this->assertSame(0, $this->books->balance('stock_change'));
         $this->assertBooksRight();
     }

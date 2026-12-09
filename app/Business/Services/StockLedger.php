@@ -232,8 +232,11 @@ class StockLedger
      * back from below zero, the value correction it made (its 'revalue' move) is undone first, by the
      * opposite value-only move and its entry reversed. Taking the stock out then finds the value it came
      * in at, so with nothing moved since the item is back exactly as it was. Nothing when the move made
-     * no correction, or it is undone already. Refused when so much has moved since that the stock left
-     * would be worth less than nothing (a correction that was a gain larger than all the stock is now).
+     * no correction, or it is undone already, or a later correction still stands: that one valued all
+     * the item's stock at its own cost, so this one no longer counts in the value and undoing it would
+     * count it twice (the stock then goes out at its share and the caller books the difference).
+     * Refused when so much has moved since that the stock left would be worth less than nothing (a
+     * correction that was a gain larger than all the stock is now).
      */
     public function undoRevalue(StockMove $move, ?User $by = null): void
     {
@@ -245,6 +248,11 @@ class StockLedger
             $locked = Item::query()->whereKey($move->item_id)->lockForUpdate()->first();
             $key = 'undo:move:'.$revalue->getKey();
             if ($locked === null || StockMove::query()->where('key', $key)->exists()) {
+                return;
+            }
+            // A later correction not undone since replaced this one: it stays (corrections have no key; their undos do)
+            $later = StockMove::query()->where('item_id', $locked->getKey())->where('kind', 'revalue')->whereNull('key')->where('id', '>', $revalue->getKey())->pluck('id');
+            if (StockMove::query()->whereIn('key', $later->map(fn ($id) => 'undo:move:'.$id)->all())->count() < $later->count()) {
                 return;
             }
             if ($this->books->isClosed($revalue->date)) {

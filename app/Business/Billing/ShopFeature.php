@@ -93,6 +93,36 @@ class ShopFeature extends Model
         return $this->trial_until !== null && $this->trial_until->copy()->endOfDay()->isFuture();
     }
 
+    /**
+     * The first day it is charged for (BusinessBilling): the day it started to be charged for, or the day
+     * after its trial, whichever is later; null when it has never started to be charged for.
+     */
+    public function firstChargeDay(): ?\Carbon\CarbonInterface
+    {
+        $start = $this->billing_from?->copy()->startOfDay();
+        if ($start === null) {
+            return null;
+        }
+        $afterTrial = $this->trial_until?->copy()->addDay()->startOfDay();
+
+        return $afterTrial !== null && $afterTrial->gt($start) ? $afterTrial : $start;
+    }
+
+    /**
+     * The first day of the next month a monthly feature is charged for: the day after the months already
+     * charged, but never before firstChargeDay() (a trial given, or on again after being read-only or off).
+     */
+    public function nextChargeOn(): ?\Carbon\CarbonInterface
+    {
+        $start = $this->firstChargeDay();
+        if ($start === null || $this->billed_until === null) {
+            return $start;
+        }
+        $next = $this->billed_until->copy()->addDay()->startOfDay();
+
+        return $next->lt($start) ? $start : $next;
+    }
+
     protected static function booted(): void
     {
         // Switched off: kept readable for BusinessAccess::KEEP_DAYS from now; switched on again: no longer leaving

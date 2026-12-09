@@ -210,4 +210,78 @@ class FinalBillingTest extends TestCase
         $this->assertSame('2027-02-10', ShopFeatureCharge::latest('id')->first()->period_from->toDateString());
         $this->assertBooksAddUp();
     }
+
+    // final-14
+
+    public function test_the_next_charge_follows_a_trial_given_after_a_month_was_charged(): void
+    {
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '100', 'billing' => 'monthly']]);
+        $this->bill('2027-01-10');
+        $this->asAdmin()->post(route('admin.business.charges.transfer', ShopFeatureCharge::sole()))->assertSessionHasNoErrors();
+        $this->assertStringContainsString('next charge 10 Feb 2027', $this->sellerRow('stock'));
+
+        // 15 January: the admin gives a trial to the end of June
+        Carbon::setTestNow('2027-01-15 09:00:00');
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '100', 'billing' => 'monthly', 'trial_until' => '2027-06-30']]);
+        $row = $this->sellerRow('stock');
+        $this->assertStringContainsString('free until 30 Jun 2027', $row);
+        $this->assertStringContainsString('next charge 1 Jul 2027', $row);
+        $this->assertStringNotContainsString('10 Feb 2027', $row);
+
+        // ... which is when BusinessBilling charges next
+        $this->assertSame(0, $this->bill('2027-02-10')['charged']);
+        $this->assertSame(0, $this->bill('2027-06-30')['charged']);
+        $this->assertSame(1, $this->bill('2027-07-01')['charged']);
+        $this->assertSame('2027-07-01', ShopFeatureCharge::latest('id')->first()->period_from->toDateString());
+        $this->assertStringContainsString('next charge 1 Aug 2027', $this->sellerRow('stock'));
+        $this->assertBooksAddUp();
+    }
+
+    public function test_the_next_charge_after_a_held_tool_is_paid_is_the_day_it_came_back_on(): void
+    {
+        $this->setFeatures(['stock' => ['state' => 'on', 'price' => '100', 'billing' => 'monthly']]);
+        $this->bill('2027-01-10');
+        $this->assertSame(1, $this->bill('2027-01-25')['paused']);
+        $this->assertSame(0, $this->bill('2027-02-10')['charged'], 'read-only: not charged');
+
+        // 5 March: the admin records a transfer for the fee, and stock is on again
+        Carbon::setTestNow('2027-03-05 10:00:00');
+        $this->asAdmin()->post(route('admin.business.charges.transfer', ShopFeatureCharge::sole()))->assertSessionHasNoErrors();
+        $this->assertSame(ShopFeature::ON, $this->feature('stock')->state);
+        $row = $this->sellerRow('stock');
+        $this->assertStringContainsString('next charge 5 Mar 2027', $row);
+        $this->assertStringNotContainsString('10 Feb 2027', $row);
+
+        // Early next morning, before the run: never a day already past
+        Carbon::setTestNow('2027-03-06 05:00:00');
+        $this->assertStringContainsString('next charge 6 Mar 2027', $this->sellerRow('stock'));
+
+        $this->assertSame(1, $this->bill('2027-03-06')['charged']);
+        $this->assertSame('2027-03-05', ShopFeatureCharge::latest('id')->first()->period_from->toDateString());
+        $this->assertStringContainsString('next charge 5 Apr 2027', $this->sellerRow('stock'));
+        $this->assertBooksAddUp();
+    }
+
+    public function test_the_next_charge_after_an_admin_switches_a_read_only_tool_back_on(): void
+    {
+        $monthly = fn (string $state) => ['stock' => ['state' => $state, 'price' => '100', 'billing' => 'monthly']];
+        $this->setFeatures($monthly('on'));
+        $this->bill('2027-01-10');
+        $this->asAdmin()->post(route('admin.business.charges.transfer', ShopFeatureCharge::sole()))->assertSessionHasNoErrors();
+
+        Carbon::setTestNow('2027-01-15 09:00:00');
+        $this->setFeatures($monthly('read_only'));
+        $this->assertSame(0, $this->bill('2027-02-10')['charged']);
+
+        Carbon::setTestNow('2027-03-05 09:00:00');
+        $this->setFeatures($monthly('on'));
+        $row = $this->sellerRow('stock');
+        $this->assertStringContainsString('next charge 5 Mar 2027', $row);
+        $this->assertStringNotContainsString('10 Feb 2027', $row);
+
+        $this->assertSame(1, $this->bill('2027-03-06')['charged']);
+        $this->assertSame('2027-03-05', ShopFeatureCharge::latest('id')->first()->period_from->toDateString());
+        $this->assertStringContainsString('next charge 5 Apr 2027', $this->sellerRow('stock'));
+        $this->assertBooksAddUp();
+    }
 }

@@ -304,7 +304,9 @@ class RecheckIdSweepTest extends TestCase
 
     /**
      * Which shop's record goes in each id parameter: every mix of A's and B's but B's own (B opening its
-     * own records), and, for a link that names its shop, not A's own link either (that one is A's to share).
+     * own records), and, for a signed link that names its shop, not A's own link either (that one is A's
+     * to share). A route that names a shop but is not signed (a customer answering an invoice) keeps the
+     * all-A mix: shop B sending shop A's own shop and record must be refused too.
      *
      * @return list<array<string, string>>
      */
@@ -319,9 +321,9 @@ class RecheckIdSweepTest extends TestCase
             }
             $mixes = $next;
         }
-        $namesShop = array_intersect($this->idParameters($route), ['shop']) !== [];
+        $signedForShop = array_intersect($this->idParameters($route), ['shop']) !== [] && in_array('signed', $route->gatherMiddleware(), true);
 
-        return array_values(array_filter($mixes, fn (array $mix) => in_array('a', $mix, true) && (! $namesShop || in_array('b', $mix, true))));
+        return array_values(array_filter($mixes, fn (array $mix) => in_array('a', $mix, true) && (! $signedForShop || in_array('b', $mix, true))));
     }
 
     /**

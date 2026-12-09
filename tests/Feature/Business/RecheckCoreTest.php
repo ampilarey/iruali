@@ -292,9 +292,10 @@ class RecheckCoreTest extends TestCase
 
         $this->artisan('iruali:anonymise', ['--force' => true])->assertSuccessful();
 
-        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
-        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Aminath%')->exists());
-        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_docs')->where('issued_details', 'like', '%Aminath%')->exists(), 'The frozen invoice details name the buyer too');
+        // The real surname is gone (the made-up names that replace people's can be Aminath too)
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Realname%')->exists());
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Realname%')->exists());
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_docs')->where('issued_details', 'like', '%Realname%')->exists(), 'The frozen invoice details name the buyer too');
         $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 

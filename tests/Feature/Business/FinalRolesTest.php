@@ -24,8 +24,12 @@ use App\Business\Services\TripService;
 use App\Business\Services\WorkerService;
 use App\Business\Support\BusinessContext;
 use App\Models\AiListing;
+use App\Models\Cart;
+use App\Models\CartItem;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\OrderService;
 use App\Support\ShopStaffAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -198,7 +202,7 @@ class FinalRolesTest extends TestCase
         $variants = [
             'item' => [$r['tuna'], $r['cakes'], $r['ice']],
             'count' => [$r['posted_count'], $r['open_count']],
-            'doc' => [$r['purchase'], $r['draft_purchase'], $r['sale'], $r['draft_sale'], $r['trip_sale']],
+            'doc' => [$r['purchase'], $r['draft_purchase'], $r['sale'], $r['draft_sale'], $r['trip_sale'], $r['online_sale']],
             'party' => [$r['supplier'], $r['customer'], $r['worker'], $r['crew'], $r['opening_party']],
             'trip' => [$r['trip_open'], $r['trip_empty'], $r['trip_settled']],
             'batch' => [$r['batch']],
@@ -268,6 +272,54 @@ class FinalRolesTest extends TestCase
         }
         $this->assertSame([], array_values(array_unique($refused)), 'The accountant is shown forms or links its role is refused.');
         $this->assertBooksRight();
+    }
+
+    // An online sale's invoice page links its order only for a role that may open orders (the sales role and the accountant may not)
+    public function test_an_online_sales_order_link_shows_only_for_a_role_that_may_open_orders(): void
+    {
+        $this->features(['stock' => 'on', 'selling' => 'on']);
+        $product = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 0, 'price' => 100]);
+        $this->in(function () use ($product) {
+            $fish = Item::query()->create(['name' => 'Reef fish', 'unit' => 'kg', 'kind' => 'goods']);
+            ItemListing::query()->create(['item_id' => $fish->getKey(), 'product_id' => $product->id, 'units' => '1.000']);
+            app(StockService::class)->opening($fish, 10000, 400000, today());
+        });
+        $order = $this->paidOrder($product->fresh(), 2);
+        $doc = $this->in(fn () => Doc::query()->where('source_type', 'seller_order')->where('status', 'posted')->sole());
+        $page = route('seller.business.invoices.show', $doc->id);
+        $link = 'href="'.route('seller.orders.show', $order).'"';
+
+        foreach (['owner' => $this->shop, 'manager' => $this->staffMember($this->shop, 'manager')] as $who => $user) {
+            $this->actingAs($user)->get($page)->assertOk()->assertSee($link, false);
+            $this->actingAs($user)->get(route('seller.orders.show', $order))->assertOk();
+        }
+        foreach (['sales', 'accountant'] as $role) {
+            $staff = $this->staffMember($this->shop, $role);
+            $response = $this->actingAs($staff)->get($page)->assertOk()->assertDontSee($link, false)->assertSee('Order '.$order->order_number);
+            $this->assertSame([], $this->refusedTargets((string) $response->getContent(), $role), "The {$role} is shown a link its role is refused.");
+            $this->actingAs($staff)->get(route('seller.orders.show', $order))->assertForbidden();
+        }
+        $this->assertBooksRight();
+    }
+
+    // Before the owner sets Business tools up, staff are told the owner must, not sent to the owner's set-up page (a 403)
+    public function test_before_set_up_the_home_page_sends_only_the_owner_to_set_up(): void
+    {
+        $this->features(['stock' => 'on']);
+        $this->in(fn () => Setting::query()->delete());
+        $home = route('seller.business.home');
+
+        $this->actingAs($this->shop)->get($home)->assertOk()->assertSee('data-business-setup-prompt', false)->assertSee(route('seller.business.setup'));
+        $this->actingAs($this->shop)->get(route('seller.business.setup'))->assertOk();
+        foreach (['manager', 'storekeeper', 'buyer', 'sales', 'accountant'] as $role) {
+            $staff = $this->staffMember($this->shop, $role);
+            $this->assertTrue(ShopStaffAccess::allows($role, 'seller.business.home'));
+            $response = $this->actingAs($staff)->get($home)->assertOk()
+                ->assertDontSee('data-business-setup-prompt', false)
+                ->assertSee("Your shop's owner needs to set up Business tools first.");
+            $this->assertSame([], $this->refusedTargets((string) $response->getContent(), $role), "The {$role} is shown a link its role is refused.");
+            $this->actingAs($staff)->get(route('seller.business.setup'))->assertForbidden();
+        }
     }
 
     /**
@@ -353,6 +405,7 @@ class FinalRolesTest extends TestCase
             $cakes = Item::query()->create(['name' => 'Fish cakes', 'unit' => 'pack', 'kind' => 'goods']);
             $stock->opening($tuna, 100000, 200000, $day);
             ItemListing::query()->create(['item_id' => $cakes->getKey(), 'product_id' => $listed->id, 'units' => '1.000']);
+            $stock->opening($cakes, 10000, 50000, $day); // 10 packs: the linked listing shows 10
             $stock->adjust($tuna, -1000, 'Dropped', $day);
 
             $posted = $stock->startCount($day);
@@ -408,6 +461,47 @@ class FinalRolesTest extends TestCase
         app(ConnectionService::class)->accept($this->shop, $code);
         BusinessContext::for($other, fn () => app(DocService::class)->sale(Party::query()->where('name', $this->shop->shopName())->firstOrFail(), today(), [['description' => 'Yellowfin', 'quantity' => 1000, 'unit_price' => 7000]]));
 
+        // An online sale: a paid marketplace order for the linked listing
+        $this->paidOrder($listed, 2);
+        $r['online_sale'] = $this->in(fn () => (int) Doc::query()->where('source_type', 'seller_order')->where('status', 'posted')->sole()->getKey());
+
         return $r;
+    }
+
+    /** A customer's marketplace order for a listing, paid (its online sale is booked under Selling). */
+    protected function paidOrder(Product $product, int $quantity): Order
+    {
+        $customer = User::factory()->create();
+        $cart = Cart::factory()->create(['user_id' => $customer->id, 'status' => 'active']);
+        CartItem::factory()->create(['cart_id' => $cart->id, 'product_id' => $product->id, 'quantity' => $quantity, 'price' => $product->price]);
+        $order = app(OrderService::class)->createOrderFromCart($customer, [
+            'shipping_address' => 'M. Blue House', 'shipping_city' => 'Hithadhoo', 'shipping_state' => 'Addu',
+            'shipping_zip' => '19020', 'shipping_country' => 'Maldives', 'shipping_phone' => '7771234', 'payment_method' => 'bml',
+        ], $cart)['order'];
+        app(\App\Services\PaymentService::class)->confirm($order->fresh());
+
+        return $order->fresh();
+    }
+
+    /**
+     * The forms and links on a page that go to a Seller Centre page this role is refused.
+     *
+     * @return list<string>
+     */
+    protected function refusedTargets(string $html, string $role): array
+    {
+        $routes = [];
+        foreach (ShopStaffAccess::sellerRoutes() as $route) {
+            $routes[(string) $route->getName()] = true;
+        }
+        $refused = [];
+        foreach ($this->targets($html) as [$method, $target]) {
+            $hit = $this->routeFor($target, $method);
+            if ($hit !== null && $hit !== 'seller.dashboard' && isset($routes[$hit]) && ! ShopStaffAccess::allows($role, $hit)) {
+                $refused[] = $method.' '.$hit;
+            }
+        }
+
+        return array_values(array_unique($refused));
     }
 }

@@ -27,7 +27,9 @@
                 @php $onlineOrder = $doc->sellerOrder?->order; @endphp
                 <div class="mt-2 space-y-1 text-sm text-gray-700" data-online-sale>
                     <p><span class="me-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">{{ __('Online') }}</span>{{ __('Customer: :name', ['name' => $onlineOrder?->customerName() ?? '—']) }}</p>
-                    @if($onlineOrder)<p><a class="inline-flex min-h-11 items-center text-primary-700 underline" href="{{ route('seller.orders.show', $onlineOrder) }}">{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</a></p>@endif
+                    {{-- The order page only for a role that may open orders (not the sales role or the accountant) --}}
+                    @if($onlineOrder && \App\Support\CurrentShop::can('seller.orders.show'))<p><a class="inline-flex min-h-11 items-center text-primary-700 underline" href="{{ route('seller.orders.show', $onlineOrder) }}">{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</a></p>
+                    @elseif($onlineOrder)<p data-online-order>{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</p>@endif
                     <p class="text-gray-600">{{ __('A sale on iruali: it follows its order (a cancel or a return changes it by itself). iruali owes you the money until your payout.') }}</p>
                 </div>
             @endif

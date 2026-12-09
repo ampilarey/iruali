@@ -10,7 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>{{ $doc->number }} · {{ $shop->shopName() }}</title>
+    <title>{{ $doc->number }} · {{ $details['shop']['name'] }}</title>
     @include('tax.partials.document-styles')
 </head>
 <body>
@@ -21,10 +21,11 @@
     <main class="sheet" data-invoice-document>
         <div class="row">
             <div>
-                <p class="strong">{{ $tax?->registered_name ?: $shop->shopName() }}</p>
-                @if($tax?->business_address)<p class="muted">{{ $tax->business_address }}</p>@endif
-                @if($tax?->tin)<p class="muted" dir="ltr">{{ __('TIN') }} {{ $tax->tin }}</p>@endif
-                @if($shop->phone)<p class="muted" dir="ltr">{{ $shop->phone }}</p>@endif
+                {{-- As kept when it was issued: later changes to the shop's details never alter it --}}
+                <p class="strong">{{ $details['shop']['name'] }}</p>
+                @if($details['shop']['address'])<p class="muted">{{ $details['shop']['address'] }}</p>@endif
+                @if($details['shop']['tin'])<p class="muted" dir="ltr">{{ __('TIN') }} {{ $details['shop']['tin'] }}</p>@endif
+                @if($details['shop']['phone'])<p class="muted" dir="ltr">{{ $details['shop']['phone'] }}</p>@endif
             </div>
             <div class="end">
                 <h1>{{ $doc->tax_sequence !== null ? __('Tax invoice') : __('Invoice') }}</h1>
@@ -37,8 +38,9 @@
         </div>
         @if($doc->status === 'void')<p class="note warn">{{ __('This invoice was voided.') }}</p>@endif
         <h2>{{ __('Bill to') }}</h2>
-        <p class="strong">{{ $doc->party?->name ?? __('Cash sale') }}</p>
-        @if($doc->party?->address)<p class="muted">{{ $doc->party->address }}</p>@endif
+        <p class="strong">{{ $details['buyer']['name'] ?? __('Cash sale') }}</p>
+        @if($details['buyer']['address'] ?? null)<p class="muted">{{ $details['buyer']['address'] }}</p>@endif
+        @if($doc->tax_sequence !== null && ($details['buyer']['number'] ?? null))<p class="muted" dir="ltr">{{ __('Registration or ID number') }} {{ $details['buyer']['number'] }}</p>@endif
         <h2>{{ __('Items') }}</h2>
         <table class="lines">
             <thead><tr><th>{{ __('Description') }}</th><th class="num">{{ __('Quantity') }}</th><th class="num">{{ __('Price') }}</th>@if((float) $doc->gst > 0)<th class="num">{{ __('GST') }}</th>@endif<th class="num">{{ __('Amount') }}</th></tr></thead>

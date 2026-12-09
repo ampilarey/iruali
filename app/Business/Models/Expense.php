@@ -30,4 +30,10 @@ class Expense extends BusinessModel
     {
         return $this->belongsTo(Party::class);
     }
+
+    /** @return BelongsTo<Trip, $this> the trip it was spent for, when it was a trip's expense (part 8) */
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
+    }
 }

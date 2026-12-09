@@ -34,7 +34,8 @@ class MoneyService
      */
     public function expense(Account $category, int $amount, CarbonInterface|string $date, ?Account $paidFrom, ?Party $party = null, bool $gst = false, ?string $note = null, ?UploadedFile $receipt = null, ?int $tripId = null, ?User $by = null): Expense
     {
-        if ($category->type !== 'expense' || Account::query()->whereKey($category->getKey())->doesntExist()) {
+        // A current expense category of the shop's, not one the books fill by themselves (cost of goods, shares...)
+        if (Account::query()->spendable()->whereKey($category->getKey())->doesntExist()) {
             throw new BooksException(__('Pick what the money was spent on.'));
         }
         if ($amount <= 0) {
@@ -49,28 +50,39 @@ class MoneyService
         $basis = DocService::gstBasis();
         $tax = $gst && $basis > 0 ? Num::divideRounded($amount * $basis, 10000) : 0;
         $day = Carbon::parse($date)->startOfDay();
-        $path = $receipt !== null ? $this->storeReceipt($receipt) : null;
+        // The photo is checked now, and kept only once the expense is posted (a refused one leaves no file)
+        $jpeg = $receipt !== null ? $this->cleanReceipt($receipt) : null;
+        $path = $jpeg !== null ? 'business/'.BusinessContext::requireShopId().'/receipts/'.Str::random(24).'.jpg' : null;
 
-        return DB::transaction(function () use ($category, $amount, $tax, $day, $paidFrom, $party, $note, $path, $tripId, $by, $gst) {
-            $expense = new Expense(['account_id' => $category->getKey(), 'date' => $day->toDateString(), 'party_id' => $party?->getKey(), 'paid_from_id' => $paidFrom?->getKey(), 'trip_id' => $tripId, 'note' => $note !== null ? mb_substr($note, 0, 300) : null, 'created_by' => $by?->getKey() ?? auth()->id()]);
-            $expense->forceFill(['amount' => Num::toDecimal($amount, Num::MONEY), 'gst' => Num::toDecimal($tax, Num::MONEY), 'total' => Num::toDecimal($amount + $tax, Num::MONEY), 'receipt_path' => $path])->save();
+        try {
+            return DB::transaction(function () use ($category, $amount, $tax, $day, $paidFrom, $party, $note, $path, $jpeg, $tripId, $by, $gst) {
+                $expense = new Expense(['account_id' => $category->getKey(), 'date' => $day->toDateString(), 'party_id' => $party?->getKey(), 'paid_from_id' => $paidFrom?->getKey(), 'trip_id' => $tripId, 'note' => $note !== null ? mb_substr($note, 0, 300) : null, 'created_by' => $by?->getKey() ?? auth()->id()]);
+                $expense->forceFill(['amount' => Num::toDecimal($amount, Num::MONEY), 'gst' => Num::toDecimal($tax, Num::MONEY), 'total' => Num::toDecimal($amount + $tax, Num::MONEY), 'receipt_path' => $path])->save();
 
-            if ($paidFrom === null && $party !== null) {
-                $doc = $this->docs->purchase($party, $day, [['description' => $note ?: $category->name, 'quantity' => 1000, 'unit_price' => $amount, 'gst' => $gst, 'account' => $category]], null, null, $note, null, $by);
-                $expense->forceFill(['doc_id' => $doc->getKey(), 'entry_id' => $doc->entry_id])->save();
+                if ($paidFrom === null && $party !== null) {
+                    $doc = $this->docs->purchase($party, $day, [['description' => $note ?: $category->name, 'quantity' => 1000, 'unit_price' => $amount, 'gst' => $gst, 'account' => $category]], null, null, $note, null, $by);
+                    $expense->forceFill(['doc_id' => $doc->getKey(), 'entry_id' => $doc->entry_id])->save();
+                } else {
+                    $lines = [['account' => $category, 'debit' => $amount]]; // not tagged to the person: paid, nothing is owed
+                    if ($tax > 0) {
+                        $lines[] = ['account' => 'gst_purchases', 'debit' => $tax];
+                    }
+                    $lines[] = ['account' => $paidFrom, 'credit' => $amount + $tax];
+                    $entry = $this->books->post($day, $category->name.($note ? ': '.$note : ''), $lines, 'expense', $expense->getKey(), $by);
+                    $expense->forceFill(['entry_id' => $entry->getKey()])->save();
+                }
+                if ($path !== null && $jpeg !== null) {
+                    Storage::disk(AiListing::DISK)->put($path, $jpeg);
+                }
 
                 return $expense;
+            });
+        } catch (\Throwable $e) {
+            if ($path !== null) {
+                Storage::disk(AiListing::DISK)->delete($path);
             }
-            $lines = [['account' => $category, 'debit' => $amount]]; // not tagged to the person: paid, nothing is owed
-            if ($tax > 0) {
-                $lines[] = ['account' => 'gst_purchases', 'debit' => $tax];
-            }
-            $lines[] = ['account' => $paidFrom, 'credit' => $amount + $tax];
-            $entry = $this->books->post($day, $category->name.($note ? ': '.$note : ''), $lines, 'expense', $expense->getKey(), $by);
-            $expense->forceFill(['entry_id' => $entry->getKey()])->save();
-
-            return $expense;
-        });
+            throw $e;
+        }
     }
 
     public function voidExpense(Expense $expense, ?User $by = null): void
@@ -145,13 +157,12 @@ class MoneyService
         });
     }
 
-    /** A receipt photo, cleaned like the listing helper's, on the private disk under the shop's folder. */
-    protected function storeReceipt(UploadedFile $file): string
+    /**
+     * A receipt photo cleaned like the listing helper's (a JPEG), for the private disk under the shop's
+     * folder. Undoing the expense keeps it: it stays with the record.
+     */
+    protected function cleanReceipt(UploadedFile $file): string
     {
-        $jpeg = app(ListingPhotos::class)->cleanUpload($file) ?? throw new BooksException(__('The receipt must be a photo (JPEG, PNG or WebP).'));
-        $path = 'business/'.BusinessContext::requireShopId().'/receipts/'.Str::random(24).'.jpg';
-        Storage::disk(AiListing::DISK)->put($path, $jpeg);
-
-        return $path;
+        return app(ListingPhotos::class)->cleanUpload($file) ?? throw new BooksException(__('The receipt must be a photo (JPEG, PNG or WebP).'));
     }
 }

@@ -26,6 +26,7 @@ class Doc extends BusinessModel
         'gst' => 'decimal:2',
         'total' => 'decimal:2',
         'paid' => 'decimal:2',
+        'issued_details' => 'array',
     ];
 
     /** @return HasMany<DocLine, $this> */
@@ -81,5 +82,42 @@ class Doc extends BusinessModel
         }
 
         return (int) $this->due_date->diffInDays(today());
+    }
+
+    /**
+     * The shop's and the buyer's details as an invoice prints them, kept on it when it is issued
+     * (issued_details) so that later changes never alter it: the shop's name and phone, and for a tax
+     * invoice its registered name, TIN and address; the buyer's name, address and registration number.
+     *
+     * @return array{shop: array{name: string, phone: ?string, address: ?string, tin: ?string}, buyer: ?array{name: string, address: ?string, number: ?string}}
+     */
+    public static function detailsFor(\App\Models\User $shop, ?Party $buyer, bool $taxInvoice): array
+    {
+        $tax = $taxInvoice ? \App\Models\ShopTaxProfile::forUser((int) $shop->getKey()) : null;
+
+        return [
+            'shop' => ['name' => (string) ($tax?->registered_name ?: $shop->shopName()), 'phone' => $shop->phone ?: null, 'address' => $tax?->business_address ?: null, 'tin' => $tax?->tin ?: null],
+            'buyer' => $buyer === null ? null : ['name' => (string) $buyer->name, 'address' => $buyer->address ?: null, 'number' => $buyer->id_number ?: null],
+        ];
+    }
+
+    /**
+     * The details to print: as kept when it was issued, or (issued before they were kept) as they are now.
+     *
+     * @return array{shop: array{name: string, phone: ?string, address: ?string, tin: ?string}, buyer: ?array{name: string, address: ?string, number: ?string}}
+     */
+    public function details(\App\Models\User $shop): array
+    {
+        $kept = is_array($this->issued_details) ? $this->issued_details : [];
+        if (! is_array($kept['shop'] ?? null)) {
+            return self::detailsFor($shop, $this->party, $this->tax_sequence !== null);
+        }
+        $text = fn (mixed $value): ?string => is_scalar($value) && (string) $value !== '' ? (string) $value : null;
+        $buyer = is_array($kept['buyer'] ?? null) ? $kept['buyer'] : null;
+
+        return [
+            'shop' => ['name' => (string) $text($kept['shop']['name'] ?? null), 'phone' => $text($kept['shop']['phone'] ?? null), 'address' => $text($kept['shop']['address'] ?? null), 'tin' => $text($kept['shop']['tin'] ?? null)],
+            'buyer' => $buyer === null ? null : ['name' => (string) $text($buyer['name'] ?? null), 'address' => $text($buyer['address'] ?? null), 'number' => $text($buyer['number'] ?? null)],
+        ];
     }
 }

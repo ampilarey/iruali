@@ -133,7 +133,14 @@ class StockLedger
                 $revalue = self::value($newQty, $cost) - $newValue;
                 $newValue += $revalue;
             }
-            $newAverage = $newQty > 0 ? Num::divideRounded($newValue * 100000, $newQty) : ($quantity > 0 ? $cost : $average);
+            $newAverage = match (true) {
+                $newQty > 0 => Num::divideRounded($newValue * 100000, $newQty),
+                $quantity > 0 => $cost,
+                // Undoing stock that came in (a void or an undo: out at an exact value) and leaving none: the
+                // cost goes back to the item's latest receipt still standing, not the one just undone
+                $newQty === 0 && $exact !== null && $key !== null => $this->standingCost($locked, $key),
+                default => $average,
+            };
             $locked->forceFill([
                 'stock_qty' => Num::toDecimal($newQty, Num::QUANTITY),
                 'stock_value' => Num::toDecimal($newValue, Num::MONEY),
@@ -176,6 +183,30 @@ class StockLedger
         }
 
         return $move;
+    }
+
+    /**
+     * The unit cost of the item's latest stock that came in and has not been undone (ten-thousandths;
+     * 0 when there is none), while $undoing (the key of the move being made) undoes another. An undo's
+     * key names what it undoes: "void:{the original's key}" for a document, batch or trip line,
+     * "undo:move:{id}" for a single move or a count's.
+     */
+    protected function standingCost(Item $item, string $undoing): int
+    {
+        $undoKeys = StockMove::query()->where('item_id', $item->getKey())->where(fn ($q) => $q->where('key', 'like', 'void:%')->orWhere('key', 'like', 'undo:%'))
+            ->pluck('key')->push($undoing)->filter()->map(fn ($key) => (string) $key);
+        $undoneKeys = $undoKeys->filter(fn (string $key) => str_starts_with($key, 'void:'))->map(fn (string $key) => substr($key, 5))->all();
+        $undoneIds = $undoKeys->filter(fn (string $key) => str_starts_with($key, 'undo:move:'))->map(fn (string $key) => (int) substr($key, 10))->all();
+        $in = StockMove::query()->where('item_id', $item->getKey())->where('quantity', '>', 0)->where('kind', '!=', 'revalue')
+            ->where(fn ($q) => $q->whereNull('key')->orWhere(fn ($q) => $q->where('key', 'not like', 'void:%')->where('key', 'not like', 'undo:%')))
+            ->orderByDesc('date')->orderByDesc('id')->get(['id', 'key', 'unit_cost']);
+        foreach ($in as $move) {
+            if (! in_array((int) $move->getKey(), $undoneIds, true) && ($move->key === null || ! in_array($move->key, $undoneKeys, true))) {
+                return Num::toInt((string) $move->unit_cost, Num::COST);
+            }
+        }
+
+        return 0;
     }
 
     /** A value-only move (no quantity) after stock came back from below zero, and its book entry. */

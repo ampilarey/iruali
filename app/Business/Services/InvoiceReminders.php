@@ -62,11 +62,26 @@ class InvoiceReminders
         if ($text->text === '') {
             return __('Payment reminders by SMS are switched off by iruali.');
         }
+        // Claimed before it is sent, in one conditional write: of two presses at once (or a press while
+        // the daily run sends), only one finds the customer not reminded this week, and only it sends
+        $before = $customer->reminded_at;
+        $now = now();
+        $claimed = Party::query()->whereKey($customer->getKey())
+            ->where(fn ($q) => $q->whereNull('reminded_at')->orWhere('reminded_at', '<=', $now->copy()->subDays(self::DAYS_BETWEEN)))
+            ->update(['reminded_at' => $now]);
+        if ($claimed === 0) {
+            $last = Party::query()->whereKey($customer->getKey())->value('reminded_at');
+
+            return __(':name was reminded on :date: one reminder a week at most.', ['name' => $customer->name, 'date' => \Illuminate\Support\Carbon::parse((string) $last)->format('j M')]);
+        }
         $result = $this->sms->send($customer->phone, $text);
         if (! $result->success) {
+            // Not sent: the claim is given back (unless another reminder has claimed it since)
+            Party::query()->whereKey($customer->getKey())->where('reminded_at', $now)->update(['reminded_at' => $before]);
+
             return __('The SMS could not be sent: :reason', ['reason' => (string) $result->providerResponse]);
         }
-        $customer->forceFill(['reminded_at' => now()])->save();
+        $customer->forceFill(['reminded_at' => $now])->syncOriginalAttribute('reminded_at');
 
         return null;
     }

@@ -16,7 +16,6 @@ use App\Business\Services\InvoiceReminders;
 use App\Business\Services\PaymentService;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
-use App\Models\ShopTaxProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -221,6 +220,9 @@ class SellingController extends BusinessController
         $this->settings();
         // A supplier's or customer's payment only: wages and shares are undone on the worker's page
         $row = Payment::query()->where('direction', 'in')->whereNull('against')->findOrFail($payment);
+        if (Party::query()->whereKey($row->party_id)->where('system_key', Party::ONLINE_SALES)->exists()) {
+            return back()->withErrors(['void' => __('A payment from iruali follows its payout: it cannot be undone.')]);
+        }
         try {
             $payments->void($row, $request->user());
         } catch (BooksException $e) {
@@ -264,7 +266,8 @@ class SellingController extends BusinessController
 
     protected function document(Doc $doc, User $shop, ?string $back): View
     {
-        return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'tax' => $doc->tax_sequence !== null ? ShopTaxProfile::forUser($shop->id) : null, 'back' => $back]);
+        // The shop's and the buyer's details as kept when it was issued (older invoices: as they are now)
+        return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'details' => $doc->details($shop), 'back' => $back]);
     }
 
     /** Delete a draft (never posted, so nothing else changes). */

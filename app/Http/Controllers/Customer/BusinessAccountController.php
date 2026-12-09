@@ -28,19 +28,20 @@ class BusinessAccountController extends Controller
     }
 
     /** The link a shop sent: opened signed in, then accepted with a button. */
-    public function show(int $shop, int $party): View
+    public function show(Request $request, int $shop, int $party): View
     {
         $owner = User::query()->findOrFail($shop);
         $person = BusinessContext::for($owner, fn () => Party::query()->findOrFail($party));
 
-        return view('account.business-link', ['shop' => $owner, 'party' => $person]);
+        // A link sent before the shop last linked or unlinked the person no longer works
+        return view('account.business-link', ['shop' => $owner, 'party' => $person, 'stale' => ! AccountLinks::current($person, $request->query('v'))]);
     }
 
     public function accept(Request $request, int $shop, int $party, AccountLinks $links): RedirectResponse
     {
         $owner = User::query()->findOrFail($shop);
         try {
-            BusinessContext::for($owner, fn () => $links->link($request->user(), Party::query()->findOrFail($party)));
+            BusinessContext::for($owner, fn () => $links->link($request->user(), Party::query()->findOrFail($party), $request->query('v')));
         } catch (BooksException $e) {
             return back()->withErrors(['link' => $e->getMessage()]);
         }

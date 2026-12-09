@@ -818,7 +818,7 @@ class BusinessFlows
     /** @return Collection<int, Account> what an expense can be for */
     protected function categories(): Collection
     {
-        return Account::query()->where('type', 'expense')->whereNotIn('key', ['cogs', 'stock_change', 'shares'])->where('archived', false)->orderBy('sort')->get();
+        return Account::query()->spendable()->orderBy('sort')->get();
     }
 
     /** @param array<string, mixed> $data */

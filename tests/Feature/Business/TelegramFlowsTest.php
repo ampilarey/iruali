@@ -346,6 +346,28 @@ class TelegramFlowsTest extends TestCase
         $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
+    public function test_settle_on_telegram_refuses_when_the_figures_changed_after_they_were_shown(): void
+    {
+        ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $trip = $this->in(function () {
+            $boat = \App\Business\Models\Asset::query()->create(['name' => 'Hiyala', 'kind' => 'boat', 'share_plan' => ['asset' => 1]]);
+            $trip = app(\App\Business\Services\TripService::class)->start($boat, '15 Mar', today());
+            app(\App\Business\Services\TripService::class)->output($trip, Item::query()->where('name', 'Block ice')->firstOrFail(), '', 10000, 1000, 'stock');
+
+            return $trip;
+        });
+        $this->says('🤝 Settle', '500');
+        $this->press('bf:t'.$trip->id, '500');
+        $this->assertStringContainsString('profit MVR 100.00', $this->lastText('500'));
+        // Someone adds an expense on the website before Confirm is pressed
+        $this->in(fn () => app(\App\Business\Services\TripService::class)->expense($trip, app(Books::class)->account('expense.fuel'), 4000, today(), app(Books::class)->account('cash')));
+
+        $this->press('bf:ok', '500');
+        $this->assertStringContainsString('figures changed', $this->lastText('500'));
+        $this->assertSame('open', $trip->refresh()->status, 'Not settled on figures nobody saw');
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
+    }
+
     public function test_settle_is_the_owners_and_processed_on_telegram(): void
     {
         ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);

@@ -627,6 +627,9 @@ class BusinessFlows
             $trip = Trip::query()->find($data['trip'] ?? 0);
             if ($trip !== null) {
                 $f = app(TripService::class)->figures($trip);
+                // What is settled must be what was shown here: Confirm passes this along (as the website's form does)
+                $flow->data = ['expect' => TripService::fingerprint($f)] + $data;
+                $flow->save();
                 $lines[] = $trip->name.': income '.Money::format($f['income'] / 100).', expenses '.Money::format(($f['expenses'] + $f['carried_in']) / 100).', profit '.Money::format($f['profit'] / 100);
                 if ($f['owner_cut'] > 0) {
                     $lines[] = 'Owner\'s cut: '.Money::format($f['owner_cut'] / 100);
@@ -752,7 +755,7 @@ class BusinessFlows
 
                 return 'Saved: '.Num::plain((int) $data['quantity'], Num::QUANTITY).' '.$item->unit.' of '.$item->name.' from '.$trip->name.'.';
             case 'settle':
-                $trip = app(TripService::class)->settle(Trip::query()->findOrFail($data['trip']), $actor);
+                $trip = app(TripService::class)->settle(Trip::query()->findOrFail($data['trip']), $actor, isset($data['expect']) ? (string) $data['expect'] : null);
 
                 return 'Settled: '.$trip->name.', profit '.Money::format(((float) $trip->profit)).'. The shares are owed to the '.mb_strtolower($this->word('members')).'. Sheet: '.route('seller.business.trips.sheet', $trip);
             case 'processed':

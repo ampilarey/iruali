@@ -294,6 +294,7 @@ class RecheckCoreTest extends TestCase
 
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_entries')->where('description', 'like', '%Aminath%')->exists());
         $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_parties')->where('name', 'like', '%Aminath%')->exists());
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('biz_docs')->where('issued_details', 'like', '%Aminath%')->exists(), 'The frozen invoice details name the buyer too');
         $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 

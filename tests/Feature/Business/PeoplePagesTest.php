@@ -114,6 +114,7 @@ class PeoplePagesTest extends TestCase
         // Closed books refuse a new opening balance on a closed day
         $this->actingAs($this->shop)->post(route('seller.business.books.close'), ['closed_through' => '2027-02-28'])->assertSessionHasNoErrors();
         $this->actingAs($this->shop)->post(route('seller.business.people.opening', $ali), ['direction' => 'they_owe', 'amount' => '10', 'date' => '2027-02-20'])->assertSessionHasErrors('amount');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_statement_prints_and_its_signed_link_opens_without_signing_in(): void
@@ -138,6 +139,7 @@ class PeoplePagesTest extends TestCase
         // Expired
         Carbon::setTestNow('2027-04-20 10:00:00');
         $this->get($link)->assertForbidden();
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_another_shops_person_is_a_404_and_read_only_refuses_changes(): void

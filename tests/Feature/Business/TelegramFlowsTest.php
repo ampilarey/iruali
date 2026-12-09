@@ -186,6 +186,7 @@ class TelegramFlowsTest extends TestCase
         $this->press('bf:ok', '500');
         $this->assertStringContainsString('Saved: invoice S-000001, MVR 30.00 (paid)', $this->lastText('500'));
         $this->in(fn () => $this->assertSame(3000, app(Books::class)->balance('cash')));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_paid_and_got_paid_take_all_that_is_owed(): void
@@ -257,6 +258,7 @@ class TelegramFlowsTest extends TestCase
         $this->press('bf:i1', '500');
         $this->assertStringContainsString('That entry has ended', $this->lastText('500'));
         $this->in(fn () => $this->assertSame(0, Doc::query()->count() + Expense::query()->count()));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_a_packer_cannot_post_a_purchase_and_read_only_says_so(): void
@@ -281,6 +283,7 @@ class TelegramFlowsTest extends TestCase
         $this->press('bf:ok', '500');
         $this->assertStringContainsString('read-only for your shop now. Nothing was saved.', $this->lastText('500'));
         $this->in(fn () => $this->assertSame(0, Doc::query()->count()));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_two_chats_in_flows_at_once_do_not_mix(): void
@@ -296,6 +299,7 @@ class TelegramFlowsTest extends TestCase
         $this->assertSame('counted', TelegramFlow::query()->where('chat_id', '502')->value('step'));
         $this->assertArrayNotHasKey('item', (array) TelegramFlow::query()->where('chat_id', '500')->first()->data);
         $this->assertArrayNotHasKey('category', (array) TelegramFlow::query()->where('chat_id', '502')->first()->data);
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_a_trip_from_new_trip_to_settle_on_telegram(): void
@@ -444,6 +448,7 @@ class TelegramFlowsTest extends TestCase
         $this->says('9999999', '500');
         $this->assertStringContainsString('too big', $this->recent('500'));
         $this->assertSame('price', TelegramFlow::query()->value('step'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_any_error_at_confirm_is_told(): void
@@ -456,6 +461,7 @@ class TelegramFlowsTest extends TestCase
         $this->press('bf:ok', '500');
         $this->assertStringContainsString('Not saved: something went wrong', $this->lastText('500'));
         $this->assertSame(0, TelegramFlow::query()->count());
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_an_expense_keeps_its_receipt_or_says_it_could_not_get_it(): void
@@ -605,6 +611,7 @@ class TelegramFlowsTest extends TestCase
         foreach (['Cash', 'Bank', 'Cash box', 'BML second', 'Card machine'] as $account) {
             $this->assertContains('Paid now: '.$account, $this->buttons('500'));
         }
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_gst_follows_each_item_and_the_summary_shows_the_total_with_gst(): void
@@ -734,6 +741,7 @@ class TelegramFlowsTest extends TestCase
         $this->assertStringContainsString('A listing linked to a Business tools item follows that item\'s stock', $this->lastText('500'));
         $this->says('📋 Stock', '500');
         $this->assertStringContainsString('Block ice: 100 kg', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_trip_flows_and_buttons_use_the_shops_own_words(): void
@@ -762,6 +770,7 @@ class TelegramFlowsTest extends TestCase
         $this->assertStringContainsString('Saved: harvest 15 Mar with North field. Add expenses and the crop as you go.', $this->lastText('500'));
         $this->says('🧺 Crop', '500');
         $this->assertStringContainsString('Which harvest?', $this->lastText('500'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_a_chat_linked_to_two_shops_enters_for_the_shop_it_can(): void
@@ -776,6 +785,7 @@ class TelegramFlowsTest extends TestCase
         $this->says('/bought', '700');
         $this->assertSame('Bought for Catch N Go: press Cancel at any time.', $this->texts('700')[count($this->texts('700')) - 2]);
         $this->assertSame($this->shop->id, (int) TelegramFlow::query()->value('shop_id'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_a_photo_sent_too_early_in_an_entry_is_answered_by_the_entry(): void
@@ -791,6 +801,7 @@ class TelegramFlowsTest extends TestCase
         $this->says('✅ Count', '500');
         $this->sendsPhoto('500');
         $this->assertStringContainsString('A photo is not part of this entry', $this->recent('500'));
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_typed_answers_in_an_entry_are_rate_limited_like_any_message(): void
@@ -806,6 +817,7 @@ class TelegramFlowsTest extends TestCase
         }
         // Twenty messages a minute per chat, the two typed above included
         $this->assertSame(18, count($this->texts('500')) - $before);
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 
     public function test_forgotten_entries_are_pruned_and_the_anonymiser_clears_them(): void
@@ -830,5 +842,6 @@ class TelegramFlowsTest extends TestCase
         $this->assertSame(1, TelegramFlow::query()->count());
         $this->artisan('iruali:anonymise --force')->assertSuccessful();
         $this->assertSame(0, TelegramFlow::query()->count());
+        $this->in(fn () => $this->assertSame([], app(BooksCheck::class)->problems()));
     }
 }

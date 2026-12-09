@@ -77,6 +77,7 @@ class AccountLinksTest extends TestCase
         $link->forceFill(['user_id' => $this->person->id, 'scope' => TelegramLink::CUSTOMER, 'chat_id' => '900', 'chat_type' => 'private', 'active' => true])->save();
         app(TelegramInbox::class)->receive(['update_id' => 1, 'message' => ['text' => '💼 My pay', 'chat' => ['id' => 900, 'type' => 'private'], 'from' => ['id' => 900]]]);
         $this->assertTrue(Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && str_contains((string) $r['text'], '• Catch N Go: wages owed MVR 2,500.00, shares owed MVR 0.00'))->isNotEmpty());
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_a_customer_without_a_shop_confirms_or_questions_their_bills(): void
@@ -98,6 +99,7 @@ class AccountLinksTest extends TestCase
         $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $theirs->id]), ['status' => 'confirmed'])->assertNotFound();
         // A tampered link does nothing
         $this->actingAs($this->person)->get(route('business.account.link', ['shop' => $this->shop->id, 'party' => $other->id]))->assertForbidden();
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_an_account_link_works_once_and_never_moves_the_person(): void
@@ -125,6 +127,7 @@ class AccountLinksTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.people.account-link', $worker->id))->assertSessionHas('account_link');
         $this->actingAs($stranger)->post((string) session('account_link'))->assertRedirect(route('account.business'));
         $this->assertSame($stranger->id, BusinessContext::for($this->shop, fn () => (int) $worker->refresh()->user_id));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_a_read_only_shop_takes_no_answers_or_links(): void
@@ -146,6 +149,7 @@ class AccountLinksTest extends TestCase
         $other = User::factory()->create();
         $this->actingAs($other)->post($url)->assertSessionHasErrors('link');
         $this->assertNull(BusinessContext::for($this->shop, fn () => $worker->refresh()->user_id));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_only_a_posted_invoice_can_be_answered(): void
@@ -156,6 +160,7 @@ class AccountLinksTest extends TestCase
         BusinessContext::for($this->shop, fn () => app(DocService::class)->void($invoice, 'Wrong price'));
         $this->actingAs($this->person)->post(route('account.business.answer', [$this->shop->id, $invoice->id]), ['status' => 'confirmed'])->assertNotFound();
         $this->assertNull(BusinessContext::for($this->shop, fn () => Doc::query()->find($invoice->id)->customer_status));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 
     public function test_my_pay_shows_an_advance_owed_back_and_stays_when_the_worker_is_archived(): void
@@ -176,5 +181,6 @@ class AccountLinksTest extends TestCase
         // Archived and no longer ticked as a worker, but still owing it back: still shown
         BusinessContext::for($this->shop, fn () => $worker->forceFill(['archived' => true, 'is_worker' => false])->save());
         $this->actingAs($this->person)->get(route('account.business'))->assertOk()->assertSee('Advance you owe back: MVR 3,000.00');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(\App\Business\Services\BooksCheck::class)->problems()));
     }
 }

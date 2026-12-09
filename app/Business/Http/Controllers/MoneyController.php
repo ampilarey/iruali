@@ -49,7 +49,9 @@ class MoneyController extends BusinessController
             'stock' => $books->balance('stock'),
             'profit' => $reports->profit(today()->startOfMonth(), today())['net'],
             'overdue' => Doc::query()->where('kind', 'sale')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<', today()->toDateString())->count(),
-            'billsDue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->count(),
+            // A bill past its due date is overdue, not "due within a week": only bills due today to a week on are
+            'billsOverdue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<', today()->toDateString())->count(),
+            'billsDue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '>=', today()->toDateString())->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->count(),
             'low' => Item::query()->active()->where('tracks_stock', true)->whereNotNull('reorder_level')->whereColumn('stock_qty', '<=', 'reorder_level')->count(),
             'links' => [
                 'cash' => route('seller.business.money.accounts'),
@@ -144,9 +146,10 @@ class MoneyController extends BusinessController
             'note' => ['nullable', 'string', 'max:300'],
             'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ]);
+        // Each id must be one of the shop's: another shop's is refused, never quietly dropped (unpaid, or nobody's)
         $category = Account::query()->where('type', 'expense')->findOrFail($data['account_id']);
-        $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->find($data['paid_from_id']) : null;
-        $party = ! empty($data['party_id']) ? Party::query()->find($data['party_id']) : null;
+        $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->findOrFail($data['paid_from_id']) : null;
+        $party = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
         if ($paidFrom === null && ! BusinessAccess::on($this->shop(), 'buying')) {
             return back()->withInput()->withErrors(['expense' => __('Pick the cash or bank account it was paid from.')]);
         }

@@ -135,6 +135,7 @@ class ProcessingTest extends TestCase
         $batch = BusinessContext::for($this->shop, fn () => Batch::query()->firstOrFail());
         $this->actingAs($this->shop)->get(route('seller.business.batches.show', $batch->id))->assertOk()->assertSee('data-yield="60"', false)->assertSee('Bones');
         $this->actingAs($this->shop)->post(route('seller.business.batches.void', $batch->id))->assertSessionHasNoErrors();
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     /** @param  \Closure(): mixed  $work */
@@ -272,5 +273,6 @@ class ProcessingTest extends TestCase
         ])->assertSessionHasErrors('out.1.quantity');
         BusinessContext::set($this->shop);
         $this->assertSame(0, Batch::query()->count());
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 }

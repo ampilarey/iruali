@@ -110,6 +110,7 @@ class MoneyTest extends TestCase
         $money = collect(app(Reports::class)->money('2027-03-01', '2027-03-31'))->keyBy('name');
         $this->assertSame(755000, $money['Cash']['closing']);
         $this->assertSame(300000, $money['Bank']['closing']);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_the_csv_and_the_pages_carry_the_same_totals(): void
@@ -133,6 +134,7 @@ class MoneyTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.business.dashboard'))->assertOk()
             ->assertSee('data-tile="cash" data-value="1055000"', false)->assertSee('data-tile="owed" data-value="230000"', false)->assertSee('data-tile="profit" data-value="93000"', false);
         $this->actingAs($this->shop)->get(route('seller.business.money.accounts'))->assertOk()->assertSee('Owner put in');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_expenses_with_a_receipt_stay_private_and_undo_cleanly(): void
@@ -171,6 +173,8 @@ class MoneyTest extends TestCase
         $this->money->voidTransfer($move);
         $this->assertSame(50000, $this->books->balance('cash'));
         $this->assertSame(-50000, $this->books->balance('owner'));
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+
         $this->expectException(BooksException::class);
         $this->money->transfer('transfer', $cash, $cash, 100, today());
     }

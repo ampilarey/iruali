@@ -38,9 +38,10 @@
             <h2 class="text-base font-semibold text-gray-900">{{ __('Needs attention') }}</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 @if($overdue > 0)<li class="text-red-700">@if($links['owed'])<a class="underline" href="{{ $links['owed'] }}">@endif{{ trans_choice(':count invoice is overdue|:count invoices are overdue', $overdue, ['count' => $overdue]) }}@if($links['owed'])</a>@endif</li>@endif
+                @if($billsOverdue > 0)<li class="text-red-700">@if($links['owe'])<a class="underline" href="{{ $links['owe'] }}">@endif{{ trans_choice(':count bill is overdue|:count bills are overdue', $billsOverdue, ['count' => $billsOverdue]) }}@if($links['owe'])</a>@endif</li>@endif
                 @if($billsDue > 0)<li class="text-amber-800">@if($links['owe'])<a class="underline" href="{{ $links['owe'] }}">@endif{{ trans_choice(':count bill is due within a week|:count bills are due within a week', $billsDue, ['count' => $billsDue]) }}@if($links['owe'])</a>@endif</li>@endif
                 @if($low > 0)<li class="text-amber-800">@if($links['low'])<a class="underline" href="{{ $links['low'] }}">@endif{{ trans_choice(':count item is low on stock|:count items are low on stock', $low, ['count' => $low]) }}@if($links['low'])</a>@endif</li>@endif
-                @if($overdue + $billsDue + $low === 0)<li class="text-gray-600">{{ __('Nothing needs you right now.') }}</li>@endif
+                @if($overdue + $billsOverdue + $billsDue + $low === 0)<li class="text-gray-600">{{ __('Nothing needs you right now.') }}</li>@endif
             </ul>
         </section>
     </div>

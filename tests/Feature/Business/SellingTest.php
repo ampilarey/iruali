@@ -164,6 +164,7 @@ class SellingTest extends TestCase
         $this->assertSame(0, Doc::query()->count());
         $doc = $this->docs->sale($this->resort, today(), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 500000]], null, null, null, true);
         $this->assertSame('posted', $doc->status);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_a_registered_shop_shares_its_iruali_invoice_series_and_books_gst(): void
@@ -194,6 +195,7 @@ class SellingTest extends TestCase
         $this->actingAs($this->shop)->get(route('seller.business.invoices.create'))->assertOk()->assertDontSee('GST 8');
         $this->actingAs($this->shop)->get(route('seller.business.invoices.show', $doc->id))->assertOk()->assertDontSee('Before GST');
         $this->actingAs($this->shop)->get(route('seller.business.invoices.print', $doc->id))->assertOk()->assertSee('Invoice')->assertDontSee('Tax invoice')->assertDontSee('GST');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_reminders_go_at_most_weekly_and_the_shared_link_opens_without_an_account(): void
@@ -220,6 +222,7 @@ class SellingTest extends TestCase
         $this->artisan('business:remind')->expectsOutputToContain('Reminders sent: 0.');
         BusinessContext::for($this->shop, fn () => Setting::current()->forceFill(['auto_remind' => true])->save());
         $this->artisan('business:remind')->expectsOutputToContain('Reminders sent: 1.');
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
     public function test_the_selling_pages_work(): void

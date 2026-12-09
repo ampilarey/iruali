@@ -656,7 +656,8 @@ class ListingsFollowStockTest extends TestCase
     public function test_a_failure_booking_the_sale_never_stops_the_payment(): void
     {
         $order = $this->order(1);
-        BusinessContext::for($this->shop, fn () => app(Books::class)->closeThrough(today())); // nothing can be booked today
+        // Booking the sale fails inside Business tools (books closed through today no longer do: the sale goes on the first open day)
+        $this->partialMock(\App\Business\Listings\OnlineSales::class, fn ($mock) => $mock->shouldReceive('sync')->andThrow(new \App\Business\Services\BooksException('Down.')));
         $paid = $this->pay($order);
         $this->assertSame('paid', $paid->payment_status);
         $this->assertSame(0, $this->iruailOwes());

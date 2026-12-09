@@ -2,20 +2,30 @@
 
 namespace App\Business\Listings;
 
+use App\Business\Billing\ShopFeatureCharge;
 use App\Business\Models\Doc;
 use App\Business\Models\Entry;
 use App\Business\Models\EntryLine;
 use App\Business\Models\Party;
+use App\Business\Models\Payment;
+use App\Business\Models\PaymentDoc;
+use App\Business\Models\Setting;
 use App\Business\Models\StockMove;
 use App\Business\Services\Books;
+use App\Business\Services\DocService;
 use App\Business\Services\PaymentService;
 use App\Business\Support\Num;
+use App\Models\Dispute;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\ReturnRequest;
+use App\Models\SellerAdjustment;
 use App\Models\SellerOrder;
 use App\Models\SellerPayout;
 use App\Services\GstService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +44,9 @@ use Illuminate\Support\Facades\DB;
  * Posted means fixed: when a cancel, a return or a pre-order's stock changes what is sold, the sale is
  * voided on that day and made again for what is left. The marketplace's own GST report puts a refund
  * in the month it happens, and so does this.
+ *
+ * The marketplace goes on while the books are closed: what it does is booked on the first day after the
+ * books are closed through (bookingDay()), never refused, so the item always follows what was sold.
  */
 class OnlineSales
 {
@@ -65,6 +78,19 @@ class OnlineSales
     public function existingParty(): ?Party
     {
         return Party::query()->where('system_key', Party::ONLINE_SALES)->first();
+    }
+
+    /**
+     * The day the marketplace's work is booked on: the day itself (today when none is given), or the
+     * first day after the books are closed through when that day is closed. An order, a cancel or a
+     * payout always reaches the books and the item; a closed day keeps the figures it was closed with.
+     */
+    public function bookingDay(CarbonInterface|string|null $day = null): Carbon
+    {
+        $day = Carbon::parse($day ?? today())->startOfDay();
+        $closed = Setting::current()?->closed_through;
+
+        return $closed !== null && $day->lte($closed) ? Carbon::parse($closed)->addDay()->startOfDay() : $day;
     }
 
     /**
@@ -107,9 +133,22 @@ class OnlineSales
     }
 
     /**
-     * A payout was paid: what iruali still owes on the online sales of its parts is received into the
-     * bank, whatever has happened to the listings and to the stock feature since. Once: a repeat finds
-     * nothing left open.
+     * A payout was paid: the books record what it really paid, whatever has happened to the listings and
+     * to the stock feature since. The payout (PayoutService::allocate) is the shop's earnings on its parts
+     * plus the adjustments settled in it, so:
+     *
+     *  - what it paid toward the books is the earnings on the parts' lines booked as online sales, as if
+     *    nothing had come back (the returns are among its adjustments), plus the adjustments on those
+     *    sales (returns, disputes, a kept booking fee) and iruali's fees taken from it; the earnings on
+     *    lines never booked (not linked, the shop's own delivery charge) and adjustments on them stay out;
+     *  - when iruali owes more on these sales than that, the rest is what it took back (a refund the stock
+     *    did not follow): it comes off the sales;
+     *  - each of iruali's fees (Business tools, the listing helper) is an iruali fee, its GST claimed when
+     *    both are registered, set off against what iruali owes (paid from the bank when nothing is owed);
+     *  - the rest reached the bank.
+     *
+     * "Owed by iruali" then clears and the bank moves by what the payout paid. Once: a repeat (a part's sale
+     * made again since, e.g. a pre-order's stock arrived) receives only what is open on its sales now.
      */
     public function clear(SellerPayout $payout): void
     {
@@ -117,24 +156,153 @@ class OnlineSales
         if ($party === null || $payout->status !== 'paid') {
             return;
         }
-        $parts = SellerOrder::query()->where('payout_id', $payout->getKey())->where('seller_id', $payout->seller_id)->pluck('id');
+        $parts = SellerOrder::query()->where('payout_id', $payout->getKey())->where('seller_id', $payout->seller_id)->orderBy('id')->get();
         if ($parts->isEmpty()) {
             return;
         }
         DB::transaction(function () use ($payout, $party, $parts) {
             Party::query()->whereKey($party->getKey())->lockForUpdate()->first();
-            $docs = Doc::query()->where('source_type', self::SOURCE)->whereIn('source_id', $parts)->where('status', 'posted')->orderBy('id')->get();
+            $reference = 'Payout #'.$payout->getKey();
+            $docs = Doc::query()->where('source_type', self::SOURCE)->whereIn('source_id', $parts->modelKeys())->where('status', 'posted')->orderBy('id')->get();
+            $docIds = $docs->map(fn (Doc $doc) => (int) $doc->getKey())->values()->all();
             $open = (int) $docs->sum(fn (Doc $doc) => $doc->openLaari());
-            if ($open <= 0) {
+            $day = $this->bookingDay($payout->paid_at ?? now());
+            $bank = $this->books->account('bank');
+
+            $cleared = Payment::query()->where('party_id', $party->getKey())->where('reference', $reference)->exists()
+                || Entry::query()->where('source_type', 'seller_payout')->where('source_id', $payout->getKey())->exists();
+            if ($cleared) {
+                if ($open > 0) {
+                    $this->payments->record($party, 'in', $open, $day, $bank, 'transfer', $reference, __('iruali payout'), $docIds);
+                }
+
                 return;
             }
-            $day = $payout->paid_at ?? now();
-            if ($this->books->isClosed($day)) {
-                $day = now();
+
+            $adjustments = SellerAdjustment::query()->where('payout_id', $payout->getKey())->where('seller_id', $payout->seller_id)->orderBy('id')->get();
+            $fees = $adjustments->filter(fn (SellerAdjustment $a) => ($a->shop_feature_charge_id !== null || $a->ai_listing_id !== null) && self::laari($a->amount) < 0);
+            $paid = (int) $parts->sum(fn (SellerOrder $part) => $this->bookedEarnings($part))
+                + (int) $adjustments->diffKeys($fees)->filter(fn (SellerAdjustment $a) => $this->onBookedSale($a))->sum(fn (SellerAdjustment $a) => self::laari($a->amount));
+
+            // iruali owes more on these sales than the payout paid toward them: it took that back, from what it
+            // owed, and beyond that from money the books do not hold (earnings never booked)
+            $owed = $open - $this->credit($party);
+            if ($owed > $paid) {
+                $note = __('Refunds and other deductions iruali took from payout #:id', ['id' => $payout->getKey()]);
+                $setOff = min($owed - $paid, max(0, $owed));
+                if ($setOff > 0) {
+                    $this->setOff($party, $setOff, $day, 'sales', [['account' => 'sales', 'debit' => $setOff]], $reference, $note);
+                }
+                if ($owed - $paid > $setOff) {
+                    $this->books->post($day, $note, [['account' => 'sales', 'debit' => $owed - $paid - $setOff], ['account' => $bank, 'credit' => $owed - $paid - $setOff]], 'seller_payout', (int) $payout->getKey());
+                }
             }
-            $this->payments->record($party, 'in', $open, $day, $this->books->account('bank'), 'transfer', 'Payout #'.$payout->getKey(), __('iruali payout'),
-                $docs->map(fn (Doc $doc) => (int) $doc->getKey())->values()->all());
+
+            $left = $paid;
+            foreach ($fees as $fee) {
+                $amount = -self::laari($fee->amount);
+                $gst = $this->feeGst($fee, $amount);
+                $lines = [['account' => 'expense.iruali', 'debit' => $amount - $gst]];
+                if ($gst > 0) {
+                    $lines[] = ['account' => 'gst_purchases', 'debit' => $gst];
+                }
+                $note = __(':fee, taken from payout #:id', ['fee' => (string) $fee->reason, 'id' => $payout->getKey()]);
+                if ($amount <= $left) {
+                    $this->setOff($party, $amount, $day, 'expense.iruali', $lines, $reference, $note);
+                    $left -= $amount;
+                } else {
+                    // Nothing (or too little) owed on the books for it: taken from money the books do not hold
+                    $this->books->post($day, $note, array_merge($lines, [['account' => $bank, 'credit' => $amount]]), 'seller_payout', (int) $payout->getKey());
+                }
+            }
+
+            if ($left > 0) {
+                $this->payments->record($party, 'in', $left, $day, $bank, 'transfer', $reference, __('iruali payout'), $docIds);
+            }
+            $this->payments->applyCredit($party, 'in', $docIds);
         });
+    }
+
+    /**
+     * What the payout paid for a part's lines booked as online sales: what its sale would be had nothing
+     * come back (0 when it was never booked).
+     */
+    protected function bookedEarnings(SellerOrder $part): int
+    {
+        $order = Order::withTrashed()->find($part->order_id);
+        if ($order === null || Doc::query()->where('source_type', self::SOURCE)->where('source_id', $part->getKey())->doesntExist()) {
+            return 0;
+        }
+
+        return $this->wanted($part, $order, true)['total'] ?? 0;
+    }
+
+    /** Whether an adjustment is on a part's online sale (a return of booked lines, a dispute, a kept booking fee). */
+    protected function onBookedSale(SellerAdjustment $adjustment): bool
+    {
+        $return = $adjustment->return_request_id !== null ? ReturnRequest::query()->find($adjustment->return_request_id) : null;
+        $partId = $adjustment->seller_order_id
+            ?? ($adjustment->dispute_id !== null ? Dispute::query()->whereKey($adjustment->dispute_id)->value('seller_order_id') : null)
+            ?? $return?->seller_order_id;
+        if ($partId === null || Doc::query()->where('source_type', self::SOURCE)->where('source_id', $partId)->doesntExist()) {
+            return false; // entered by hand, or on a part never booked
+        }
+        if ($return !== null && $adjustment->dispute_id === null) {
+            // A return of lines that never went out of an item is not on the sale
+            $lines = $return->items()->pluck('order_item_id');
+
+            return StockMove::query()->where('source_type', 'order_item')->whereIn('source_id', $lines)->where('quantity', '<', 0)->exists();
+        }
+
+        return true;
+    }
+
+    /** The GST in a Business tools fee: claimed when iruali charged it (its receipt shows it) and the shop is registered. */
+    protected function feeGst(SellerAdjustment $fee, int $amount): int
+    {
+        if ($fee->shop_feature_charge_id === null || DocService::gstBasis() <= 0) {
+            return 0;
+        }
+
+        return max(0, min($amount, self::laari(ShopFeatureCharge::query()->whereKey($fee->shop_feature_charge_id)->value('gst_amount'))));
+    }
+
+    /** What iruali has paid that no online sale has taken yet, in laari. */
+    protected function credit(Party $party): int
+    {
+        $payments = fn () => Payment::query()->where('party_id', $party->getKey())->where('direction', 'in')->whereNull('voided_at')->whereNull('against');
+        $paid = self::laari($payments()->toBase()->selectRaw('COALESCE(SUM(amount), 0) AS a')->value('a'));
+        $used = self::laari(PaymentDoc::query()->whereIn('payment_id', $payments()->select('id'))->toBase()->selectRaw('COALESCE(SUM(amount), 0) AS a')->value('a'));
+
+        return max(0, $paid - $used);
+    }
+
+    /**
+     * Part of what iruali owes, settled without money reaching the bank (a fee or a refund it took from the
+     * payout): a payment from iruali into that account, shared over its online sales like any other.
+     *
+     * @param  list<array{account: string, debit: int}>  $debits
+     */
+    protected function setOff(Party $party, int $amount, Carbon $day, string $account, array $debits, string $reference, string $note): void
+    {
+        $payment = Payment::query()->create([
+            'party_id' => $party->getKey(),
+            'direction' => 'in',
+            'amount' => Num::toDecimal($amount, Num::MONEY),
+            'date' => $day->toDateString(),
+            'account_id' => $this->books->account($account)->getKey(),
+            'method' => 'other',
+            'reference' => $reference,
+            'note' => mb_substr($note, 0, 300),
+            'created_by' => auth()->id(),
+        ]);
+        $entry = $this->books->post($day, $note, array_merge($debits, [['account' => 'receivable', 'party' => $party, 'credit' => $amount]]), 'payment', (int) $payment->getKey());
+        $payment->forceFill(['entry_id' => $entry->getKey()])->save();
+    }
+
+    protected static function laari(mixed $amount): int
+    {
+        return Num::toInt((string) ($amount ?? '0'), Num::MONEY);
     }
 
     /**
@@ -166,10 +334,11 @@ class OnlineSales
 
     /**
      * What the part's online sale should be now, or null when nothing of it is sold (or it was free).
+     * $whole: as if nothing had come back (what its payout paid for it: a return is one of its adjustments).
      *
      * @return array{rows: list<array<string, mixed>>, subtotal: int, gst: int, commission: int, commission_gst: int, total: int}|null
      */
-    protected function wanted(SellerOrder $part, Order $order): ?array
+    protected function wanted(SellerOrder $part, Order $order, bool $whole = false): ?array
     {
         $lines = OrderItem::query()->where('order_id', $order->getKey())->with(['product' => fn ($q) => $q->withTrashed()])->orderBy('id')->get()
             ->filter(fn (OrderItem $line) => $line->product !== null && (int) $line->product->seller_id === (int) $part->seller_id);
@@ -179,7 +348,7 @@ class OnlineSales
         $gross = $subtotal = $gst = 0;
         foreach ($lines as $line) {
             $moves = self::lineMoves((int) $line->getKey());
-            $sold = $moves['out'] - $moves['back'];
+            $sold = $whole ? $moves['out'] : $moves['out'] - $moves['back'];
             $taken = self::taken($line);
             if ($moves['out'] <= 0 || $sold <= 0 || $taken <= 0 || (int) $line->quantity <= 0) {
                 continue; // nothing went out (not linked then, or refused), or all of it came back
@@ -269,7 +438,8 @@ class OnlineSales
         // The part's invoice number (or the order's), with -2, -3... when it is made again
         $earlier = Doc::query()->where('source_type', self::SOURCE)->where('source_id', $part->getKey())->count();
         $number = (string) ($part->invoice_number ?: $order->order_number);
-        $doc = new Doc(['kind' => 'sale', 'party_id' => $party->getKey(), 'date' => today()->toDateString(), 'note' => $label, 'source_type' => self::SOURCE, 'source_id' => $part->getKey()]);
+        $day = $this->bookingDay();
+        $doc = new Doc(['kind' => 'sale', 'party_id' => $party->getKey(), 'date' => $day->toDateString(), 'note' => $label, 'source_type' => self::SOURCE, 'source_id' => $part->getKey()]);
         $doc->forceFill([
             'number' => mb_substr($earlier > 0 ? $number.'-'.($earlier + 1) : $number, 0, 40),
             'status' => 'posted',
@@ -299,13 +469,14 @@ class OnlineSales
         if ($wanted['gst'] > 0) {
             $lines[] = ['account' => 'gst_sales', 'credit' => $wanted['gst']];
         }
-        $entry = $this->books->post(today(), $label, $lines, 'doc', (int) $doc->getKey());
+        $entry = $this->books->post($day, $label, $lines, 'doc', (int) $doc->getKey());
         $doc->forceFill(['entry_id' => $entry->getKey()])->save();
     }
 
     /**
-     * Void an online sale on today's date (a refund belongs to the day it happens): the opposite entry,
-     * and what had been paid on it goes back to the person as credit for the sale made again.
+     * Void an online sale on today's date (a refund belongs to the day it happens; the first open day when
+     * today is closed): the opposite entry, and what had been paid on it goes back to the person as credit
+     * for the sale made again.
      */
     protected function void(Doc $doc, string $reason): void
     {
@@ -317,7 +488,7 @@ class OnlineSales
                 'debit' => Num::toInt((string) $line->credit, Num::MONEY),
                 'credit' => Num::toInt((string) $line->debit, Num::MONEY),
             ])->all();
-            $this->books->post(today(), __('Voided :number: :reason', ['number' => $doc->number, 'reason' => $reason]), $lines, 'doc', (int) $doc->getKey());
+            $this->books->post($this->bookingDay(), __('Voided :number: :reason', ['number' => $doc->number, 'reason' => $reason]), $lines, 'doc', (int) $doc->getKey());
         }
         $doc->payments()->delete();
         $doc->forceFill(['status' => 'void', 'paid' => '0.00', 'voided_at' => now(), 'void_reason' => mb_substr($reason, 0, 200)])->save();

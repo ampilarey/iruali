@@ -289,9 +289,10 @@ class CatchNGoMonthTest extends TestCase
     public function test_the_dashboard_and_each_reports_csv_carry_the_figures_of_their_pages(): void
     {
         BusinessContext::clear();
-        // The tiles: money 60,683.35, owed to the shop 6,536.00, owed by it 3,940.00, stock 9,075.00, March's profit 10,658.35
+        // The tiles: money 60,683.35, owed to the shop 6,536.00, owed by it 5,676.00 (all it owes, as the position
+        // report: suppliers 3,940.00, GST 736.00, shares 1,000.00), stock 9,075.00, March's profit 10,658.35
         $dashboard = $this->actingAs($this->shop)->get(route('seller.business.dashboard'))->assertOk();
-        foreach (['cash' => 6068335, 'owed' => 653600, 'owe' => 394000, 'stock' => 907500, 'profit' => 1065835] as $tile => $value) {
+        foreach (['cash' => 6068335, 'owed' => 653600, 'owe' => 567600, 'stock' => 907500, 'profit' => 1065835] as $tile => $value) {
             $dashboard->assertSee('data-tile="'.$tile.'" data-value="'.$value.'"', false);
         }
         // Needs attention on 31 Mar: Ibrahim's ice (due 7 Mar) is an overdue invoice; his boat's bill (due 20 Mar,

@@ -16,7 +16,6 @@ use App\Business\Services\InvoiceReminders;
 use App\Business\Services\PaymentService;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
-use App\Models\ShopTaxProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -264,7 +263,8 @@ class SellingController extends BusinessController
 
     protected function document(Doc $doc, User $shop, ?string $back): View
     {
-        return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'tax' => $doc->tax_sequence !== null ? ShopTaxProfile::forUser($shop->id) : null, 'back' => $back]);
+        // The shop's and the buyer's details as kept when it was issued (older invoices: as they are now)
+        return view('seller.business.selling.document', ['doc' => $doc, 'shop' => $shop, 'details' => $doc->details($shop), 'back' => $back]);
     }
 
     /** Delete a draft (never posted, so nothing else changes). */

@@ -178,6 +178,8 @@ class DocService
             'total' => Num::toDecimal($built['total'], Num::MONEY),
             'paid' => $customer === null ? Num::toDecimal($built['total'], Num::MONEY) : '0.00',
             'due_date' => $paid >= $built['total'] ? null : ($due ?? $day->copy()->addDays((int) $customer?->terms_days))->toDateString(),
+            // The shop's (tax) details and the buyer's as they are today: later changes never alter this invoice
+            'issued_details' => Doc::detailsFor(User::query()->findOrFail(BusinessContext::requireShopId()), $customer, $taxSequence !== null),
         ])->save();
 
         $cost = 0;

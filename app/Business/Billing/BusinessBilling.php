@@ -226,7 +226,8 @@ class BusinessBilling
 
     /**
      * Charges whose payout has been paid count as paid, on the day it was paid, and a feature read-only
-     * for them turns on again now; how many. All shops, or one ($shopId: its own Business tools page).
+     * for them turns on again now; how many. All shops, or one ($shopId: a payout of the shop just paid,
+     * ListingFollower::payoutPaid; or its own Business tools page).
      */
     public function settleFromPayouts(?int $shopId = null, ?Carbon $today = null): int
     {

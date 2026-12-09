@@ -4,10 +4,12 @@ namespace Tests\Feature\Business;
 
 use App\Business\Billing\BusinessBilling;
 use App\Business\Billing\ShopFeature;
+use App\Business\Billing\ShopFeatureCharge;
 use App\Business\Services\BooksCheck;
 use App\Business\Support\BusinessContext;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\PayoutService;
 use App\Support\AdminInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -159,6 +161,53 @@ class FinalBillingTest extends TestCase
         $this->setFeatures(['buying' => ['state' => 'on', 'price' => '80', 'billing' => 'monthly']]);
         $this->assertNull($this->feature('buying')->asked_at);
         $this->assertSame(0, $this->inbox('business_requests'));
+        $this->assertBooksAddUp();
+    }
+
+    // final-13
+
+    public function test_a_fee_taken_by_a_payout_turns_its_tool_on_at_once_without_opening_the_overview(): void
+    {
+        $this->earnings();
+        $this->stockHeldForItsFee();
+        $this->actingAs($this->shop)->post('/seller/business/test-stock')->assertRedirect();
+
+        // 26 January: the admin pays the shop; the payout takes the fee
+        Carbon::setTestNow('2027-01-26 10:00:00');
+        $payout = app(PayoutService::class)->createPayout($this->shop, null, 'TRX-9', null, $this->admin);
+        $this->assertSame(['paid', '750.00'], [$payout?->status, $payout?->fresh()?->amount]);
+
+        // Straight to a stock page, without the Business tools overview
+        $this->actingAs($this->shop)->post('/seller/business/test-stock')->assertOk();
+        $charge = ShopFeatureCharge::sole();
+        $this->assertSame(['paid', 'payout', '2027-01-26'], [$charge->status, $charge->paid_by, $charge->paid_on?->toDateString()]);
+        $this->assertSame([ShopFeature::ON, null], [$this->feature('stock')->state, $this->feature('stock')->held_at]);
+        $this->assertBooksAddUp();
+    }
+
+    public function test_a_fee_in_a_payout_batch_turns_its_tool_on_when_the_batch_is_paid(): void
+    {
+        $this->earnings();
+        $this->stockHeldForItsFee();
+
+        Carbon::setTestNow('2027-01-26 10:00:00');
+        $payouts = app(PayoutService::class);
+        $batch = $payouts->createBatch([$this->shop->id], $this->admin);
+        $this->assertNotNull($batch);
+        $this->actingAs($this->shop)->post('/seller/business/test-stock')->assertRedirect(); // waiting in the batch: not paid yet
+        $this->assertSame(ShopFeatureCharge::DUE, ShopFeatureCharge::sole()->status);
+
+        Carbon::setTestNow('2027-01-27 11:00:00');
+        $this->assertTrue($payouts->markBatchPaid($batch, 'BML-BULK-1', now(), $this->admin));
+        $this->actingAs($this->shop)->post('/seller/business/test-stock')->assertOk();
+        $this->assertSame([ShopFeatureCharge::PAID, '2027-01-27'], [ShopFeatureCharge::sole()->status, ShopFeatureCharge::sole()->paid_on?->toDateString()]);
+        $this->assertSame(ShopFeature::ON, $this->feature('stock')->state);
+
+        // The month it paid for runs to 9 February: charged next on 10 February, as the page says
+        $this->assertStringContainsString('next charge 10 Feb 2027', $this->sellerRow('stock'));
+        $this->assertSame(0, $this->bill('2027-01-28')['charged']);
+        $this->assertSame(1, $this->bill('2027-02-10')['charged']);
+        $this->assertSame('2027-02-10', ShopFeatureCharge::latest('id')->first()->period_from->toDateString());
         $this->assertBooksAddUp();
     }
 }

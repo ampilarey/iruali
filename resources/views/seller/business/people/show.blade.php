@@ -65,6 +65,29 @@
             <p class="px-4 pb-3 text-xs text-gray-500 sm:px-6">{{ __('The link opens this statement without signing in, for 30 days.') }}</p>
         </section>
 
+        {{-- Their payments: one that paid nothing (credit, or credit left after a void) is undone here --}}
+        @if($payments->isNotEmpty())
+        <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-person-payments>
+            <h2 class="text-base font-semibold text-gray-900">{{ __('Payments') }}</h2>
+            <ul class="mt-2 divide-y divide-gray-100 text-sm">
+                @foreach($payments as $payment)
+                    @php $unused = $payment->amountLaari() - \App\Business\Support\Num::toInt((string) ($payment->getAttribute('docs_sum_amount') ?? '0'), 2); @endphp
+                    <li class="flex flex-wrap items-center justify-between gap-2 py-2 {{ $payment->voided_at ? 'opacity-50' : '' }}" data-payment="{{ $payment->id }}">
+                        <span class="min-w-0">
+                            <span class="block {{ $payment->voided_at ? 'line-through' : '' }}">{{ $payment->date->format('j M Y') }} · {{ $payment->direction === 'out' ? __('You paid them') : __('They paid you') }} {{ $money($payment->amountLaari()) }}</span>
+                            <span class="block text-xs text-gray-500">{{ $payment->account?->label() }}@if($payment->voided_at) · {{ __('undone') }}@elseif($unused > 0) · {{ __(':amount of it is still credit', ['amount' => $money($unused)]) }}@endif</span>
+                        </span>
+                        @if(! $payment->voided_at && $undoPayment[$payment->direction])
+                            <form method="POST" action="{{ route($payment->direction === 'out' ? 'seller.business.supplier-payments.void' : 'seller.business.customer-payments.void', $payment->id) }}">@csrf
+                                <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this payment?')))">{{ __('Undo') }}</button>
+                            </form>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+        @endif
+
         @if(\App\Support\CurrentShop::can('seller.business.people.account-link'))
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-account-link>
             <h2 class="text-base font-semibold text-gray-900">{{ __('Their own iruali account') }}</h2>
@@ -109,7 +132,9 @@
                     <input id="amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required value="{{ old('amount') }}" class="{{ $field }}"></div>
                 <div><label for="date" class="block text-sm font-medium text-gray-700">{{ __('As of') }}</label>
                     <input id="date" name="date" type="date" required value="{{ old('date', now()->toDateString()) }}" max="{{ now()->toDateString() }}" class="{{ $field }}"></div>
-                @error('amount')<p class="text-sm text-red-600 sm:col-span-3">{{ $message }}</p>@enderror
+                @foreach(['direction', 'amount', 'date'] as $openingField)
+                    @error($openingField)<p class="text-sm text-red-600 sm:col-span-3" data-opening-error="{{ $openingField }}">{{ $message }}</p>@enderror
+                @endforeach
                 <div class="sm:col-span-3"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save opening balance') }}</button></div>
             </form>
             @endif

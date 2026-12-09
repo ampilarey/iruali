@@ -2,8 +2,10 @@
 
 namespace App\Business\Http\Controllers;
 
+use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Entry;
 use App\Business\Models\Party;
+use App\Business\Models\Payment;
 use App\Business\Services\Books;
 use App\Business\Services\BooksException;
 use App\Business\Support\BusinessContext;
@@ -78,6 +80,15 @@ class PeopleController extends BusinessController
             'to' => $to,
             'only' => $only,
             'openings' => $only === null ? Entry::query()->where('source_type', 'opening')->where('source_id', $person->getKey())->whereNull('reverses_id')->orderBy('date')->get() : collect(),
+            // Their supplier and customer payments (wages and shares are on the worker's page): one that paid
+            // nothing (credit, or credit left after a void) is undone here, as on a document's page
+            'payments' => Payment::query()->where('party_id', $person->getKey())->whereNull('against')
+                ->when($accounts !== [], fn ($q) => $q->where('direction', $accounts[0] === 'payable' ? 'out' : 'in'))
+                ->with('account')->withSum('docs', 'amount')->latest('date')->latest('id')->limit(30)->get(),
+            'undoPayment' => [
+                'out' => BusinessAccess::on($this->shop(), 'buying') && CurrentShop::can('seller.business.supplier-payments.void'),
+                'in' => BusinessAccess::on($this->shop(), 'selling') && CurrentShop::can('seller.business.customer-payments.void'),
+            ],
             // The link the person is sent opens only what the sender may see
             'shareUrl' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(30), ['shop' => $this->shop()->id, 'party' => $person->getKey(), 'from' => $from->toDateString(), 'to' => $to->toDateString()] + ($accounts !== [] ? ['only' => $accounts[0]] : [])),
         ]);
@@ -167,6 +178,8 @@ class PeopleController extends BusinessController
     public function shared(Request $request, int $shop, int $party, Books $books): View
     {
         $owner = User::query()->findOrFail($shop);
+        // Only while the shop's records are readable to the shop itself: a seller with People on or read-only
+        abort_unless(BusinessAccess::readable($owner, 'people'), 404);
         [$from, $to] = $this->period($request);
         // Sent by a buyer or sales: only what is owed to the supplier, or by the customer (the link is signed)
         $accounts = in_array($request->query('only'), ['payable', 'receivable'], true) ? [(string) $request->query('only')] : [];

@@ -126,9 +126,10 @@ class MoneyController extends BusinessController
             'note' => ['nullable', 'string', 'max:300'],
             'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ]);
+        // Each id must be one of the shop's: another shop's is refused, never quietly dropped (unpaid, or nobody's)
         $category = Account::query()->where('type', 'expense')->findOrFail($data['account_id']);
-        $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->find($data['paid_from_id']) : null;
-        $party = ! empty($data['party_id']) ? Party::query()->find($data['party_id']) : null;
+        $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->findOrFail($data['paid_from_id']) : null;
+        $party = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
         try {
             $money->expense($category, Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $paidFrom, $party, $request->boolean('gst'), $data['note'] ?? null, $request->file('receipt'), null, $request->user());
         } catch (BooksException $e) {

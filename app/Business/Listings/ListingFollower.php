@@ -3,6 +3,7 @@
 namespace App\Business\Listings;
 
 use App\Business\Billing\BusinessAccess;
+use App\Business\Billing\BusinessBilling;
 use App\Business\Billing\ShopFeature;
 use App\Business\Jobs\BookOnlineSale;
 use App\Business\Jobs\ClearOnlineSales;
@@ -109,9 +110,19 @@ class ListingFollower
         });
     }
 
-    /** A payout was paid: what iruali owed the shop on its online sales is cleared, whatever the listings are now. */
+    /**
+     * A payout was paid: the Business tools fees it took are paid now, so a tool read-only for them is on
+     * again at once (not at the nightly run); and what iruali owed the shop on its online sales is cleared,
+     * whatever the listings are now.
+     */
     public function payoutPaid(PayoutPaid $event): void
     {
+        $this->safely(function () use ($event) {
+            $shopId = SellerPayout::query()->whereKey($event->payoutId)->value('seller_id');
+            if ($shopId !== null) {
+                app(BusinessBilling::class)->settleFromPayouts((int) $shopId);
+            }
+        });
         $this->safely(function () use ($event) {
             $payout = SellerPayout::query()->with('seller')->find($event->payoutId);
             if ($payout?->seller !== null && BusinessContext::for($payout->seller, fn () => Party::query()->where('system_key', Party::ONLINE_SALES)->exists())) {

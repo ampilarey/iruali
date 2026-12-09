@@ -54,7 +54,8 @@
                             <p class="mt-2 text-xs text-gray-600" data-feature-price>
                                 {{ $row->billing === 'monthly' ? __(':amount a month', ['amount' => \App\Support\Money::format((float) $row->price)]) : __(':amount once', ['amount' => \App\Support\Money::format((float) $row->price)]) }}
                                 @if($row->onTrial()) · {{ __('free until :date', ['date' => $row->trial_until->format('j M Y')]) }}@endif
-                                @if($row->billing === 'monthly' && $row->billed_until) · {{ __('next charge :date', ['date' => $row->billed_until->copy()->addDay()->format('j M Y')]) }}@endif
+                                {{-- The day BusinessBilling charges next (after a trial, or from the day it came back on), never a day already past --}}
+                                @if($row->billing === 'monthly' && $row->billed_until) · {{ __('next charge :date', ['date' => max($row->nextChargeOn(), today())->format('j M Y')]) }}@endif
                             </p>
                         @endif
                         @if(! $ownShop && $row && $row->held_at)

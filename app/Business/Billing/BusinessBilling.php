@@ -142,7 +142,7 @@ class BusinessBilling
             if ($row === null || ! $row->chargeable()) {
                 return [];
             }
-            $start = $this->firstDay($row);
+            $start = $row->firstChargeDay();
             if ($start === null) {
                 return [];
             }
@@ -158,8 +158,7 @@ class BusinessBilling
                 return $made;
             }
 
-            $from = $row->billed_until ? $row->billed_until->copy()->addDay() : $start;
-            $from = $from->lt($start) ? $start : $from;
+            $from = $row->nextChargeOn() ?? $start; // the seller's page shows the same day as its next charge
             for ($n = 0; $n < self::MAX_PERIODS_PER_RUN && $from->lte($today); $n++) {
                 $to = $from->copy()->addMonthNoOverflow()->subDay();
                 $made[] = $this->makeCharge($row, $shop, $from, $to, $today);
@@ -175,18 +174,6 @@ class BusinessBilling
         }
 
         return count($made);
-    }
-
-    /** The first day a feature is charged for: the day it started to be charged for, or the day after its trial. */
-    protected function firstDay(ShopFeature $feature): ?Carbon
-    {
-        $start = $feature->billing_from?->copy()->startOfDay();
-        if ($start === null) {
-            return null;
-        }
-        $afterTrial = $feature->trial_until?->copy()->addDay()->startOfDay();
-
-        return $afterTrial !== null && $afterTrial->gt($start) ? $afterTrial : $start;
     }
 
     /**
@@ -226,7 +213,8 @@ class BusinessBilling
 
     /**
      * Charges whose payout has been paid count as paid, on the day it was paid, and a feature read-only
-     * for them turns on again now; how many. All shops, or one ($shopId: its own Business tools page).
+     * for them turns on again now; how many. All shops, or one ($shopId: a payout of the shop just paid,
+     * ListingFollower::payoutPaid; or its own Business tools page).
      */
     public function settleFromPayouts(?int $shopId = null, ?Carbon $today = null): int
     {

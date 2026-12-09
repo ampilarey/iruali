@@ -91,7 +91,7 @@ class TripsController extends BusinessController
             'workers' => Party::query()->active()->where('is_worker', true)->orderBy('name')->get(),
             'items' => Item::query()->active()->where('tracks_stock', true)->orderBy('name')->get(),
             'buyers' => Party::query()->active()->where('is_customer', true)->orderBy('name')->get(),
-            'categories' => Account::query()->where('type', 'expense')->whereNotIn('key', ['cogs', 'stock_change', 'shares'])->where('archived', false)->orderBy('sort')->get(),
+            'categories' => Account::query()->spendable()->orderBy('sort')->get(),
             'accounts' => $this->moneyAccounts(),
             'owed' => $row->members->filter(fn (TripMember $m) => $m->party !== null)->mapWithKeys(fn (TripMember $m) => [$m->party_id => $trips->sharesOwed($m->party)])->all(),
             'shareUrl' => URL::temporarySignedRoute('business.trip.shared', now()->addDays(60), ['shop' => $this->shop()->id, 'trip' => $row->getKey()]),

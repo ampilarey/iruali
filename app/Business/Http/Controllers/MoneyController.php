@@ -17,6 +17,7 @@ use App\Business\Services\MoneyService;
 use App\Business\Services\Reports;
 use App\Business\Support\Num;
 use App\Models\AiListing;
+use App\Support\CurrentShop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -33,18 +34,33 @@ class MoneyController extends BusinessController
     public function dashboard(Books $books, Reports $reports): View
     {
         $this->settings();
+        $shop = $this->shop();
         $money = Account::query()->where('is_money', true)->get()->sum(fn (Account $account) => $books->balance($account));
+        // What I owe as "What I own and owe" counts it: suppliers, wages, shares, GST...
+        $position = $reports->position(today());
+        // A link only to a page the shop has and the signed-in person may open (never a 404 or a 403)
+        $link = fn (string $feature, string $route, array $parameters = []) => BusinessAccess::readable($shop, $feature) && CurrentShop::can($route) ? route($route, $parameters) : null;
 
         return view('seller.business.money.dashboard', [
             'cash' => $money,
             'owedToMe' => $books->balance('receivable'),
-            'iOwe' => -$books->balance('payable'),
+            'iOwe' => $position['total_liabilities'],
+            'owing' => $position['liabilities'],
             'stock' => $books->balance('stock'),
             'profit' => $reports->profit(today()->startOfMonth(), today())['net'],
             'overdue' => Doc::query()->where('kind', 'sale')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<', today()->toDateString())->count(),
             'billsDue' => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->whereColumn('paid', '<', 'total')->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->count(),
             'low' => Item::query()->active()->where('tracks_stock', true)->whereNotNull('reorder_level')->whereColumn('stock_qty', '<=', 'reorder_level')->count(),
-            'shop' => $this->shop(),
+            'links' => [
+                'cash' => route('seller.business.money.accounts'),
+                'owed' => $link('selling', 'seller.business.owed'),
+                'owe' => $link('buying', 'seller.business.owe'),
+                'position' => route('seller.business.reports.show', 'position'),
+                'stock' => $link('stock', 'seller.business.items.index'),
+                'low' => $link('stock', 'seller.business.items.index', ['low' => 1]),
+                'profit' => route('seller.business.reports.show', 'profit'),
+            ],
+            'shop' => $shop,
         ]);
     }
 
@@ -105,8 +121,10 @@ class MoneyController extends BusinessController
         $this->settings();
 
         return view('seller.business.money.expenses', [
-            'expenses' => Expense::query()->with(['account', 'party', 'paidFrom'])->latest('date')->latest('id')->paginate(30),
-            'categories' => Account::query()->where('type', 'expense')->whereNotIn('key', ['cogs', 'stock_change', 'shares'])->where('archived', false)->orderBy('sort')->get(),
+            'expenses' => Expense::query()->with(['account', 'party', 'paidFrom', 'trip'])->latest('date')->latest('id')->paginate(30),
+            'categories' => Account::query()->spendable()->orderBy('sort')->get(),
+            // Left owed, an expense is a purchase from the person, paid under Buying: offered only with it
+            'canOwe' => BusinessAccess::on($this->shop(), 'buying'),
             'accounts' => $this->moneyAccounts(),
             'people' => Party::query()->active()->orderBy('name')->get(),
             'gst' => DocService::gstBasis(),
@@ -129,6 +147,9 @@ class MoneyController extends BusinessController
         $category = Account::query()->where('type', 'expense')->findOrFail($data['account_id']);
         $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->find($data['paid_from_id']) : null;
         $party = ! empty($data['party_id']) ? Party::query()->find($data['party_id']) : null;
+        if ($paidFrom === null && ! BusinessAccess::on($this->shop(), 'buying')) {
+            return back()->withInput()->withErrors(['expense' => __('Pick the cash or bank account it was paid from.')]);
+        }
         try {
             $money->expense($category, Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $paidFrom, $party, $request->boolean('gst'), $data['note'] ?? null, $request->file('receipt'), null, $request->user());
         } catch (BooksException $e) {

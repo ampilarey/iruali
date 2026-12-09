@@ -21,7 +21,7 @@
             <div><label for="paid_from_id" class="block text-sm font-medium text-gray-700">{{ __('Paid from') }}</label>
                 <select id="paid_from_id" name="paid_from_id" class="{{ $field }}">
                     @foreach($accounts as $account)<option value="{{ $account->id }}" @selected((int) old('paid_from_id') === $account->id)>{{ $account->label() }}</option>@endforeach
-                    <option value="" @selected(old('paid_from_id') === '')>{{ __('Not paid yet (owed to the person below)') }}</option>
+                    @if($canOwe)<option value="" @selected(old('paid_from_id') === '')>{{ __('Not paid yet (owed to the person below)') }}</option>@endif
                 </select></div>
             <div><label for="party_id" class="block text-sm font-medium text-gray-700">{{ __('Paid to (optional)') }}</label>
                 <select id="party_id" name="party_id" class="{{ $field }}"><option value="">—</option>@foreach($people as $person)<option value="{{ $person->id }}" @selected((int) old('party_id') === $person->id)>{{ $person->name }}</option>@endforeach</select></div>
@@ -42,9 +42,10 @@
                         </span>
                         <span class="flex items-center gap-2">
                             @if($expense->receipt_path)<a href="{{ route('seller.business.expenses.receipt', $expense) }}" target="_blank" class="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary-700">{{ __('Receipt') }}</a>@endif
-                            @unless($expense->voided_at)
+                            {{-- A trip's expense is undone only while the trip is open (its settlement is fixed) --}}
+                            @if(! $expense->voided_at && ($expense->trip_id === null || $expense->trip?->isOpen()))
                                 <form method="POST" action="{{ route('seller.business.expenses.void', $expense) }}">@csrf<button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700">{{ __('Undo') }}</button></form>
-                            @endunless
+                            @endif
                         </span>
                     </li>
                 @empty

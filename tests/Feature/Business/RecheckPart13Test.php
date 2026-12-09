@@ -164,6 +164,35 @@ class RecheckPart13Test extends TestCase
         $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
     }
 
+    public function test_staff_download_everything_without_the_owners_fees_and_receipts(): void
+    {
+        $this->records();
+        $charge = $this->businessChargeFor($this->shop);
+
+        foreach (['accountant', 'manager'] as $role) {
+            $staff = $this->staffMember($this->shop, $role);
+            // The fees and receipts are the owner's (config/shop_staff.php owner_only)
+            $this->actingAs($staff)->get(route('seller.business.receipt', $charge))->assertForbidden();
+            $response = $this->actingAs($staff)->get(route('seller.business.export'))->assertOk();
+            $files = $this->unzip($response->baseResponse->getFile()->getPathname());
+            $this->assertArrayHasKey('documents.csv', $files, "the {$role} still downloads the books");
+            $this->assertArrayNotHasKey('fees.csv', $files, "the {$role} gets no fee list");
+            $this->assertSame([], preg_grep('#^fee_receipts/#', array_keys($files)), "the {$role} gets no fee receipt");
+            $this->assertStringNotContainsString('fee', strtolower($files['README.txt']), "the {$role}'s README names no fees");
+            // A staff download sets nothing off: the receipt is numbered by the owner or an admin only
+            $this->assertNull(ShopFeatureCharge::findOrFail($charge)->receipt_number);
+        }
+
+        // The owner's download has them
+        $response = $this->actingAs($this->shop)->get(route('seller.business.export'))->assertOk();
+        $files = $this->unzip($response->baseResponse->getFile()->getPathname());
+        $number = (string) ShopFeatureCharge::findOrFail($charge)->receipt_number;
+        $this->assertNotSame('', $number);
+        $this->assertArrayHasKey('fees.csv', $files);
+        $this->assertArrayHasKey('fee_receipts/'.$number.'.html', $files);
+        $this->assertSame([], BusinessContext::for($this->shop, fn () => app(BooksCheck::class)->problems()));
+    }
+
     public function test_a_closed_shop_is_told_and_finds_its_records_read_only_in_my_account_for_90_days(): void
     {
         Notification::fake();

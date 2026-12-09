@@ -68,11 +68,14 @@ class BooksController extends BusinessController
         return back()->with('success', __('The books are closed through :date.', ['date' => \Illuminate\Support\Carbon::parse($data['closed_through'])->format('j M Y')]));
     }
 
-    /** Everything, as CSV files in one zip (part 13): open while any feature can be read. */
+    /**
+     * Everything, as CSV files in one zip (part 13): open while any feature can be read. The shop's fees
+     * and their receipts only for the owner, who alone may open them (owner_only seller.business.receipt).
+     */
     public function export(\App\Business\Services\Export $export): \Symfony\Component\HttpFoundation\BinaryFileResponse
     {
         $this->settings();
-        $path = $export->zip();
+        $path = $export->zip(withFees: \App\Support\CurrentShop::can('seller.business.receipt'));
 
         return response()->download($path, 'business-tools-'.now()->format('Y-m-d').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }

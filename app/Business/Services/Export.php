@@ -41,8 +41,10 @@ use ZipArchive;
 
 /**
  * Everything a shop keeps in Business tools, as CSV files in one zip (docs/BUSINESS_TOOLS_BUILD.md,
- * part 13): every table of its books, its own iruali fees with their receipts, and the photos of its
- * receipts. The shop owns its records and can take them at any time, read-only included. Read through
+ * part 13): every table of its books, the photos of its receipts and, for the owner only, its own
+ * iruali fees with their receipts (fees and receipts are the owner's, config/shop_staff.php owner_only:
+ * a manager's or an accountant's download leaves them out). The shop owns its records and can take
+ * them at any time, read-only included. Read through
  * the shop's own scope (its fees by its shop id), so nothing of another shop can be in it; written a
  * few hundred rows at a time to files on disk, so a big shop's download never has to fit in memory.
  */
@@ -122,8 +124,11 @@ class Export
     /** @var list<string> temporary files to delete once the zip is written */
     protected array $temporary = [];
 
-    /** Write the zip to a temporary file and return its path (the caller deletes it). */
-    public function zip(): string
+    /**
+     * Write the zip to a temporary file and return its path (the caller deletes it). $withFees: the shop's
+     * iruali fees and their receipts too, for the owner alone (never for staff).
+     */
+    public function zip(bool $withFees = false): string
     {
         $shopId = BusinessContext::requireShopId();
         $path = $this->temporaryFile(keep: true);
@@ -139,11 +144,13 @@ class Export
                 $zip->addFile($this->csv($model::query(), $model === Expense::class ? ['receipt_photo' => fn (Model $row) => $this->photoName($row)] : []), $file);
                 $listed[$file] = self::ABOUT[$file];
             }
-            $receipts = $this->receipts($zip, $shopId); // first: a paid fee gets its receipt number as it is shown
-            $zip->addFile($this->csv(ShopFeatureCharge::query()->where('shop_id', $shopId), [], self::FEE_HIDDEN), 'fees.csv');
-            $listed['fees.csv'] = 'Your Business tools fees to iruali: each charge, whether it is paid, and its receipt number.';
-            if ($receipts > 0) {
-                $listed['fee_receipts/'] = 'iruali\'s receipt for each fee you paid, to open in a browser and print.';
+            if ($withFees) {
+                $receipts = $this->receipts($zip, $shopId); // first: a paid fee gets its receipt number as it is shown
+                $zip->addFile($this->csv(ShopFeatureCharge::query()->where('shop_id', $shopId), [], self::FEE_HIDDEN), 'fees.csv');
+                $listed['fees.csv'] = 'Your Business tools fees to iruali: each charge, whether it is paid, and its receipt number.';
+                if ($receipts > 0) {
+                    $listed['fee_receipts/'] = 'iruali\'s receipt for each fee you paid, to open in a browser and print.';
+                }
             }
             if ($this->photos($zip) > 0) {
                 $listed['receipt_photos/'] = 'The photos of your expense receipts, named by expense (expenses.csv, receipt_photo).';

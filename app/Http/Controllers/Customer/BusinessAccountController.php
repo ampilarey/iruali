@@ -62,13 +62,14 @@ class BusinessAccountController extends Controller
 
     /**
      * A shop that closed (for 90 days) or is suspended can still download its own Business tools records
-     * from My Account: it cannot open the Seller Centre any more.
+     * from My Account: it cannot open the Seller Centre any more. The one downloading is the owner (the
+     * shop's own account), so its fees and their receipts are in it.
      */
     public function export(Request $request, \App\Business\Services\Export $export): \Symfony\Component\HttpFoundation\BinaryFileResponse
     {
         $user = $request->user();
         abort_unless(self::canDownloadOwnRecords($user), 404);
-        $path = BusinessContext::for($user, fn () => $export->zip());
+        $path = BusinessContext::for($user, fn () => $export->zip(withFees: true));
 
         return response()->download($path, 'business-tools-'.now()->format('Y-m-d').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }

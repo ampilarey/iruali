@@ -5124,5 +5124,13 @@
     "Registration or ID number": "ރަޖިސްޓްރޭޝަން ނުވަތަ ID ނަންބަރު",
     "Stock, buying, selling on invoice, money, trips, processing, workers and trade connections, each with worked examples.": "ސްޓޮކް، ގަތުން، އިންވޮއިސްއިން ވިއްކުން، ފައިސާ، ދަތުރުތައް، ތައްޔާރުކުރުން، މުވައްޒަފުން އަދި ވިޔަފާރީގެ ގުޅުންތައް؛ ކޮންމެ އެއްޗެއްގެ މިސާލުތަކާއެކު.",
     "This delivery is already recorded.": "މި ޑެލިވަރީ ކުރިން ލިޔެވިފައިވޭ.",
-    "This listing's stock is set by Business tools: record the delivery on its stock item there.": "މި ލިސްޓިންގގެ ސްޓޮކް ކަނޑައަޅަނީ ވިޔަފާރީގެ ޓޫލްތަކުން: ޑެލިވަރީ ލިޔުއްވާނީ އެތަނުގައި، އޭގެ ސްޓޮކް ތަކެއްޗަށް."
+    "This listing's stock is set by Business tools: record the delivery on its stock item there.": "މި ލިސްޓިންގގެ ސްޓޮކް ކަނޑައަޅަނީ ވިޔަފާރީގެ ޓޫލްތަކުން: ޑެލިވަރީ ލިޔުއްވާނީ އެތަނުގައި، އޭގެ ސްޓޮކް ތަކެއްޗަށް.",
+    ":fee, taken from payout #:id": ":fee، ޕޭއައުޓް #:id އިން ނެގި",
+    "A mistake? Undo an opening, an adjustment or a waste on the item's page, and Undo this count on a posted count: the stock and the books go back. If some of it has gone out since at another cost, the difference is booked as a stock gain or loss.": "ކުށެއް ހެދުނީތަ؟ ފެށުމުގެ ސްޓޮކް، ބަދަލެއް ނުވަތަ ހަލާކުވި ތަކެތި އަނބުރާލައްވާނީ އެ ތަކެއްޗެއްގެ ޞަފްޙާއިން، އަދި ޕޯސްޓްކުރެވިފައިވާ ގުނުމެއް އަނބުރާލައްވާނީ އެ ގުނުމުގެ ޞަފްޙާއިން: ސްޓޮކާއި ހިސާބު އަނބުރާ ކުރީގެ ގޮތަށް ދާނެ. އޭގެ ތެރެއިން ބައެއް އެއަށްފަހު އެހެން އަގެއްގައި ބޭރުވެފައިވާނަމަ، ތަފާތު ބުކްކުރެވޭނީ ސްޓޮކުގެ ފައިދާ ނުވަތަ ގެއްލުމުގެ ގޮތުގައި.",
+    "Refunds and other deductions iruali took from payout #:id": "ޕޭއައުޓް #:id އިން iruali އިން ނެގި ރީފަންޑާއި އެހެނިހެން އުނިކުރުންތައް",
+    "The payout clears it by itself: iruali's fees taken from it are an expense, a refund taken from it comes off your sales, and the bank gets what the payout paid. A payment from iruali is never entered by hand.": "ޕޭއައުޓުން އެ ހިސާބު އަމިއްލައަށް ސާފުވެއެވެ: އޭގެތެރެއިން iruali ނަގާ ފީ އަކީ ޚަރަދެކެވެ، އޭގެތެރެއިން ނަގާ ރީފަންޑެއް ތިޔަބޭފުޅާގެ ވިއްކުމުން އުނިވެއެވެ، އަދި ޕޭއައުޓުން ދެއްކި ފައިސާ ބޭންކަށް ވަދެއެވެ. iruali އިން ލިބޭ ފައިސާއެއް އަތުން ޖެހުމެއް ނެތެވެ.",
+    "Too much of :item has come and gone since, so this cannot be undone. Count its stock instead.": "މިއަށްފަހު :item ގިނައިން ވަދެ ބޭރުވެފައިވާތީ، މިކަން އަނބުރާ ނުލެވޭނެ. އޭގެ ބަދަލުގައި އެ ތަކެއްޗެއްގެ ސްޓޮކް ގުނުއްވާ.",
+    "Trips are not on for your shop now, so this trip expense cannot be undone.": "މިހާރު ތިޔަ ފިހާރައަށް ދަތުރުތައް ހުޅުވާފައި ނުވާތީ، ދަތުރުގެ މި ޚަރަދު އަނބުރާ ނުލެވޭނެ.",
+    "Your role cannot change trips, so this trip expense cannot be undone.": "ތިޔަބޭފުޅާގެ ރޯލަށް ދަތުރުތަކަށް ބަދަލެއް ނުގެނެވޭތީ، ދަތުރުގެ މި ޚަރަދު އަނބުރާ ނުލެވޭނެ.",
+    "iruali's payouts clear what it owes: they are not entered by hand.": "iruali އިން ދައްކަންޖެހޭ ފައިސާ ސާފުވަނީ އޭގެ ޕޭއައުޓުތަކުންނެވެ: އެއީ އަތުން ޖަހާ އެއްޗެއް ނޫނެވެ."
 }

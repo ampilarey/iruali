@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 @php
-    // Dhivehi reads right-to-left. Admin and Seller Centre pages are English-only for now, so they stay LTR.
-    $rtl = app()->getLocale() === 'dv' && ! request()->routeIs('admin.*', 'seller.*');
+    // Dhivehi reads right-to-left. Admin and Seller Centre pages are English-only for now, so they stay LTR;
+    // Seller Centre → Help (the guides and Business tools help) is written in both languages and follows the
+    // person's language (SetLocale), so it is right-to-left in Dhivehi
+    $rtl = app()->getLocale() === 'dv' && (! request()->routeIs('admin.*', 'seller.*') || request()->routeIs('seller.help', 'seller.help.*'));
     $announcement = \App\Models\Setting::get('announcement_text');
     $contactEmail = \App\Models\Setting::get('contact_email');
     $contactPhone = \App\Models\Setting::get('contact_phone');
@@ -16,7 +18,7 @@
     // No language link while Dhivehi is switched off (Admin → Settings)
     $showLanguage = in_array($otherLocale, \App\Services\LocalizationService::getAvailableLocales(), true);
 @endphp
-{{-- Admin and Seller Centre stay left-to-right in English even in a Dhivehi session, so say "en" there --}}
+{{-- Admin and Seller Centre (but its help) stay left-to-right in English even in a Dhivehi session, so say "en" there --}}
 <html lang="{{ app()->getLocale() === 'dv' && ! $rtl ? 'en' : str_replace('_', '-', app()->getLocale()) }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">

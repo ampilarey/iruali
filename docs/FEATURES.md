@@ -804,7 +804,8 @@ own price, one-time or monthly, free for a trial if the admin sets it (Admin →
 - **Trade connections (part 12).** Linked shops (invited by link or SMS): invoices arrive as bills to
   confirm, payments ask to be confirmed, a question opens a message thread, both balances side by
   side; the public page shows only how many and since when.
-- **Finishing (part 13).** Download everything (zip of CSVs); a feature switched off stays read-only
+- **Finishing (part 13).** Download everything (zip of CSVs; the owner's also has the shop's fees and
+  their receipts, a manager's or accountant's does not); a feature switched off stays read-only
   for 90 days, and a closed or suspended shop downloads its records from My Account; help per tool in
   both languages; admin usage and charges, a read-only logged support view. Seller Terms addition:
   `docs/BUSINESS_TOOLS_TERMS_DRAFT.md` (draft, not in force).

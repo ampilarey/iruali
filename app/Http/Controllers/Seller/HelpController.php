@@ -25,9 +25,20 @@ class HelpController extends Controller
         ];
     }
 
+    /**
+     * Business tools help (its own page, App\Business\Support\HelpGuide), listed with the guides: every
+     * staff role that opens Business tools opens Help too (config/shop_staff.php).
+     *
+     * @return array{title: string, summary: string, url: string}
+     */
+    public static function businessGuide(): array
+    {
+        return ['title' => __('Business tools help'), 'summary' => __('Stock, buying, selling on invoice, money, trips, processing, workers and trade connections, each with worked examples.'), 'url' => route('seller.help.business')];
+    }
+
     public function index()
     {
-        return view('seller.help.index', ['guides' => self::guides()]);
+        return view('seller.help.index', ['guides' => self::guides(), 'business' => self::businessGuide()]);
     }
 
     public function show(string $guide)
@@ -42,6 +53,6 @@ class HelpController extends Controller
             $view = "seller.help.en.{$guide}";
         }
 
-        return view('seller.help.show', ['slug' => $guide, 'guide' => $guides[$guide], 'guides' => $guides, 'content' => $view, 'contentLocale' => $locale]);
+        return view('seller.help.show', ['slug' => $guide, 'guide' => $guides[$guide], 'guides' => $guides, 'business' => self::businessGuide(), 'content' => $view, 'contentLocale' => $locale]);
     }
 }

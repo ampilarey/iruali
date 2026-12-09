@@ -207,11 +207,12 @@ class BusinessAdminController extends Controller
 
     /**
      * Open one shop's Business tools as support (part 13): read-only figures, never a form, and written
-     * to the audit log every time.
+     * to the audit log every time. Also a closed shop for the 90 days it keeps its records, and a
+     * suspended one while it is suspended (BusinessAccess::keepsRecords()), to help them in that time.
      */
     public function support(User $seller): View
     {
-        abort_unless($seller->isSeller(), 404);
+        abort_unless($seller->isSeller() || BusinessAccess::keepsRecords($seller), 404);
         Audit::record('business.support.opened', $seller, ['shop_id' => $seller->id, 'shop' => $seller->shopName()]);
 
         return \App\Business\Support\BusinessContext::for($seller, function () use ($seller) {
@@ -219,6 +220,8 @@ class BusinessAdminController extends Controller
 
             return view('admin.business.support', [
                 'shop' => $seller,
+                'open' => $seller->isSeller(),
+                'until' => $seller->isSeller() || $seller->status === 'suspended' ? null : BusinessAccess::keptUntil($seller),
                 'settings' => $settings,
                 'counts' => $settings === null ? [] : [
                     'People' => \App\Business\Models\Party::query()->count(),

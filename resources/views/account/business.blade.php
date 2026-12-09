@@ -10,8 +10,12 @@
     @if(\App\Http\Controllers\Customer\BusinessAccountController::canDownloadOwnRecords(auth()->user()))
         <section class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm" data-own-records>
             <p class="font-semibold text-gray-900">{{ __('Your shop\'s Business tools records') }}</p>
-            <p class="mt-1 text-gray-700">@if($until = \App\Business\Billing\BusinessAccess::keptUntil(auth()->user())){{ __('Your shop is closed. You can download everything until :date.', ['date' => $until->format('j M Y')]) }}@else{{ __('Your shop is suspended. You can still download everything.') }}@endif</p>
-            <a href="{{ route('account.business.export') }}" class="mt-2 inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">{{ __('Download everything (CSV files)') }}</a>
+            {{-- A suspended shop keeps its records for as long as it is suspended, whatever its tools' 90 days say --}}
+            <p class="mt-1 text-gray-700">@if(auth()->user()->status === 'suspended'){{ __('Your shop is suspended. You can see and download your Business tools records for as long as it is suspended.') }}@elseif($until = \App\Business\Billing\BusinessAccess::keptUntil(auth()->user())){{ __('Your shop is closed. You can download everything until :date.', ['date' => $until->format('j M Y')]) }}@endif</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                <a href="{{ route('account.business.records') }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 font-semibold text-gray-700">{{ __('See your records') }}</a>
+                <a href="{{ route('account.business.export') }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 font-semibold text-white">{{ __('Download everything (CSV files)') }}</a>
+            </div>
         </section>
     @endif
     @forelse($rows as $row)

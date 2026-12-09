@@ -189,10 +189,13 @@ Route::get('/business/trips/{shop}/{trip}', [TripsController::class, 'shared'])-
 Route::get('/business/invoices/{shop}/{doc}', [SellingController::class, 'shared'])->name('business.invoice.shared')
     ->whereNumber('shop')->whereNumber('doc')->middleware(['signed', 'throttle:60,1,business.invoice.shared']);
 
-// My Account → Business with shops: a person a shop linked to this account (a worker's pay, a customer's bills)
+// My Account → Business with shops: a person a shop linked to this account (a worker's pay, a customer's bills);
+// Business records and the download for a shop that closed or is suspended
 Route::middleware('auth')->group(function () {
     Route::get('/account/business', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'index'])->name('account.business');
     Route::get('/account/business/export', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'export'])->name('account.business.export')->middleware('throttle:6,60,account.business.export');
+    // A closed (90 days) or suspended shop's own Business tools records, read-only (part 13)
+    Route::get('/account/business/records', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'records'])->name('account.business.records');
     Route::post('/account/business/{shop}/invoices/{doc}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'answer'])->name('account.business.answer')
         ->whereNumber('shop')->whereNumber('doc')->middleware('throttle:30,60,account.business.answer');
     Route::get('/account/business/link/{shop}/{party}', [\App\Http\Controllers\Customer\BusinessAccountController::class, 'show'])->name('business.account.link')

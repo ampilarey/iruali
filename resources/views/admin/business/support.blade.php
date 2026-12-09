@@ -9,7 +9,13 @@
     @include('admin.payouts._header', ['title' => 'Business tools: '.$shop->shopName()])
     <div class="max-w-5xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8" data-support-view>
         <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Read-only, opened as support. This visit is in the audit log. Open a shop's records only to help when they ask.</p>
-        <a href="{{ route('admin.business.shop', $shop) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">Back to the shop's features</a>
+        @if($open)
+            <a href="{{ route('admin.business.shop', $shop) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">Back to the shop's features</a>
+        @elseif($until)
+            <p class="rounded-lg bg-white px-4 py-3 text-sm text-gray-700 shadow" data-support-closed>This shop is closed. Its records can be opened until {{ $until->format('j M Y') }}.</p>
+        @else
+            <p class="rounded-lg bg-white px-4 py-3 text-sm text-gray-700 shadow" data-support-closed>This shop is suspended. Its records can be opened while it is suspended.</p>
+        @endif
         @if(! $settings)
             <p class="rounded-lg bg-white p-4 text-sm text-gray-600 shadow">This shop has not set up Business tools.</p>
         @else

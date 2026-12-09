@@ -16,6 +16,12 @@
                     </a>
                 </li>
             @endforeach
+            <li>
+                <a href="{{ $business['url'] }}" class="block h-full rounded-lg bg-white p-5 shadow hover:shadow-md" data-help-business>
+                    <h2 class="text-base font-semibold text-gray-900">{{ $business['title'] }}</h2>
+                    <p class="mt-1 text-sm text-gray-500">{{ $business['summary'] }}</p>
+                </a>
+            </li>
         </ul>
 
         <div class="rounded-lg border border-primary-100 bg-primary-50 px-4 py-3 text-sm text-gray-700">

@@ -59,10 +59,10 @@
                         <tr>
                             <td class="px-4 py-2">
                                 @if($row['shop']->isSeller())
-                                    <a href="{{ route('admin.business.shop', $row['shop']) }}" class="font-medium text-primary-700 hover:underline">{{ $row['shop']->shopName() }}</a>
+                                    <a href="{{ route('admin.business.shop', $row['shop']) }}" class="inline-flex min-h-11 items-center font-medium text-primary-700 hover:underline">{{ $row['shop']->shopName() }}</a>
                                 @elseif(\App\Business\Billing\BusinessAccess::keepsRecords($row['shop']))
                                     {{-- Closed (90 days) or suspended: only its records, read-only, as support --}}
-                                    <a href="{{ route('admin.business.support', $row['shop']) }}" class="font-medium text-primary-700 hover:underline" data-closed-shop>{{ $row['shop']->shopName() }}</a> <span class="text-xs text-gray-500">({{ $row['shop']->status === 'suspended' ? 'suspended' : 'closed' }}, records read-only)</span>
+                                    <a href="{{ route('admin.business.support', $row['shop']) }}" class="inline-flex min-h-11 items-center font-medium text-primary-700 hover:underline" data-closed-shop>{{ $row['shop']->shopName() }}</a> <span class="text-xs text-gray-500">({{ $row['shop']->status === 'suspended' ? 'suspended' : 'closed' }}, records read-only)</span>
                                 @else
                                     {{ $row['shop']->shopName() }} <span class="text-xs text-gray-500">(no longer a shop)</span>
                                 @endif

@@ -23,6 +23,7 @@
         @endif
         <section class="rounded-lg bg-white p-4 shadow sm:p-6">
             <p class="text-sm text-gray-700">{{ __('Run your whole business on iruali: stock, buying, selling on invoice, money and reports, workers, and more. Each tool is switched on for your shop by iruali.') }}</p>
+            <a href="{{ route('seller.help.business') }}" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary-700 underline" data-business-help-link><x-icon name="help" class="h-4 w-4" />{{ __('How each tool works, with examples') }}</a>
             @if($ownShop)
                 <p class="mt-2 text-sm text-gray-600" data-own-shop>{{ __('Every tool is on for iruali\'s own shop, free.') }}</p>
             @endif

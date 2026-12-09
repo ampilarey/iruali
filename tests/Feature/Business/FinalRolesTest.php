@@ -13,6 +13,7 @@ use App\Business\Models\Setting;
 use App\Business\Services\Books;
 use App\Business\Services\BooksCheck;
 use App\Business\Services\BooksException;
+use App\Business\Services\MoneyService;
 use App\Business\Services\TripService;
 use App\Business\Support\BusinessContext;
 use App\Models\AiListing;
@@ -134,6 +135,49 @@ class FinalRolesTest extends TestCase
         $this->actingAs($this->shop)->post(route('seller.business.trips.expenses', $trip), $owed)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->in(fn () => Doc::query()->where('kind', 'purchase')->where('status', 'posted')->count()));
         $this->assertSame(2, $this->in(fn () => Expense::query()->where('trip_id', $trip->id)->count()));
+        $this->assertBooksRight();
+    }
+
+    // final-7: Money's Undo of an open trip's expense: not for a role refused trip changes, nor while Trips is not on
+    public function test_money_undo_of_a_trip_expense_follows_the_trips_rules(): void
+    {
+        $this->features(['trips' => 'on', 'stock' => 'on', 'money' => 'on']);
+        $trip = $this->openTrip();
+        $expense = fn () => $this->in(fn () => app(TripService::class)->expense($trip, $this->account('expense.fuel'), 50000, today(), $this->account('cash')));
+        $plain = $this->in(fn () => app(MoneyService::class)->expense($this->account('expense.fuel'), 2000, today(), $this->account('cash')));
+        $first = $expense();
+        $page = route('seller.business.expenses.index');
+        $undo = fn (Expense $row) => route('seller.business.expenses.void', $row->id);
+        $accountant = $this->staffMember($this->shop, 'accountant');
+        $manager = $this->staffMember($this->shop, 'manager');
+
+        // The accountant opens trips read-only: no Undo on a trip's expense here either, and a hand-made one is refused
+        $this->actingAs($accountant)->get($page)->assertOk()->assertDontSee($undo($first))->assertSee($undo($plain));
+        $this->actingAs($accountant)->from($page)->post($undo($first))->assertRedirect($page)->assertSessionHasErrors(['expense' => 'Your role cannot change trips, so this trip expense cannot be undone.']);
+        $this->assertNull($this->in(fn () => Expense::query()->findOrFail($first->id)->voided_at));
+        // ...and its own expenses are still its to undo
+        $this->actingAs($accountant)->from($page)->post($undo($plain))->assertSessionHasNoErrors();
+        $this->assertNotNull($this->in(fn () => Expense::query()->findOrFail($plain->id)->voided_at));
+
+        // Trips read-only (an unpaid fee) or off: nobody undoes a trip's expense from Money
+        foreach ([ShopFeature::READ_ONLY, ShopFeature::OFF] as $state) {
+            $this->features(['trips' => $state]);
+            foreach ([$this->shop, $manager] as $user) {
+                $this->actingAs($user)->get($page)->assertOk()->assertDontSee($undo($first));
+                $this->actingAs($user)->from($page)->post($undo($first))->assertRedirect($page)->assertSessionHasErrors(['expense' => 'Trips are not on for your shop now, so this trip expense cannot be undone.']);
+            }
+            $this->assertNull($this->in(fn () => Expense::query()->findOrFail($first->id)->voided_at));
+        }
+
+        // Trips on: the owner and a manager undo it from Money as before, and the trip page's own Undo works
+        $this->features(['trips' => 'on']);
+        $second = $expense();
+        $this->actingAs($manager)->get($page)->assertOk()->assertSee($undo($first))->assertSee($undo($second));
+        $this->actingAs($manager)->from($page)->post($undo($first))->assertSessionHasNoErrors();
+        $this->actingAs($this->shop)->from(route('seller.business.trips.show', $trip))->post(route('seller.business.trips.expenses.void', [$trip, $second]))->assertSessionHasNoErrors();
+        $this->assertNotNull($this->in(fn () => Expense::query()->findOrFail($first->id)->voided_at));
+        $this->assertNotNull($this->in(fn () => Expense::query()->findOrFail($second->id)->voided_at));
+        $this->assertSame(0, $this->in(fn () => app(TripService::class)->figures($trip->refresh())['expenses']));
         $this->assertBooksRight();
     }
 }

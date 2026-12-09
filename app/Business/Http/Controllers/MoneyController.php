@@ -127,6 +127,8 @@ class MoneyController extends BusinessController
             'categories' => Account::query()->spendable()->orderBy('sort')->get(),
             // Left owed, an expense is a purchase from the person, paid under Buying: offered only with it
             'canOwe' => BusinessAccess::on($this->shop(), 'buying'),
+            // A trip's expense is undone here only by someone who could undo it on the trip's page
+            'canUndoTrip' => self::tripExpenseRefusal() === null,
             'accounts' => $this->moneyAccounts(),
             'people' => Party::query()->active()->orderBy('name')->get(),
             'gst' => DocService::gstBasis(),
@@ -165,13 +167,28 @@ class MoneyController extends BusinessController
     public function voidExpense(Request $request, int $expense, MoneyService $money): RedirectResponse
     {
         $this->settings();
+        $row = Expense::query()->findOrFail($expense);
+        // A trip's expense follows the trip's rules, as on the trip's page: Trips writable, a role that may change trips
+        if ($row->trip_id !== null && ($refused = self::tripExpenseRefusal()) !== null) {
+            return back()->withErrors(['expense' => $refused]);
+        }
         try {
-            $money->voidExpense(Expense::query()->findOrFail($expense), $request->user());
+            $money->voidExpense($row, $request->user());
         } catch (BooksException $e) {
             return back()->withErrors(['expense' => $e->getMessage()]);
         }
 
         return back()->with('success', __('Undone.'));
+    }
+
+    /** Why a trip's expense cannot be undone from Money by the signed-in person now, or null when it can. */
+    protected static function tripExpenseRefusal(): ?string
+    {
+        return match (true) {
+            ! BusinessAccess::on(CurrentShop::get(), 'trips') => __('Trips are not on for your shop now, so this trip expense cannot be undone.'),
+            ! CurrentShop::can('seller.business.trips.expenses.void') => __('Your role cannot change trips, so this trip expense cannot be undone.'),
+            default => null,
+        };
     }
 
     /** A receipt photo, to the shop's own people only (the expense is looked up in the shop's books). */

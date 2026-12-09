@@ -403,6 +403,93 @@ class FinalOnlineSalesTest extends TestCase
         $this->booksAreRight();
     }
 
+    /**
+     * 2 packs and a loose product (60.00, not linked) on one order; one return of a pack and the loose
+     * product, 180.00 refunded. The shop gives back 162.00: 108.00 for the pack (in the books) and 54.00
+     * for the loose product (never in them, like its earnings).
+     */
+    protected function mixedReturn(bool $restock): SellerPayout
+    {
+        $loose = Product::factory()->create(['seller_id' => $this->shop->id, 'price' => 60, 'stock_quantity' => 10]);
+        $order = $this->deliver($this->pay($this->order(2, [[$loose, 1]])));
+        $part = SellerOrder::query()->where('order_id', $order->id)->sole();
+        $lines = $order->items()->get()->keyBy('product_id');
+        $return = app(ReturnService::class)->request($part, $this->customer, [$lines[$this->pack->id]->id => 1, $lines[$loose->id]->id => 1], 'changed_mind', 'Not needed.', null);
+        $this->assertNotNull($return);
+        $this->assertTrue(app(ReturnService::class)->approve($return, 180, $restock, null, User::factory()->create()));
+        $this->assertSame(-16200, Num::toInt((string) \App\Models\SellerAdjustment::query()->where('return_request_id', $return->id)->sole()->amount, Num::MONEY));
+
+        // By hand: (240.00 + 60.00) less 30.00 commission, less the 162.00 given back
+        $payout = $this->payout();
+        $this->assertSame(10800, $this->laari($payout));
+
+        return $payout;
+    }
+
+    public function test_a_return_of_a_linked_and_a_loose_line_restocked_takes_only_the_linked_share_off(): void
+    {
+        $this->mixedReturn(true);
+
+        // The pack still sold: 120.00 of sales, 108.00 after commission in the bank
+        $this->assertSame(10800, $this->balanceOf('bank'));
+        $this->assertSame(12000, -$this->balanceOf('sales'));
+        $this->assertSame(1200, $this->balanceOf('expense.iruali'));
+        $this->assertSame(0, $this->iruailOwes());
+        $this->booksAreRight();
+    }
+
+    public function test_a_return_of_a_linked_and_a_loose_line_not_restocked_takes_only_the_linked_share_off(): void
+    {
+        $this->mixedReturn(false);
+
+        // The pack given back without coming back: its 108.00 comes off the sales
+        $this->assertSame(10800, $this->balanceOf('bank'));
+        $this->assertSame(24000 - 10800, -$this->balanceOf('sales'));
+        $this->assertSame(0, $this->iruailOwes());
+        $this->booksAreRight();
+    }
+
+    public function test_the_shops_own_delivery_charge_refunded_with_a_return_stays_out_of_the_books_like_the_charge(): void
+    {
+        $order = $this->deliver($this->pay($this->order(2)));
+        $part = SellerOrder::query()->where('order_id', $order->id)->sole();
+        // The shop delivered the part itself: its 30.00 charge is paid to it with its earnings, never booked
+        $part->forceFill(['delivery_fee_to_shop' => true, 'delivery_fee' => 30, 'seller_earnings' => 246])->save();
+        $return = app(ReturnService::class)->request($part, $this->customer, [$order->items()->firstOrFail()->id => 1], 'faulty', 'Broken seal.', null);
+        $this->assertNotNull($return);
+        $this->assertTrue(app(ReturnService::class)->approve($return, 150, true, null, User::factory()->create()));
+        $this->assertSame(-13800, Num::toInt((string) \App\Models\SellerAdjustment::query()->where('return_request_id', $return->id)->sole()->amount, Num::MONEY));
+
+        // By hand: 216.00 + 30.00 earned, less the pack (108.00) and the delivery (30.00) given back
+        $payout = $this->payout();
+        $this->assertSame(10800, $this->laari($payout));
+        $this->assertSame(10800, $this->balanceOf('bank'));
+        $this->assertSame(12000, -$this->balanceOf('sales'));
+        $this->assertSame(0, $this->iruailOwes());
+        $this->booksAreRight();
+    }
+
+    public function test_a_dispute_on_a_part_with_a_loose_line_takes_only_the_booked_share_off(): void
+    {
+        $loose = Product::factory()->create(['seller_id' => $this->shop->id, 'price' => 60, 'stock_quantity' => 10]);
+        $order = $this->deliver($this->pay($this->order(2, [[$loose, 1]])));
+        $part = SellerOrder::query()->where('order_id', $order->id)->sole();
+        $disputes = app(\App\Services\DisputeService::class);
+        $dispute = $disputes->open($part, $this->customer, 'item_not_as_described', 100, 'Not as shown.');
+        $this->assertNotNull($dispute);
+        $this->assertTrue($disputes->resolve($dispute, User::factory()->create(), 'full', null, null));
+        $this->assertSame(-9000, Num::toInt((string) \App\Models\SellerAdjustment::query()->where('dispute_id', $dispute->id)->sole()->amount, Num::MONEY));
+
+        // By hand: 270.00 earned less the 90.00 given back; the packs are 240.00 of the part's 300.00,
+        // so 72.00 of it is on the online sale and the loose product's 18.00 stays out with its earnings
+        $payout = $this->payout();
+        $this->assertSame(18000, $this->laari($payout));
+        $this->assertSame(21600 - 7200, $this->balanceOf('bank'));
+        $this->assertSame(24000 - 7200, -$this->balanceOf('sales'));
+        $this->assertSame(0, $this->iruailOwes());
+        $this->booksAreRight();
+    }
+
     // ---- final-15: no payment from iruali by hand ----------------------------------------------------
 
     public function test_who_owes_me_offers_no_payment_for_iruali_and_one_entered_by_hand_is_refused(): void

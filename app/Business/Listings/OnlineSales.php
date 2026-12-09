@@ -23,6 +23,7 @@ use App\Models\SellerAdjustment;
 use App\Models\SellerOrder;
 use App\Models\SellerPayout;
 use App\Services\GstService;
+use App\Support\RefundSplit;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -138,9 +139,10 @@ class OnlineSales
      * plus the adjustments settled in it, so:
      *
      *  - what it paid toward the books is the earnings on the parts' lines booked as online sales, as if
-     *    nothing had come back (the returns are among its adjustments), plus the adjustments on those
-     *    sales (returns, disputes, a kept booking fee) and iruali's fees taken from it; the earnings on
-     *    lines never booked (not linked, the shop's own delivery charge) and adjustments on them stay out;
+     *    nothing had come back (the returns are among its adjustments), plus the share of its other
+     *    adjustments that is on those lines (bookedShare(): returns, disputes, a kept booking fee) and
+     *    iruali's fees taken from it; the earnings on lines never booked (not linked, the shop's own
+     *    delivery charge) and what the shop gave back for them stay out;
      *  - when iruali owes more on these sales than that, the rest is what it took back (a refund the stock
      *    did not follow): it comes off the sales;
      *  - each of iruali's fees (Business tools, the listing helper) is an iruali fee, its GST claimed when
@@ -182,7 +184,7 @@ class OnlineSales
             $adjustments = SellerAdjustment::query()->where('payout_id', $payout->getKey())->where('seller_id', $payout->seller_id)->orderBy('id')->get();
             $fees = $adjustments->filter(fn (SellerAdjustment $a) => ($a->shop_feature_charge_id !== null || $a->ai_listing_id !== null) && self::laari($a->amount) < 0);
             $paid = (int) $parts->sum(fn (SellerOrder $part) => $this->bookedEarnings($part))
-                + (int) $adjustments->diffKeys($fees)->filter(fn (SellerAdjustment $a) => $this->onBookedSale($a))->sum(fn (SellerAdjustment $a) => self::laari($a->amount));
+                + (int) $adjustments->diffKeys($fees)->sum(fn (SellerAdjustment $a) => $this->bookedShare($a));
 
             // iruali owes more on these sales than the payout paid toward them: it took that back, from what it
             // owed, and beyond that from money the books do not hold (earnings never booked)
@@ -237,24 +239,67 @@ class OnlineSales
         return $this->wanted($part, $order, true)['total'] ?? 0;
     }
 
-    /** Whether an adjustment is on a part's online sale (a return of booked lines, a dispute, a kept booking fee). */
-    protected function onBookedSale(SellerAdjustment $adjustment): bool
+    /**
+     * The part of an adjustment that is on lines booked as online sales, in laari (0 when none of it is):
+     *
+     *  - a return: what the shop gave back for its lines that went out of an item, their share of the
+     *    returned lines' value after the shop's discounts (RefundSplit shares a refund by that value);
+     *  - a dispute (and its deduction given back on a cancel): what the shop gave back for the part's
+     *    goods, in the share of them its online sale holds;
+     *  - a kept booking fee: all of it.
+     *
+     * The shop's own delivery charge refunded (RefundSplit's shop_delivery) is never booked, like the
+     * charge itself; nor is anything entered by hand or on a part never booked.
+     */
+    protected function bookedShare(SellerAdjustment $adjustment): int
     {
-        $return = $adjustment->return_request_id !== null ? ReturnRequest::query()->find($adjustment->return_request_id) : null;
-        $partId = $adjustment->seller_order_id
-            ?? ($adjustment->dispute_id !== null ? Dispute::query()->whereKey($adjustment->dispute_id)->value('seller_order_id') : null)
-            ?? $return?->seller_order_id;
-        if ($partId === null || Doc::query()->where('source_type', self::SOURCE)->where('source_id', $partId)->doesntExist()) {
-            return false; // entered by hand, or on a part never booked
+        $amount = self::laari($adjustment->amount);
+        $dispute = $adjustment->dispute_id !== null ? Dispute::query()->find($adjustment->dispute_id) : null;
+        $return = $dispute === null && $adjustment->return_request_id !== null ? ReturnRequest::query()->find($adjustment->return_request_id) : null;
+        $partId = $adjustment->seller_order_id ?? $dispute->seller_order_id ?? $return->seller_order_id;
+        $part = $partId !== null ? SellerOrder::query()->find($partId) : null;
+        $order = $part !== null ? Order::withTrashed()->find($part->order_id) : null;
+        if ($part === null || $order === null || Doc::query()->where('source_type', self::SOURCE)->where('source_id', $part->getKey())->doesntExist()) {
+            return 0; // entered by hand, or on a part never booked
         }
-        if ($return !== null && $adjustment->dispute_id === null) {
-            // A return of lines that never went out of an item is not on the sale
-            $lines = $return->items()->pluck('order_item_id');
-
-            return StockMove::query()->where('source_type', 'order_item')->whereIn('source_id', $lines)->where('quantity', '<', 0)->exists();
+        if ($dispute === null && $return === null) {
+            return $amount; // a kept booking fee
         }
 
-        return true;
+        if ($return !== null) {
+            // The returned lines' value after the shop's discounts, and that of the ones that went out of an item
+            $booked = $all = 0;
+            foreach ($return->items()->with('orderItem')->get() as $row) {
+                $line = $row->orderItem;
+                if ($line === null) {
+                    continue;
+                }
+                $net = Num::divideRounded(self::lineNet($line) * (int) $row->quantity, max(1, (int) $line->quantity));
+                $all += $net;
+                $booked += self::lineMoves((int) $line->getKey())['out'] > 0 ? $net : 0;
+            }
+            $split = RefundSplit::of($part, (float) $return->refund_amount, (float) $return->items_value, $return->itemsNetValue(), RefundSplit::before($part, 'return', (int) $return->getKey()));
+        } else {
+            // The part's goods after the shop's discounts, and what of them its online sale holds
+            $whole = $this->wanted($part, $order, true);
+            $booked = $whole !== null ? $whole['subtotal'] + $whole['gst'] : 0;
+            $all = Num::toInt((string) $part->subtotal, Num::MONEY) - Num::toInt((string) ($part->shop_discount ?? '0'), Num::MONEY);
+            $split = RefundSplit::of($part, (float) $dispute->amount_resolved, $part->paidSubtotal(), $part->netSubtotal(), RefundSplit::before($part, 'dispute', (int) $dispute->getKey()));
+        }
+        if ($booked <= 0 || $all <= 0) {
+            return 0;
+        }
+        // What the shop gave back for the goods: the adjustment less its own delivery charge refunded
+        $goods = max(0, abs($amount) - self::laari($split['shop_delivery']));
+        $share = Num::divideRounded($goods * min($booked, $all), $all);
+
+        return $amount < 0 ? -$share : $share;
+    }
+
+    /** What the customer paid for an order line after the shop's own discounts, in laari (what the shop earns on). */
+    protected static function lineNet(OrderItem $line): int
+    {
+        return Num::toInt((string) $line->price, Num::MONEY) * (int) $line->quantity - Num::toInt((string) $line->shopDiscount(), Num::MONEY);
     }
 
     /** The GST in a Business tools fee: claimed when iruali charged it (its receipt shows it) and the shop is registered. */
@@ -358,7 +403,7 @@ class OnlineSales
                 continue;
             }
             // What the customer paid for these units after the shop's own discounts (what the shop earns on)
-            $lineNet = Num::toInt((string) $line->price, Num::MONEY) * (int) $line->quantity - Num::toInt((string) $line->shopDiscount(), Num::MONEY);
+            $lineNet = self::lineNet($line);
             $paid = max(0, Num::divideRounded($lineNet * $units, (int) $line->quantity));
             // Prices include GST: a registered shop's part is split as its marketplace invoice is (GstService::gstIncluded)
             $lineGst = $registered ? (int) round(GstService::gstIncluded($paid / 100, $rate) * 100) : 0;

@@ -8,6 +8,7 @@
     $qty = fn ($value) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $value, 3), 3);
     $money = fn ($value) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $value, 2) / 100);
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
+    $mayOpen = \App\Business\Http\Controllers\PeopleController::maySetOpenings();
     $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a :trip', ['trip' => mb_strtolower(__(\App\Business\Models\Setting::current()?->word('trip') ?? 'Trip'))]), 'revalue' => __('Value corrected')];
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
@@ -30,7 +31,7 @@
         </section>
 
         @if($item->tracks_stock)
-            @if(! $hasOpening && \App\Business\Http\Controllers\PeopleController::maySetOpenings()){{-- booked against the owner's money: the owner or a manager --}}
+            @if(! $hasOpening && $mayOpen){{-- booked against the owner's money: the owner or a manager --}}
                 <form method="POST" action="{{ route('seller.business.items.opening', $item) }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-3 sm:p-6" data-opening-stock>
                     @csrf
                     <h2 class="text-base font-semibold text-gray-900 sm:col-span-3">{{ __('Opening stock') }}</h2>
@@ -114,7 +115,7 @@
                                 @if(in_array($move->kind, \App\Business\Services\StockService::UNDOABLE, true) && ! str_starts_with((string) $move->key, 'undo:'))
                                     @if(in_array($move->id, $undone, true))
                                         <span class="block text-xs text-gray-500">{{ __('Undone') }}</span>
-                                    @else
+                                    @elseif($move->kind !== 'opening' || $mayOpen){{-- opening stock: the owner's or a manager's to undo --}}
                                         <form method="POST" action="{{ route('seller.business.items.undo', $move->id) }}" class="inline" data-undo-move="{{ $move->id }}">@csrf<button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this? The stock and the books go back.')))">{{ __('Undo') }}</button></form>
                                     @endif
                                 @endif

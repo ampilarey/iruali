@@ -251,6 +251,8 @@ class StockController extends BusinessController
     {
         $this->settings();
         $row = StockMove::query()->findOrFail($move);
+        // Opening stock is booked against the owner's money: the owner's or a manager's to undo, as to enter
+        abort_if($row->kind === 'opening' && ! PeopleController::maySetOpenings(), 403);
 
         return $this->done(fn () => $stock->undoMove($row, $request->user()), __('Undone.'));
     }

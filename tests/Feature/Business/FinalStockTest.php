@@ -351,4 +351,31 @@ class FinalStockTest extends TestCase
         $this->assertSame(0, $this->books->balance('stock_change'));
         $this->assertBooksRight();
     }
+
+    // ---- final-5: undoing opening stock is the owner's or a manager's ----------------------------------
+
+    public function test_only_the_owner_or_a_manager_can_undo_opening_stock(): void
+    {
+        $ice = $this->item('Ice');
+        $this->stock->opening($ice, 1000000, 5000, today()); // 1,000 kg at 0.50
+        $opening = StockMove::query()->where('kind', 'opening')->firstOrFail();
+        $this->stock->adjust($ice, -1000, 'Spilt', today());
+        $adjust = StockMove::query()->where('kind', 'adjust')->firstOrFail();
+        BusinessContext::clear();
+
+        $storekeeper = $this->staffMember($this->shop, 'storekeeper');
+        $this->actingAs($storekeeper)->get(route('seller.business.items.show', $ice->id))->assertOk()
+            ->assertDontSee('data-undo-move="'.$opening->id.'"', false)->assertSee('data-undo-move="'.$adjust->id.'"', false);
+        $this->actingAs($storekeeper)->post(route('seller.business.items.undo', $opening->id))->assertForbidden();
+        $this->assertFalse(BusinessContext::for($this->shop, fn () => StockService::undone($opening)));
+        $this->actingAs($storekeeper)->post(route('seller.business.items.undo', $adjust->id))->assertSessionHasNoErrors();
+        $this->assertTrue(BusinessContext::for($this->shop, fn () => StockService::undone($adjust)), 'An adjustment is still the storekeeper\'s to undo');
+
+        $manager = $this->staffMember($this->shop, 'manager');
+        $this->actingAs($manager)->get(route('seller.business.items.show', $ice->id))->assertOk()->assertSee('data-undo-move="'.$opening->id.'"', false);
+        $this->actingAs($manager)->post(route('seller.business.items.undo', $opening->id))->assertSessionHasNoErrors();
+        $this->assertTrue(BusinessContext::for($this->shop, fn () => StockService::undone($opening)));
+        $this->assertSame(0, BusinessContext::for($this->shop, fn () => $this->books->balance('owner')));
+        $this->assertBooksRight();
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Business\Services;
 
 use App\Business\Jobs\SyncListingStock;
+use App\Business\Models\Entry;
 use App\Business\Models\Item;
 use App\Business\Models\ItemListing;
 use App\Business\Models\Location;
@@ -209,17 +210,65 @@ class StockLedger
         return 0;
     }
 
-    /** A value-only move (no quantity) after stock came back from below zero, and its book entry. */
+    /**
+     * A value-only move (no quantity) after stock came back from below zero, and its book entry. The move
+     * names the move that came in (its source); the entry names the 'revalue' move itself, so undoing the
+     * move that came in reverses its own entry and undoRevalue() this one, each with its own move.
+     */
     protected function revalue(StockMove $move, int $laari, ?User $by): void
     {
-        StockMove::query()->create([
+        $revalued = StockMove::query()->create([
             'item_id' => $move->item_id, 'location_id' => $move->location_id, 'date' => $move->date, 'kind' => 'revalue',
             'quantity' => '0.000', 'unit_cost' => '0.0000', 'value' => Num::toDecimal($laari, Num::MONEY), 'balance_after' => $move->balance_after,
             'reason' => __('Value corrected after stock below zero'), 'source_type' => 'stock_move', 'source_id' => $move->getKey(), 'created_by' => $by?->getKey() ?? auth()->id(),
         ]);
         $this->books->post($move->date, __('Value corrected after stock below zero'), $laari > 0
             ? [['account' => 'stock', 'debit' => $laari], ['account' => 'stock_change', 'credit' => $laari]]
-            : [['account' => 'stock_change', 'debit' => -$laari], ['account' => 'stock', 'credit' => -$laari]], 'stock_move', $move->getKey(), $by);
+            : [['account' => 'stock_change', 'debit' => -$laari], ['account' => 'stock', 'credit' => -$laari]], 'stock_move', $revalued->getKey(), $by);
+    }
+
+    /**
+     * Before stock that came in is taken back out (a void or an undo): when its move brought the item
+     * back from below zero, the value correction it made (its 'revalue' move) is undone first, by the
+     * opposite value-only move and its entry reversed. Taking the stock out then finds the value it came
+     * in at, so with nothing moved since the item is back exactly as it was. Nothing when the move made
+     * no correction, or it is undone already. Refused when so much has moved since that the stock left
+     * would be worth less than nothing (a correction that was a gain larger than all the stock is now).
+     */
+    public function undoRevalue(StockMove $move, ?User $by = null): void
+    {
+        $revalue = StockMove::query()->where('kind', 'revalue')->where('source_type', 'stock_move')->where('source_id', $move->getKey())->first();
+        if ($revalue === null) {
+            return;
+        }
+        DB::transaction(function () use ($move, $revalue, $by) {
+            $locked = Item::query()->whereKey($move->item_id)->lockForUpdate()->first();
+            $key = 'undo:move:'.$revalue->getKey();
+            if ($locked === null || StockMove::query()->where('key', $key)->exists()) {
+                return;
+            }
+            if ($this->books->isClosed($revalue->date)) {
+                throw new BooksException(__('The books are closed through :date: no stock can move on or before that day.', ['date' => (string) Setting::current()?->closed_through?->format('j M Y')]));
+            }
+            $laari = -Num::toInt((string) $revalue->value, Num::MONEY);
+            $totalValue = Num::toInt((string) $locked->stock_value, Num::MONEY) + $laari;
+            // The stock about to go out leaves some (or none) behind: that must not be worth less than nothing
+            if (Num::toInt((string) $locked->stock_qty, Num::QUANTITY) - Num::toInt((string) $move->quantity, Num::QUANTITY) >= 0 && $totalValue < 0) {
+                throw new BooksException(__('Too much of :item has come and gone since, so this cannot be undone. Count its stock instead.', ['item' => $locked->name]));
+            }
+            $here = StockLevel::query()->where('item_id', $locked->getKey())->where('location_id', $revalue->location_id)->lockForUpdate()->value('quantity');
+            // Only the value changes: the average stays until the stock goes out
+            $locked->forceFill(['stock_value' => Num::toDecimal($totalValue, Num::MONEY)])->save();
+            StockMove::query()->create([
+                'item_id' => $locked->getKey(), 'location_id' => $revalue->location_id, 'date' => $revalue->date, 'kind' => 'revalue',
+                'quantity' => '0.000', 'unit_cost' => '0.0000', 'value' => Num::toDecimal($laari, Num::MONEY), 'balance_after' => (string) ($here ?? '0.000'),
+                'reason' => __('Undone: :reason', ['reason' => __('Value corrected after stock below zero')]), 'source_type' => 'stock_move', 'source_id' => $revalue->getKey(),
+                'key' => $key, 'created_by' => $by?->getKey() ?? auth()->id(),
+            ]);
+            foreach (Entry::query()->where('source_type', 'stock_move')->where('source_id', $revalue->getKey())->whereNull('reversed_by_id')->whereNull('reverses_id')->get() as $entry) {
+                $this->books->reverse($entry, null, $by);
+            }
+        });
     }
 
     /** What a quantity costs at a unit cost: thousandths × ten-thousandths → laari. */

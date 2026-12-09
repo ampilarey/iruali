@@ -278,6 +278,7 @@ class DocService
                 }
                 $quantity = Num::toInt((string) $move->quantity, Num::QUANTITY);
                 $value = abs(Num::toInt((string) $move->value, Num::MONEY));
+                $this->ledger->undoRevalue($move, $by); // stock that came back from below zero: its value correction goes first
                 $back = $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:doc:'.$locked->getKey().':'.$line->getKey(), __('Voided :number', ['number' => $locked->number]), 'doc', $locked->getKey(), null, $by, $value);
                 $difference += $value - abs(Num::toInt((string) $back->value, Num::MONEY));
             }

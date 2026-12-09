@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\DB;
  * in one transaction. The cost of what went in (the value its stock moves took out, with their sign) is
  * spread over what came out by weight, or by a share set per output, to the laari (largest remainder);
  * waste carries no cost. "By weight" adds quantities, so it needs the outputs in one unit. The stock's
- * value does not change, so no book entry is needed. A void takes the outputs back out first, then puts
- * the inputs back, each at exactly the value it moved at.
+ * value does not change, so posting needs no book entry. A void takes the outputs back out first, then
+ * puts the inputs back, each at the value it moved at; an output partly sold since at a mixed average
+ * goes out at its share instead, and only then is the difference booked, as a stock gain or loss.
  */
 class ProcessingService
 {
@@ -83,7 +84,12 @@ class ProcessingService
         });
     }
 
-    /** Undo a batch: the outputs go back out first, then the inputs come back, each at exactly the value it moved at. */
+    /**
+     * Undo a batch: the outputs go back out first, then the inputs come back, each at the value it moved
+     * at. An output that cannot go out at that value without leaving its item with value but no stock, or
+     * worth less than nothing (some sold since at a mixed average), goes out at its share: the difference
+     * is a stock gain or loss, so the stock account still equals the stock moves.
+     */
     public function void(Batch $batch, ?User $by = null): void
     {
         DB::transaction(function () use ($batch, $by) {
@@ -95,6 +101,7 @@ class ProcessingService
                 throw new BooksException(__('The books are closed for that day: it cannot be undone.'));
             }
             $lines = $locked->lines()->reorder()->whereNotNull('stock_move_id')->orderByRaw("CASE WHEN direction = 'out' THEN 0 ELSE 1 END")->orderBy('id')->get();
+            $difference = 0; // laari the outputs went out at less (or more) than they came in at
             foreach ($lines as $line) {
                 $move = StockMove::query()->find($line->stock_move_id);
                 $item = Item::query()->find($line->item_id);
@@ -107,7 +114,16 @@ class ProcessingService
                 if ($exact < 0) {
                     throw new BooksException(__('This batch cannot be undone exactly. Correct the stock with a count instead.'));
                 }
-                $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:batch:'.$locked->getKey().':'.$line->getKey(), __('Batch #:id undone', ['id' => $locked->getKey()]), 'batch', $locked->getKey(), null, $by, $exact);
+                $this->ledger->undoRevalue($move, $by);
+                $back = $this->ledger->move($item, -$quantity, $move->kind, $locked->date, null, 'void:batch:'.$locked->getKey().':'.$line->getKey(), __('Batch #:id undone', ['id' => $locked->getKey()]), 'batch', $locked->getKey(), null, $by, $exact);
+                if ($quantity > 0) { // an output going back out; an input coming back always comes in at its value
+                    $difference += $exact + Num::toInt((string) $back->value, Num::MONEY);
+                }
+            }
+            if ($difference !== 0) {
+                $this->books->post($locked->date, __('Stock difference on undoing'), $difference > 0
+                    ? [['account' => 'stock', 'debit' => $difference], ['account' => 'stock_change', 'credit' => $difference]]
+                    : [['account' => 'stock_change', 'debit' => -$difference], ['account' => 'stock', 'credit' => -$difference]], 'batch', $locked->getKey(), $by);
             }
             $locked->forceFill(['status' => 'void', 'voided_at' => now()])->save();
         });

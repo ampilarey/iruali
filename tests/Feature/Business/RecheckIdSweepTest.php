@@ -145,9 +145,7 @@ class RecheckIdSweepTest extends TestCase
         }
         $this->assertGreaterThan(70, count($names));
         $this->assertSame([], $this->referencesToOtherShops(), 'the fixtures start clean');
-        foreach ([$this->a, $this->b, $this->c] as $shop) {
-            $this->assertSame([], BusinessContext::for($shop, fn () => app(BooksCheck::class)->problems()));
-        }
+        $this->assertBooksAddUp();
     }
 
     public function test_another_shop_gets_404_or_403_on_every_id_route_and_changes_nothing(): void
@@ -169,9 +167,7 @@ class RecheckIdSweepTest extends TestCase
         }
         $this->assertGreaterThan(80, $tried);
         $this->assertSame($before, $this->othersSnapshot());
-        foreach ([$this->a, $this->b, $this->c] as $shop) {
-            $this->assertSame([], BusinessContext::for($shop, fn () => app(BooksCheck::class)->problems()));
-        }
+        $this->assertBooksAddUp();
     }
 
     public function test_the_same_requests_as_the_shop_itself_find_each_record(): void
@@ -190,9 +186,7 @@ class RecheckIdSweepTest extends TestCase
                 }
             });
         }
-        foreach ([$this->a, $this->b, $this->c] as $shop) {
-            $this->assertSame([], BusinessContext::for($shop, fn () => app(BooksCheck::class)->problems()));
-        }
+        $this->assertBooksAddUp();
     }
 
     public function test_a_signed_link_with_its_id_changed_fails(): void
@@ -216,6 +210,7 @@ class RecheckIdSweepTest extends TestCase
             $tampered = route($name, array_merge($mine, ['shop' => $this->b->id]), true).'?'.$query;
             $this->assertSame(403, $this->inSavepoint(fn () => $this->call($this->method($route), $tampered, $this->body($name, $this->rb)))->getStatusCode(), "{$name} with the shop changed");
         }
+        $this->assertBooksAddUp();
     }
 
     public function test_ids_of_another_shop_in_a_form_are_refused_or_ignored_never_used(): void
@@ -243,6 +238,8 @@ class RecheckIdSweepTest extends TestCase
             }
         }
         $this->assertGreaterThan(30, $tried);
+        $this->assertSame($before, $this->othersSnapshot());
+        $this->assertBooksAddUp();
     }
 
     /**
@@ -269,6 +266,14 @@ class RecheckIdSweepTest extends TestCase
         }
 
         return $swaps;
+    }
+
+    /** The books check, in each shop's own context. */
+    protected function assertBooksAddUp(): void
+    {
+        foreach ([$this->a, $this->b, $this->c] as $shop) {
+            $this->assertSame([], BusinessContext::for($shop, fn () => app(BooksCheck::class)->problems()), $shop->shopName());
+        }
     }
 
     // ── The routes ──────────────────────────────────────────────────────────────────────────────────

@@ -113,13 +113,15 @@ class StockService
     /**
      * The opposite of a move at its exact value. Taking stock back out at what it came in at could
      * leave value with no stock, or stock worth less than nothing, when some has gone out since at
-     * another average: then it goes out at its share and the difference is a stock gain or loss.
+     * another average: then it goes out at its share and the difference is a stock gain or loss. A move
+     * that brought the item back from below zero has its value correction undone first (move and entry).
      */
     protected function reverse(StockMove $move, string $key, string $reason, ?User $by, bool $withEntries = true): void
     {
         $item = Item::query()->findOrFail($move->item_id);
         $quantity = Num::toInt((string) $move->quantity, Num::QUANTITY);
         $value = abs(Num::toInt((string) $move->value, Num::MONEY));
+        $this->ledger->undoRevalue($move, $by);
         $back = $this->ledger->move($item, -$quantity, $move->kind, $move->date, null, $key, $reason, 'stock_move', $move->getKey(), \App\Business\Models\Location::query()->find($move->location_id), $by, $value);
         if ($withEntries) {
             foreach (Entry::query()->where('source_type', 'stock_move')->where('source_id', $move->getKey())->whereNull('reversed_by_id')->whereNull('reverses_id')->get() as $entry) {

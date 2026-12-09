@@ -213,6 +213,8 @@ class TripService
     /**
      * Remove a wrong line while the trip is open: taken into stock, the stock goes back out at what it
      * came in at and the trip income is reversed; sold, its invoice is voided. The line is kept, marked.
+     * Fish sold since at a mixed average can leave too little value for that: the stock goes out at its
+     * share and the difference is a stock gain or loss (also for a line priced at nothing).
      */
     public function voidOutput(Trip $trip, TripOutput $output, ?User $by = null): void
     {
@@ -235,7 +237,15 @@ class TripService
                     if ($this->books->isClosed($move->date)) {
                         throw new BooksException(__('The books are closed for that day: it cannot be removed.'));
                     }
-                    $this->ledger->move($item, -Num::toInt((string) $move->quantity, Num::QUANTITY), 'trip', $move->date, null, 'void:trip:'.$locked->getKey(), $reason, 'trip', $trip->getKey(), null, $by, Num::toInt((string) $move->value, Num::MONEY));
+                    $value = Num::toInt((string) $move->value, Num::MONEY);
+                    $this->ledger->undoRevalue($move, $by);
+                    $back = $this->ledger->move($item, -Num::toInt((string) $move->quantity, Num::QUANTITY), 'trip', $move->date, null, 'void:trip:'.$locked->getKey(), $reason, 'trip', $trip->getKey(), null, $by, $value);
+                    $difference = $value + Num::toInt((string) $back->value, Num::MONEY);
+                    if ($difference !== 0) {
+                        $this->books->post($move->date, __('Stock difference on undoing'), $difference > 0
+                            ? [['account' => 'stock', 'debit' => $difference], ['account' => 'stock_change', 'credit' => $difference]]
+                            : [['account' => 'stock_change', 'debit' => -$difference], ['account' => 'stock', 'credit' => -$difference]], 'trip', $trip->getKey(), $by);
+                    }
                 }
                 if ($locked->entry_id !== null && ($entry = Entry::query()->find($locked->entry_id)) !== null) {
                     $this->books->reverse($entry, $reason, $by);

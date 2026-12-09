@@ -128,7 +128,7 @@ class MoneyController extends BusinessController
             // Left owed, an expense is a purchase from the person, paid under Buying: offered only with it
             'canOwe' => BusinessAccess::on($this->shop(), 'buying'),
             'accounts' => $this->moneyAccounts(),
-            'people' => Party::query()->active()->orderBy('name')->get(),
+            'people' => Party::query()->active()->pickable()->orderBy('name')->get(),
             'gst' => DocService::gstBasis(),
         ]);
     }
@@ -149,7 +149,7 @@ class MoneyController extends BusinessController
         // Each id must be one of the shop's: another shop's is refused, never quietly dropped (unpaid, or nobody's)
         $category = Account::query()->where('type', 'expense')->findOrFail($data['account_id']);
         $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->findOrFail($data['paid_from_id']) : null;
-        $party = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
+        $party = ! empty($data['party_id']) ? Party::query()->pickable()->findOrFail($data['party_id']) : null;
         if ($paidFrom === null && ! BusinessAccess::on($this->shop(), 'buying')) {
             return back()->withInput()->withErrors(['expense' => __('Pick the cash or bank account it was paid from.')]);
         }

@@ -27,12 +27,16 @@ use App\Models\Role;
 use App\Models\SellerOrder;
 use App\Models\SellerPayout;
 use App\Models\ShopTaxProfile;
+use App\Models\TelegramFlow;
+use App\Models\TelegramLink;
 use App\Models\User;
 use App\Services\OrderService;
 use App\Services\PayoutService;
 use App\Services\ReturnService;
+use App\Services\Telegram\TelegramInbox;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -43,6 +47,7 @@ use Tests\TestCase;
  *    books, on the first open day, so the listing never offers again what was sold;
  *  - final-11: a payout's bank figure is what the payout paid: iruali's fees and the refunds taken
  *    from it are booked, and "owed by iruali" clears;
+ *  - final-15: iruali's payouts clear what it owes, so no payment from (or to) iruali is entered by hand.
  *
  * Catch N Go: 10.001 kg of reef fish at 40.00 a kg, sold online in 2 kg packs at 120.00 (5 packs fit),
  * 10% commission.
@@ -396,5 +401,69 @@ class FinalOnlineSalesTest extends TestCase
         $this->assertSame(1200 + 2000, $this->balanceOf('expense.iruali'));
         $this->assertSame(0, $this->iruailOwes());
         $this->booksAreRight();
+    }
+
+    // ---- final-15: no payment from iruali by hand ----------------------------------------------------
+
+    public function test_who_owes_me_offers_no_payment_for_iruali_and_one_entered_by_hand_is_refused(): void
+    {
+        $this->pay($this->order(2));
+        $iruali = $this->iruali();
+        $this->assertNotNull($iruali);
+        $cash = BusinessContext::for($this->shop, fn () => app(Books::class)->account('cash'));
+        $receive = route('seller.business.customer-payments.create', ['party' => $iruali->id]);
+
+        $this->actingAs($this->shop)->get(route('seller.business.owed'))->assertOk()
+            ->assertSee('iruali (online sales)')
+            ->assertDontSee($receive, false)
+            ->assertSee('MVR 216.00 owed by iruali until your payout');
+        $this->actingAs($this->shop)->get($receive)->assertNotFound();
+        $this->actingAs($this->shop)->from(route('seller.business.owed'))->post(route('seller.business.customer-payments.store'), [
+            'party_id' => $iruali->id, 'amount' => '1000.00', 'date' => today()->toDateString(), 'account_id' => $cash->id, 'method' => 'cash',
+        ])->assertSessionHasErrors('amount');
+        // Nor paid as a supplier
+        $this->actingAs($this->shop)->get(route('seller.business.supplier-payments.create', ['party' => $iruali->id]))->assertNotFound();
+        $this->actingAs($this->shop)->from(route('seller.business.purchases.index'))->post(route('seller.business.supplier-payments.store'), [
+            'party_id' => $iruali->id, 'amount' => '10.00', 'date' => today()->toDateString(), 'account_id' => $cash->id, 'method' => 'cash',
+        ])->assertSessionHasErrors('amount');
+        $this->assertSame(0, BusinessContext::for($this->shop, fn () => Payment::query()->count()));
+
+        // Not a customer to pick for an invoice either
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.create'))->assertOk()->assertDontSee('iruali (online sales)');
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.create', ['party' => $iruali->id]))->assertOk()->assertDontSee('iruali (online sales)');
+        $this->actingAs($this->shop)->post(route('seller.business.invoices.store'), [
+            'party_id' => $iruali->id, 'date' => today()->toDateString(), 'lines' => [['description' => 'Fish', 'quantity' => '1', 'unit_price' => '10']],
+        ])->assertNotFound();
+        $this->assertSame(1, BusinessContext::for($this->shop, fn () => Doc::query()->count()), 'only the online sale');
+
+        $this->assertSame(21600, $this->iruailOwes());
+        $this->booksAreRight();
+    }
+
+    public function test_telegram_never_offers_iruali_to_get_paid_from_or_sell_to(): void
+    {
+        config(['sms.driver' => 'log', 'services.telegram.bot_token' => '123:abc']);
+        Http::fake(fn () => Http::response(['ok' => true, 'result' => ['message_id' => 1]]));
+        $link = new TelegramLink;
+        $link->forceFill(['user_id' => $this->shop->id, 'shop_id' => $this->shop->id, 'scope' => TelegramLink::SHOP_OWNER, 'chat_id' => '500', 'chat_type' => 'private', 'active' => true])->save();
+        $this->pay($this->order(2));
+        $iruali = $this->iruali();
+        $this->assertNotNull($iruali);
+        $update = 1;
+        $says = fn (string $text) => app(TelegramInbox::class)->receive(['update_id' => $update++, 'message' => ['text' => $text, 'chat' => ['id' => 500, 'type' => 'private'], 'from' => ['id' => 500]]]);
+        $offered = fn () => Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage'))->contains(fn ($pair) => preg_match('/bf:p'.$iruali->id.'\b/', (string) $pair[0]->body()) === 1);
+
+        foreach (['💰 Got paid', '➕ Sold'] as $flow) {
+            $says($flow);
+            $this->assertTrue(Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage'))->isNotEmpty());
+            $this->assertFalse($offered(), $flow.': iruali is not a button');
+            // Typed or pressed all the same: not taken
+            $says('iruali');
+            app(TelegramInbox::class)->receive(['update_id' => $update++, 'callback_query' => ['id' => 'cb'.$update, 'from' => ['id' => 500], 'data' => 'bf:p'.$iruali->id, 'message' => ['message_id' => 77, 'chat' => ['id' => 500]]]]);
+            $this->assertFalse($offered(), $flow.': iruali is not offered for the words typed');
+            $this->assertNotSame($iruali->id, (int) (TelegramFlow::query()->latest('id')->first()?->data['party'] ?? 0), $flow);
+            $says('/cancel');
+        }
+        $this->assertSame(0, BusinessContext::for($this->shop, fn () => Payment::query()->count()));
     }
 }

@@ -52,6 +52,24 @@ class Party extends BusinessModel
         return $query->where('archived', false);
     }
 
+    /**
+     * People the shop picks for its own invoices, bills and payments: everyone but "iruali (online
+     * sales)", whose sales follow the marketplace and whose payouts clear what it owes.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePickable(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('system_key')->orWhere('system_key', '!=', self::ONLINE_SALES));
+    }
+
+    /** "iruali (online sales)": nothing is entered for it by hand. */
+    public function isOnlineSales(): bool
+    {
+        return $this->system_key === self::ONLINE_SALES;
+    }
+
     /** "Supplier, customer" */
     public function roles(): string
     {

@@ -114,6 +114,7 @@ class HelpGuide
                 ],
                 'notes' => [
                     __('Online sales: when an order for a listing linked to an item is paid, it shows here as an online sale that cannot be edited. The customer is "iruali (online sales)"; iruali\'s commission is an expense, and the rest is owed by iruali until your payout.'),
+                    __('The payout clears it by itself: iruali\'s fees taken from it are an expense, a refund taken from it comes off your sales, and the bank gets what the payout paid. A payment from iruali is never entered by hand.'),
                     __('A customer over their credit limit needs the owner\'s or a manager\'s yes.'),
                 ],
             ],

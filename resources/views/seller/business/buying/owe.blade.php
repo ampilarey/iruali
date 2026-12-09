@@ -30,7 +30,7 @@
                             <span class="block text-xs {{ $row['late'] > 0 ? 'text-red-700' : 'text-gray-500' }}">{{ $row['late'] > 0 ? trans_choice('Oldest bill :count day late|Oldest bill :count days late', $row['late'], ['count' => $row['late']]) : ($row['open'] > 0 ? trans_choice(':count bill not paid|:count bills not paid', $row['open'], ['count' => $row['open']]) : __('From the opening balance')) }}</span>
                         </a>
                         <span class="flex items-center gap-3"><span class="font-semibold text-gray-900">{{ $money($row['owed']) }}</span>
-                            <a href="{{ route('seller.business.supplier-payments.create', ['party' => $row['party']->id]) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Pay') }}</a></span>
+                            @if(\App\Support\CurrentShop::can('seller.business.supplier-payments.create'))<a href="{{ route('seller.business.supplier-payments.create', ['party' => $row['party']->id]) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Pay') }}</a>@endif</span>
                     </li>
                 @empty
                     <li class="px-4 py-6 text-sm text-gray-600 sm:px-6">{{ __('You owe no supplier anything.') }}</li>

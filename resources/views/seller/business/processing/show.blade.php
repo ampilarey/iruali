@@ -33,7 +33,7 @@
                 </tbody>
             </table>
         </section>
-        @if($batch->status === 'posted')
+        @if($batch->status === 'posted' && \App\Support\CurrentShop::can('seller.business.batches.void'))
             <form method="POST" action="{{ route('seller.business.batches.void', $batch) }}">@csrf
                 <button type="submit" class="min-h-11 rounded-lg border border-red-300 bg-white px-4 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this batch? What came out goes back out and what went in comes back.')))">{{ __('Undo this batch') }}</button>
             </form>

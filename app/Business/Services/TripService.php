@@ -135,6 +135,11 @@ class TripService
      */
     public function expense(Trip $trip, Account $category, int $amount, CarbonInterface|string $date, ?Account $paidFrom, ?Party $party = null, ?string $note = null, ?User $by = null): Expense
     {
+        // Not paid from an account, it would be owed to the person: a purchase, paid only under Buying (as on the Money page)
+        if ($paidFrom === null && ! BusinessAccess::on(User::query()->find(BusinessContext::requireShopId()), 'buying')) {
+            throw new BooksException(__('Pick the cash or bank account it was paid from.'));
+        }
+
         return DB::transaction(function () use ($trip, $category, $amount, $date, $paidFrom, $party, $note, $by) {
             $this->mustBeOpen($trip);
 

@@ -42,8 +42,8 @@
                         </span>
                         <span class="flex items-center gap-2">
                             @if($expense->receipt_path)<a href="{{ route('seller.business.expenses.receipt', $expense) }}" target="_blank" class="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary-700">{{ __('Receipt') }}</a>@endif
-                            {{-- A trip's expense is undone only while the trip is open (its settlement is fixed) --}}
-                            @if(! $expense->voided_at && ($expense->trip_id === null || $expense->trip?->isOpen()))
+                            {{-- A trip's expense is undone only while the trip is open (its settlement is fixed), by someone who may change trips --}}
+                            @if(! $expense->voided_at && ($expense->trip_id === null || ($canUndoTrip && $expense->trip?->isOpen())))
                                 <form method="POST" action="{{ route('seller.business.expenses.void', $expense) }}">@csrf<button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700">{{ __('Undo') }}</button></form>
                             @endif
                         </span>

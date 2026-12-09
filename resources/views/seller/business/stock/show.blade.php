@@ -10,6 +10,8 @@
     $field = 'mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm';
     $mayOpen = \App\Business\Http\Controllers\PeopleController::maySetOpenings();
     $kinds = ['opening' => __('Opening stock'), 'receipt' => __('Bought'), 'issue' => __('Sold'), 'adjust' => __('Adjusted'), 'waste' => __('Waste'), 'count' => __('Stock count'), 'process_in' => __('Made'), 'process_out' => __('Used'), 'trip' => __('From a :trip', ['trip' => mb_strtolower(__(\App\Business\Models\Setting::current()?->word('trip') ?? 'Trip'))]), 'revalue' => __('Value corrected')];
+    // Only what the signed-in person's role may do (an accountant sees stock read-only)
+    $can = fn (string $route) => \App\Support\CurrentShop::can('seller.business.'.$route);
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => $item->label()])
@@ -24,10 +26,12 @@
                 <div class="rounded-lg bg-gray-50 p-3"><dt class="text-xs text-gray-500">{{ __('Value') }}</dt><dd class="text-lg font-bold text-gray-900">{{ $money($item->stock_value) }}</dd></div>
                 <div class="rounded-lg bg-gray-50 p-3"><dt class="text-xs text-gray-500">{{ __('Average cost') }}</dt><dd class="text-lg font-bold text-gray-900">{{ \App\Support\Money::format((float) $item->avg_cost) }}</dd><dd class="text-xs text-gray-500">{{ __('per :unit', ['unit' => $item->unit]) }}</dd></div>
             </dl>
-            <div class="mt-3 flex flex-wrap gap-2">
-                <a href="{{ route('seller.business.items.edit', $item) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>
-                <form method="POST" action="{{ route('seller.business.items.archive', $item) }}">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700" data-archive>{{ $item->archived ? __('Put back on the list') : __('Archive (no longer used)') }}</button></form>
-            </div>
+            @if($can('items.edit') || $can('items.archive'))
+                <div class="mt-3 flex flex-wrap gap-2">
+                    @if($can('items.edit'))<a href="{{ route('seller.business.items.edit', $item) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Edit') }}</a>@endif
+                    @if($can('items.archive'))<form method="POST" action="{{ route('seller.business.items.archive', $item) }}">@csrf<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700" data-archive>{{ $item->archived ? __('Put back on the list') : __('Archive (no longer used)') }}</button></form>@endif
+                </div>
+            @endif
         </section>
 
         @if($item->tracks_stock)
@@ -43,6 +47,7 @@
                 </form>
             @endif
 
+            @if($can('items.adjust'))
             <form method="POST" action="{{ route('seller.business.items.adjust', $item) }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-2 sm:p-6" data-adjust-stock>
                 @csrf
                 <h2 class="text-base font-semibold text-gray-900 sm:col-span-2">{{ __('Change the stock') }}</h2>
@@ -58,6 +63,7 @@
                 <div><label for="a-date" class="block text-sm font-medium text-gray-700">{{ __('Date') }}</label><input id="a-date" name="date" type="date" required value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" class="{{ $field }}"></div>
                 <div class="sm:col-span-2"><button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save') }}</button></div>
             </form>
+            @endif
         @endif
 
         @if($item->tracks_stock)
@@ -71,11 +77,11 @@
                     @foreach($listings as $listing)
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-listing="{{ $listing->id }}">
                             <span>{{ $listing->product?->getTranslation('name', 'en') }}@if($listing->variant) · {{ $listing->variant->displayName() }}@endif <span class="text-xs text-gray-500">{{ __(':units :unit each', ['units' => $qty($listing->units), 'unit' => $item->unit]) }} · {{ __(':count shown', ['count' => \App\Business\Jobs\SyncListingStock::fits($listing->setRelation('item', $item))]) }}</span></span>
-                            <form method="POST" action="{{ route('seller.business.items.listings.destroy', [$item, $listing]) }}">@csrf<button type="submit" class="min-h-11 px-2 font-semibold text-red-700">{{ __('Unlink') }}</button></form>
+                            @if($can('items.listings.destroy'))<form method="POST" action="{{ route('seller.business.items.listings.destroy', [$item, $listing]) }}">@csrf<button type="submit" class="min-h-11 px-2 font-semibold text-red-700">{{ __('Unlink') }}</button></form>@endif
                         </li>
                     @endforeach
                 </ul>
-                @if($products->isNotEmpty())
+                @if($products->isNotEmpty() && $can('items.listings.store'))
                     <form method="POST" action="{{ route('seller.business.items.listings.store', $item) }}" class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">@csrf
                         <div class="sm:col-span-2"><label for="listing" class="block text-xs text-gray-600">{{ __('Listing') }}</label>
                             <select id="listing" name="listing" class="{{ $field }}">
@@ -115,7 +121,7 @@
                                 @if(in_array($move->kind, \App\Business\Services\StockService::UNDOABLE, true) && ! str_starts_with((string) $move->key, 'undo:'))
                                     @if(in_array($move->id, $undone, true))
                                         <span class="block text-xs text-gray-500">{{ __('Undone') }}</span>
-                                    @elseif($move->kind !== 'opening' || $mayOpen){{-- opening stock: the owner's or a manager's to undo --}}
+                                    @elseif($can('items.undo') && ($move->kind !== 'opening' || $mayOpen)){{-- opening stock: the owner's or a manager's to undo --}}
                                         <form method="POST" action="{{ route('seller.business.items.undo', $move->id) }}" class="inline" data-undo-move="{{ $move->id }}">@csrf<button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this? The stock and the books go back.')))">{{ __('Undo') }}</button></form>
                                     @endif
                                 @endif

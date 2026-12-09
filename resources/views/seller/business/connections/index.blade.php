@@ -54,7 +54,7 @@
                             </div>
                         @endif
                         <span hidden data-differs-rest="{{ $differs['rest'] }}"></span>
-                        @if($row['link']->status === 'linked')
+                        @if($row['link']->status === 'linked' && \App\Support\CurrentShop::can('seller.business.connections.end'))
                             <form method="POST" action="{{ route('seller.business.connections.end', $row['link']) }}">@csrf<button type="submit" class="min-h-11 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('End this connection? Both of you keep your own records.')))">{{ __('End the connection') }}</button></form>
                         @endif
                     </li>
@@ -63,7 +63,7 @@
                 @endforelse
             </ul>
         </section>
-        @if($people->isNotEmpty())
+        @if($people->isNotEmpty() && \App\Support\CurrentShop::can('seller.business.connections.invite'))
             <form method="POST" action="{{ route('seller.business.connections.invite') }}" class="flex flex-wrap items-end gap-2 rounded-lg bg-white p-4 shadow sm:p-6" data-invite-form>@csrf
                 <div class="min-w-0 flex-1"><label for="party_id" class="block text-sm font-medium text-gray-700">{{ __('Invite') }}</label>
                     <select id="party_id" name="party_id" class="mt-1 block w-full min-h-11 rounded-lg border border-gray-300 px-3 text-sm">@foreach($people as $person)<option value="{{ $person->id }}">{{ $person->name }}</option>@endforeach</select></div>

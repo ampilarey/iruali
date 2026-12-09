@@ -7,6 +7,8 @@
 @php
     $money = fn ($v) => \App\Support\Money::format(\App\Business\Support\Num::toInt((string) $v, 2) / 100);
     $qty = fn ($v) => \App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $v, 3), 3);
+    // Only what the signed-in person's role may do (an accountant sees invoices read-only)
+    $can = fn (string $route) => \App\Support\CurrentShop::can('seller.business.'.$route);
 @endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => $doc->isOnline() ? __('Online sale :number', ['number' => $doc->number]) : __('Invoice :number', ['number' => $doc->number])])
@@ -25,7 +27,9 @@
                 @php $onlineOrder = $doc->sellerOrder?->order; @endphp
                 <div class="mt-2 space-y-1 text-sm text-gray-700" data-online-sale>
                     <p><span class="me-1 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">{{ __('Online') }}</span>{{ __('Customer: :name', ['name' => $onlineOrder?->customerName() ?? '—']) }}</p>
-                    @if($onlineOrder)<p><a class="inline-flex min-h-11 items-center text-primary-700 underline" href="{{ route('seller.orders.show', $onlineOrder) }}">{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</a></p>@endif
+                    {{-- The order page only for a role that may open orders (not the sales role or the accountant) --}}
+                    @if($onlineOrder && \App\Support\CurrentShop::can('seller.orders.show'))<p><a class="inline-flex min-h-11 items-center text-primary-700 underline" href="{{ route('seller.orders.show', $onlineOrder) }}">{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</a></p>
+                    @elseif($onlineOrder)<p data-online-order>{{ __('Order :number', ['number' => $onlineOrder->order_number]) }}</p>@endif
                     <p class="text-gray-600">{{ __('A sale on iruali: it follows its order (a cancel or a return changes it by itself). iruali owes you the money until your payout.') }}</p>
                 </div>
             @endif
@@ -73,7 +77,7 @@
                     @foreach($doc->payments as $share)
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                             <span>{{ $share->payment?->date->format('j M Y') }} · {{ $money($share->amount) }}@if($share->payment && $share->payment->amountLaari() !== \App\Business\Support\Num::toInt((string) $share->amount, 2)) <span class="text-xs text-gray-500">({{ __('of :amount', ['amount' => $money($share->payment->amount)]) }})</span>@endif</span>
-                            @if($share->payment && ! $share->payment->voided_at && ! $doc->isOnline())
+                            @if($share->payment && ! $share->payment->voided_at && ! $doc->isOnline() && $can('customer-payments.void'))
                                 <form method="POST" action="{{ route('seller.business.customer-payments.void', $share->payment_id) }}">@csrf
                                     <button type="submit" class="min-h-11 px-2 text-sm font-semibold text-red-700" onclick="return confirm(@js(__('Undo this payment?')))">{{ __('Undo') }}</button>
                                 </form>
@@ -89,14 +93,14 @@
             @if($shareUrl)
                 <button type="button" data-copy="{{ $shareUrl }}" class="min-h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">{{ __('Copy the link for the customer') }}</button>
             @endif
-            @if($doc->status === 'posted' && $doc->party_id && $doc->openLaari() > 0 && ! $doc->isOnline())
+            @if($doc->status === 'posted' && $doc->party_id && $doc->openLaari() > 0 && ! $doc->isOnline() && $can('customer-payments.create'))
                 <a href="{{ route('seller.business.customer-payments.create', ['party' => $doc->party_id]) }}" class="inline-flex min-h-11 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Record a payment') }}</a>
             @endif
             @if($whatsApp)
                 <a href="{{ $whatsApp }}" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700">{{ __('Remind on WhatsApp') }}</a>
             @endif
         </div>
-        @if($doc->status === 'posted' && ! $doc->isOnline())
+        @if($doc->status === 'posted' && ! $doc->isOnline() && $can('invoices.void'))
             <details class="rounded-lg bg-white p-4 shadow sm:p-6">
                 <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-red-700">{{ __('Void this invoice') }}</summary>
                 <form method="POST" action="{{ route('seller.business.invoices.void', $doc) }}" class="mt-2 space-y-2" data-void>

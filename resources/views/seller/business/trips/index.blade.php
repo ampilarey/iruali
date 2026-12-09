@@ -8,6 +8,9 @@
     $lead = __($settings->word('lead'));
     $member = __($settings->word('member'));
     $assetKind = ['fishing' => 'boat', 'farming' => 'field'][$settings->kind] ?? 'other';
+    // Only what the signed-in person's role may do (an accountant sees trips read-only)
+    $canStart = \App\Support\CurrentShop::can('seller.business.trips.store');
+    $canAddAsset = \App\Support\CurrentShop::can('seller.business.assets.store');
 @endphp
 @section('title', $trips_)
 
@@ -18,7 +21,7 @@
         @include('seller.business._nav')
         @if($errors->any())<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</p>@endif
 
-        @if($assets->isNotEmpty())
+        @if($assets->isNotEmpty() && $canStart)
             <form method="POST" action="{{ route('seller.business.trips.store') }}" class="grid grid-cols-1 gap-3 rounded-lg bg-white p-4 shadow sm:grid-cols-2 sm:p-6" data-trip-form>
                 @csrf
                 <h2 class="text-base font-semibold text-gray-900 sm:col-span-2">{{ __('New :trip', ['trip' => mb_strtolower(__($settings->word('trip')))]) }}</h2>
@@ -61,12 +64,13 @@
                         <span class="shrink-0 text-sm {{ $trip->status === 'settled' ? ((float) $trip->profit < 0 ? 'text-red-700' : 'text-green-700') : 'text-amber-800' }}">{{ match ($trip->status) { 'settled' => \App\Support\Money::format((float) $trip->profit), 'void' => __('Voided'), default => __('Open') } }}</span>
                     </a></li>
                 @empty
-                    <li class="px-4 py-6 text-sm text-gray-600 sm:px-6">{{ $assets->isEmpty() ? __('Add your :asset first, below.', ['asset' => mb_strtolower(__($settings->word('asset')))]) : __('Nothing yet.') }}</li>
+                    <li class="px-4 py-6 text-sm text-gray-600 sm:px-6">{{ $assets->isEmpty() && $canAddAsset ? __('Add your :asset first, below.', ['asset' => mb_strtolower(__($settings->word('asset')))]) : __('Nothing yet.') }}</li>
                 @endforelse
             </ul>
         </section>
         {{ $trips->links() }}
 
+        @if($canAddAsset)
         <details class="rounded-lg bg-white p-4 shadow sm:p-6" @if($assets->isEmpty()) open @endif>
             <summary class="min-h-11 cursor-pointer py-2 text-base font-semibold text-gray-900">{{ __('Add a :asset', ['asset' => mb_strtolower(__($settings->word('asset')))]) }}</summary>
             <form method="POST" action="{{ route('seller.business.assets.store') }}" class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-asset-form>
@@ -81,6 +85,7 @@
                 <div class="sm:col-span-2"><button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700">{{ __('Save') }}</button></div>
             </form>
         </details>
+        @endif
     </div>
 </div>
 @endsection

@@ -4,7 +4,11 @@
 @section('title', __('Who owes me'))
 
 @section('content')
-@php $money = fn (int $laari) => \App\Support\Money::format($laari / 100); @endphp
+@php
+    $money = fn (int $laari) => \App\Support\Money::format($laari / 100);
+    // Only what the signed-in person's role may do (an accountant sees who owes read-only)
+    $can = fn (string $route) => \App\Support\CurrentShop::can('seller.business.'.$route);
+@endphp
 <div class="min-h-screen bg-gray-100 pb-12">
     @include('seller.partials.header', ['title' => __('Who owes me')])
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
@@ -28,14 +32,16 @@
                         @if($row['party']->isOnlineSales())
                             <p class="text-xs text-gray-500" data-owed-by-iruali>{{ __(':amount owed by iruali until your payout', ['amount' => $money($row['owed'])]) }}</p>
                         @else
-                        <div class="flex flex-wrap gap-2">
-                            <a href="{{ route('seller.business.customer-payments.create', ['party' => $row['party']->id]) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Record a payment') }}</a>
-                            @if($row['late'] > 0 && $row['party']->phone)
-                                <form method="POST" action="{{ route('seller.business.owed.remind', $row['party']) }}">@csrf
-                                    <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Remind by SMS') }}</button>
-                                </form>
-                            @endif
-                        </div>
+                        @if($can('customer-payments.create') || $can('owed.remind'))
+                            <div class="flex flex-wrap gap-2">
+                                @if($can('customer-payments.create'))<a href="{{ route('seller.business.customer-payments.create', ['party' => $row['party']->id]) }}" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Record a payment') }}</a>@endif
+                                @if($row['late'] > 0 && $row['party']->phone && $can('owed.remind'))
+                                    <form method="POST" action="{{ route('seller.business.owed.remind', $row['party']) }}">@csrf
+                                        <button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-3 text-sm font-semibold text-gray-700">{{ __('Remind by SMS') }}</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
                         @endif
                     </li>
                 @empty
@@ -43,15 +49,17 @@
                 @endforelse
             </ul>
         </section>
-        <form method="POST" action="{{ route('seller.business.owed.auto') }}" class="rounded-lg bg-white p-4 shadow sm:p-6" data-auto-remind>
-            @csrf
-            <label class="flex min-h-11 items-start gap-3 text-sm text-gray-700">
-                <input type="hidden" name="auto_remind" value="0">
-                <input type="checkbox" name="auto_remind" value="1" @checked($settings->auto_remind) class="mt-0.5 h-5 w-5 rounded border-gray-300">
-                <span>{{ __('Remind customers by SMS when an invoice is overdue, at most once a week each.') }}</span>
-            </label>
-            <button type="submit" class="mt-2 min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save') }}</button>
-        </form>
+        @if($can('owed.auto'))
+            <form method="POST" action="{{ route('seller.business.owed.auto') }}" class="rounded-lg bg-white p-4 shadow sm:p-6" data-auto-remind>
+                @csrf
+                <label class="flex min-h-11 items-start gap-3 text-sm text-gray-700">
+                    <input type="hidden" name="auto_remind" value="0">
+                    <input type="checkbox" name="auto_remind" value="1" @checked($settings->auto_remind) class="mt-0.5 h-5 w-5 rounded border-gray-300">
+                    <span>{{ __('Remind customers by SMS when an invoice is overdue, at most once a week each.') }}</span>
+                </label>
+                <button type="submit" class="mt-2 min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save') }}</button>
+            </form>
+        @endif
     </div>
 </div>
 @endsection

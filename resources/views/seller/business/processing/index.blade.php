@@ -10,6 +10,7 @@
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
         @if($errors->any())<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first() }}</p>@endif
+        @if(\App\Support\CurrentShop::can('seller.business.batches.store'))
         <form method="POST" action="{{ route('seller.business.batches.store') }}" class="space-y-4 rounded-lg bg-white p-4 shadow sm:p-6" data-batch-form>
             @csrf
             <h2 class="text-base font-semibold text-gray-900">{{ __('New batch') }}</h2>
@@ -39,6 +40,7 @@
             <div><label for="note" class="block text-sm font-medium text-gray-700">{{ __('Note (optional)') }}</label><input id="note" name="note" maxlength="300" class="{{ $field }}"></div>
             <button type="submit" class="min-h-11 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">{{ __('Save the batch') }}</button>
         </form>
+        @endif
         <section class="rounded-lg bg-white shadow">
             <ul class="divide-y divide-gray-100">
                 @forelse($batches as $batch)

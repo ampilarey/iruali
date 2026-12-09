@@ -6,8 +6,8 @@
 @section('content')
 <div class="mx-auto max-w-xl px-4 py-6 sm:px-6">
     <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-account-link-page>
-        @if($party->user_id !== null && (int) $party->user_id !== (int) auth()->id())
-            {{-- Used already by another account: it never moves the person, and shows nothing about them --}}
+        @if(($party->user_id !== null && (int) $party->user_id !== (int) auth()->id()) || ($party->user_id === null && $stale))
+            {{-- Used already by another account (it never moves the person), or sent before the shop unlinked them: shows nothing about them --}}
             <p class="text-sm text-amber-800" data-link-used>{{ __('This link no longer works') }}</p>
         @else
             <h1 class="text-lg font-semibold text-gray-900">{{ __(':shop keeps you in its records as :name', ['shop' => $shop->shopName(), 'name' => $party->name]) }}</h1>

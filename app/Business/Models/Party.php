@@ -27,6 +27,8 @@ class Party extends BusinessModel
         'terms_days' => 'integer',
         'credit_limit' => 'decimal:2',
         'reminded_at' => 'datetime',
+        'account_version' => 'integer',
+        'account_changed_at' => 'datetime',
     ];
 
     /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo<\App\Models\User, $this> the person's own iruali account, when linked */

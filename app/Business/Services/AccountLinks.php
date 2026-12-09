@@ -23,7 +23,9 @@ class AccountLinks
     /**
      * The link the shop sends the person (14 days); they open it signed in to their own account. It
      * works once: when someone has accepted it, the person is linked and the link is dead. A person
-     * already linked gets no new link until the shop unlinks them.
+     * already linked gets no new link until the shop unlinks them. The link carries the person's
+     * account_version (counted up each time their account is linked or taken off), so a link sent before
+     * an unlink does not work after it.
      */
     public function inviteUrl(Party $party): string
     {
@@ -31,10 +33,16 @@ class AccountLinks
             throw new BooksException(__(':name is already linked to an iruali account. Unlink them first to send a new link.', ['name' => $party->name]));
         }
 
-        return URL::temporarySignedRoute('business.account.link', now()->addDays(14), ['shop' => BusinessContext::requireShopId(), 'party' => $party->getKey()]);
+        return URL::temporarySignedRoute('business.account.link', now()->addDays(14), ['shop' => BusinessContext::requireShopId(), 'party' => $party->getKey(), 'v' => (int) $party->account_version]);
     }
 
-    public function link(User $user, Party $party): void
+    /** Whether a link made at this account_version (its signed "v"; none on links made before it was kept) is still the person's current one. */
+    public static function current(Party $party, mixed $version): bool
+    {
+        return (int) (is_numeric($version) ? $version : 0) === (int) $party->account_version;
+    }
+
+    public function link(User $user, Party $party, mixed $version = 0): void
     {
         $shop = User::query()->findOrFail(BusinessContext::requireShopId());
         if ((int) $user->getKey() === (int) $shop->getKey()) {
@@ -43,7 +51,7 @@ class AccountLinks
         if (! BusinessAccess::on($shop, 'people')) {
             throw new BooksException(__('This shop cannot link accounts just now.'));
         }
-        DB::transaction(function () use ($user, $party) {
+        DB::transaction(function () use ($user, $party, $version) {
             $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
             if ($locked->user_id !== null) {
                 // Used already: never moved to another account
@@ -53,15 +61,27 @@ class AccountLinks
 
                 return;
             }
-            Party::query()->where('user_id', $user->getKey())->whereKeyNot($locked->getKey())->update(['user_id' => null]);
-            $locked->forceFill(['user_id' => $user->getKey()])->save();
+            // Made before the person's account was last linked or taken off (the shop unlinked them since)
+            if (! self::current($locked, $version)) {
+                throw new BooksException(__('This link no longer works. Ask the shop for a new one.'));
+            }
+            // Another person of the shop's linked to this account is taken off it (one account, one person)
+            Party::query()->where('user_id', $user->getKey())->whereKeyNot($locked->getKey())->increment('account_version', 1, ['user_id' => null, 'account_changed_at' => now()]);
+            $locked->forceFill(['user_id' => $user->getKey(), 'account_version' => (int) $locked->account_version + 1, 'account_changed_at' => now()])->save();
         });
     }
 
-    /** The shop takes the person's account off them: they no longer see anything here, and a new link can be sent. */
+    /**
+     * The shop takes the person's account off them: they no longer see anything here, a new link can be
+     * sent, and any link sent before stops working.
+     */
     public function unlink(Party $party): void
     {
-        $party->forceFill(['user_id' => null])->save();
+        DB::transaction(function () use ($party) {
+            $locked = Party::query()->whereKey($party->getKey())->lockForUpdate()->firstOrFail();
+            $locked->forceFill(['user_id' => null, 'account_version' => (int) $locked->account_version + 1, 'account_changed_at' => now()])->save();
+        });
+        $party->forceFill(['user_id' => null])->syncOriginalAttribute('user_id');
     }
 
     /**

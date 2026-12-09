@@ -97,37 +97,40 @@ class Books
     public function post(CarbonInterface|string $date, string $description, array $lines, ?string $sourceType = null, ?int $sourceId = null, ?User $by = null): Entry
     {
         $day = Carbon::parse($date)->startOfDay();
-        $this->mustBeOpen($day);
-        if (count($lines) < 2) {
-            throw new BooksException('An entry needs at least two lines.');
-        }
 
-        $rows = [];
-        $debits = $credits = 0;
-        foreach ($lines as $line) {
-            $account = $line['account'] instanceof Account ? $line['account'] : $this->account($line['account']);
-            // A line's account and person must be the shop's own (looked up again through its scope)
-            if (Account::query()->whereKey($account->getKey())->doesntExist()) {
-                throw new BooksException('That account is not one of this shop\'s.');
+        return DB::transaction(function () use ($day, $description, $lines, $sourceType, $sourceId, $by) {
+            // The closed day is read with the settings row locked (shared: posts do not wait for each other),
+            // so closing the books waits for a post in flight, and a post after the close sees it
+            $this->mustBeOpen($day, true);
+            if (count($lines) < 2) {
+                throw new BooksException('An entry needs at least two lines.');
             }
-            $party = $line['party'] ?? null;
-            if ($party !== null && Party::query()->whereKey($party->getKey())->doesntExist()) {
-                throw new BooksException('That person is not one of this shop\'s.');
-            }
-            $debit = $this->laari($line['debit'] ?? 0);
-            $credit = $this->laari($line['credit'] ?? 0);
-            if ($debit < 0 || $credit < 0 || ($debit > 0) === ($credit > 0)) {
-                throw new BooksException('Each line is either a debit or a credit, above zero.');
-            }
-            $debits += $debit;
-            $credits += $credit;
-            $rows[] = ['account_id' => $account->getKey(), 'party_id' => $party?->getKey(), 'debit' => Num::toDecimal($debit, Num::MONEY), 'credit' => Num::toDecimal($credit, Num::MONEY), 'memo' => isset($line['memo']) ? mb_substr((string) $line['memo'], 0, 255) : null];
-        }
-        if ($debits !== $credits) {
-            throw new BooksException('This entry does not balance: debits '.Num::toDecimal($debits, Num::MONEY).', credits '.Num::toDecimal($credits, Num::MONEY).'.');
-        }
 
-        return DB::transaction(function () use ($day, $description, $rows, $sourceType, $sourceId, $by) {
+            $rows = [];
+            $debits = $credits = 0;
+            foreach ($lines as $line) {
+                $account = $line['account'] instanceof Account ? $line['account'] : $this->account($line['account']);
+                // A line's account and person must be the shop's own (looked up again through its scope)
+                if (Account::query()->whereKey($account->getKey())->doesntExist()) {
+                    throw new BooksException('That account is not one of this shop\'s.');
+                }
+                $party = $line['party'] ?? null;
+                if ($party !== null && Party::query()->whereKey($party->getKey())->doesntExist()) {
+                    throw new BooksException('That person is not one of this shop\'s.');
+                }
+                $debit = $this->laari($line['debit'] ?? 0);
+                $credit = $this->laari($line['credit'] ?? 0);
+                if ($debit < 0 || $credit < 0 || ($debit > 0) === ($credit > 0)) {
+                    throw new BooksException('Each line is either a debit or a credit, above zero.');
+                }
+                $debits += $debit;
+                $credits += $credit;
+                $rows[] = ['account_id' => $account->getKey(), 'party_id' => $party?->getKey(), 'debit' => Num::toDecimal($debit, Num::MONEY), 'credit' => Num::toDecimal($credit, Num::MONEY), 'memo' => isset($line['memo']) ? mb_substr((string) $line['memo'], 0, 255) : null];
+            }
+            if ($debits !== $credits) {
+                throw new BooksException('This entry does not balance: debits '.Num::toDecimal($debits, Num::MONEY).', credits '.Num::toDecimal($credits, Num::MONEY).'.');
+            }
+
             $entry = Entry::query()->create([
                 'date' => $day->toDateString(),
                 'description' => mb_substr(trim($description), 0, 255),
@@ -234,15 +237,18 @@ class Books
     /** Close the books through a day: nothing on or before it can be posted or undone again. */
     public function closeThrough(CarbonInterface|string $date): void
     {
-        $settings = Setting::current() ?? throw new BooksException('Set up Business tools first.');
         $day = Carbon::parse($date)->startOfDay();
-        if ($day->isFuture()) {
-            throw new BooksException('The books can only be closed through today or an earlier day.');
-        }
-        if ($settings->closed_through !== null && $day->lt($settings->closed_through)) {
-            throw new BooksException('The books are already closed through '.$settings->closed_through->format('j M Y').'.');
-        }
-        $settings->forceFill(['closed_through' => $day->toDateString()])->save();
+        DB::transaction(function () use ($day) {
+            // Locked for update: a post in flight (holding it shared) finishes first, and later posts see the close
+            $settings = Setting::query()->lockForUpdate()->first() ?? throw new BooksException('Set up Business tools first.');
+            if ($day->isFuture()) {
+                throw new BooksException('The books can only be closed through today or an earlier day.');
+            }
+            if ($settings->closed_through !== null && $day->lt($settings->closed_through)) {
+                throw new BooksException('The books are already closed through '.$settings->closed_through->format('j M Y').'.');
+            }
+            $settings->forceFill(['closed_through' => $day->toDateString()])->save();
+        });
     }
 
     public function isClosed(CarbonInterface|string $date): bool
@@ -252,10 +258,12 @@ class Books
         return $closed !== null && Carbon::parse($date)->startOfDay()->lte($closed);
     }
 
-    protected function mustBeOpen(Carbon $day): void
+    /** Refused on or before the day the books are closed through; $locked reads it with the settings row share-locked (inside a transaction). */
+    protected function mustBeOpen(Carbon $day, bool $locked = false): void
     {
-        if ($this->isClosed($day)) {
-            throw new BooksException('The books are closed through '.Setting::current()?->closed_through?->format('j M Y').': nothing can be entered on or before that day.');
+        $closed = ($locked ? Setting::query()->sharedLock()->first() : Setting::current())?->closed_through;
+        if ($closed !== null && $day->lte($closed)) {
+            throw new BooksException('The books are closed through '.$closed->format('j M Y').': nothing can be entered on or before that day.');
         }
     }
 

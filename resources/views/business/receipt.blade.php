@@ -24,10 +24,13 @@
     @include('tax.partials.document-styles')
 </head>
 <body>
+    {{-- No buttons in the copy saved in "Download everything" (back is null there) --}}
+    @if($back !== null)
     <div class="actions">
         <a href="{{ $back }}" class="btn alt">{{ T::label('Back') }}</a>
         <button type="button" class="btn" onclick="window.print()">{{ T::label('Print / save as PDF') }}</button>
     </div>
+    @endif
     <main class="sheet" data-business-receipt>
         <div class="row">
             <div>

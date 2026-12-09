@@ -32,6 +32,8 @@
                             ['url' => route('quotes.index'), 'label' => __('Quote requests'), 'icon' => 'tag'],
                             ['url' => route('item-requests.index'), 'label' => __('Item requests'), 'icon' => 'search'],
                             ['url' => route('account.brands'), 'label' => __('Brands you follow'), 'icon' => 'badge'],
+                            // A shop that closed (for 90 days) or is suspended still sees its Business tools records
+                            \App\Business\Billing\BusinessAccess::keepsRecords($user) ? ['url' => route('account.business.records'), 'label' => __('Business records'), 'icon' => 'store'] : null,
                             ['url' => route('account.notifications'), 'label' => __('Notifications'), 'icon' => 'bell'],
                             ['url' => '#security', 'label' => __('Security'), 'icon' => 'shield'],
                         ]));

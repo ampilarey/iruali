@@ -27,6 +27,20 @@ class BusinessAccess
             ->each(fn (ShopFeature $row) => $row->forceFill(['state' => ShopFeature::OFF])->save());
     }
 
+    /**
+     * A former or suspended shop that still has Business tools records it may see read-only and download
+     * (My Account → Business records, and iruali's support view): a suspended shop for as long as it is
+     * suspended, a closed one for KEEP_DAYS after its tools were switched off (keptUntil()).
+     */
+    public static function keepsRecords(?User $user): bool
+    {
+        if ($user === null || $user->isSeller() || \App\Business\Support\BusinessContext::for($user, fn () => \App\Business\Models\Setting::current()) === null) {
+            return false;
+        }
+
+        return $user->status === 'suspended' || self::keptUntil($user) !== null;
+    }
+
     /** Until when a closed shop (no longer a seller) can still download its records; null when it cannot. */
     public static function keptUntil(User $shop): ?\Illuminate\Support\Carbon
     {

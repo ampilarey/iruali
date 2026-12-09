@@ -5,6 +5,7 @@ namespace App\Business\Services;
 use App\Business\Models\Doc;
 use App\Business\Models\EntryLine;
 use App\Business\Models\Party;
+use App\Business\Support\Num;
 use Illuminate\Support\Collection;
 
 /**
@@ -44,6 +45,35 @@ class Balances
     public function customerCredits(): Collection
     {
         return $this->credits('receivable', -1);
+    }
+
+    /**
+     * Everyone the shop owes or who owes it, by their whole balance (laari: above zero they owe the shop,
+     * below zero the shop owes them), by name: a closed shop's read-only summary (My Account → Business
+     * records). One grouped sum over the books, however many people there are.
+     *
+     * @return Collection<int, array{party: Party, balance: int}>
+     */
+    public function everyone(): Collection
+    {
+        $balances = $this->balancesByPerson();
+
+        return Party::query()->whereIn('id', array_keys($balances))->orderBy('name')->get()
+            ->map(fn (Party $party) => ['party' => $party, 'balance' => $balances[(int) $party->getKey()]])->values();
+    }
+
+    /** @return array<int, int> person id => balance in laari, leaving out everyone at zero */
+    protected function balancesByPerson(): array
+    {
+        $balances = [];
+        foreach (EntryLine::query()->whereNotNull('party_id')->groupBy('party_id')->toBase()->selectRaw('party_id, COALESCE(SUM(debit), 0) AS debits, COALESCE(SUM(credit), 0) AS credits')->get() as $row) {
+            $balance = Num::toInt((string) $row->debits, Num::MONEY) - Num::toInt((string) $row->credits, Num::MONEY);
+            if ($balance !== 0) {
+                $balances[(int) $row->party_id] = $balance;
+            }
+        }
+
+        return $balances;
     }
 
     /** @return Collection<int, array{party: Party, credit: int}> */

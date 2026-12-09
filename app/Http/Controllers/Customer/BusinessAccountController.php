@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Party;
 use App\Business\Services\AccountLinks;
+use App\Business\Services\Balances;
+use App\Business\Services\Books;
 use App\Business\Services\BooksException;
+use App\Business\Services\Reports;
 use App\Business\Support\BusinessContext;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -12,7 +16,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** My Account → Business with shops: a worker's pay and shares, a customer's bills (Business tools). */
+/**
+ * My Account → Business with shops: a worker's pay and shares, a customer's bills (Business tools); and
+ * Business records, for a shop that closed or is suspended.
+ */
 class BusinessAccountController extends Controller
 {
     public function index(Request $request, AccountLinks $links): View
@@ -66,13 +73,29 @@ class BusinessAccountController extends Controller
         return response()->download($path, 'business-tools-'.now()->format('Y-m-d').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
-    /** A former or suspended shop with Business tools records it may still take away. */
+    /**
+     * My Account → Business records: what a closed shop (for 90 days) or a suspended one still has in its
+     * Business tools, read-only (docs/BUSINESS_TOOLS_TERMS_DRAFT.md, item 7): what each person owes or is
+     * owed, the stock's value, this year's profit, the day the books are closed through, and the download.
+     */
+    public function records(Request $request, Books $books, Reports $reports, Balances $balances): View
+    {
+        $user = $request->user();
+        abort_unless(self::canDownloadOwnRecords($user), 404);
+
+        return view('account.business-records', BusinessContext::for($user, fn () => [
+            'shop' => $user,
+            'settings' => \App\Business\Models\Setting::current(),
+            'people' => $balances->everyone(),
+            'stock' => $books->balance('stock'),
+            'profit' => $reports->profit(today()->startOfYear(), today())['net'],
+            'until' => $user->status === 'suspended' ? null : BusinessAccess::keptUntil($user),
+        ]));
+    }
+
+    /** A former or suspended shop with Business tools records it may still see and take away. */
     public static function canDownloadOwnRecords(?User $user): bool
     {
-        if ($user === null || $user->isSeller() || BusinessContext::for($user, fn () => \App\Business\Models\Setting::current()) === null) {
-            return false;
-        }
-
-        return $user->status === 'suspended' || \App\Business\Billing\BusinessAccess::keptUntil($user) !== null;
+        return BusinessAccess::keepsRecords($user);
     }
 }

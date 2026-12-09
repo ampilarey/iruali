@@ -96,7 +96,8 @@ class AccountLinks
         $out = [];
         foreach (BusinessAccounts::for((int) $user->getKey()) as $row) {
             $shop = User::query()->find($row['shop_id']);
-            if ($shop === null) {
+            // A shop whose records it can no longer read itself (closed, suspended, or past its 90 days) is not shown
+            if ($shop === null || ! \App\Business\Billing\BusinessAccess::readable($shop, 'people')) {
                 continue;
             }
             $out[] = BusinessContext::for($shop, function () use ($shop, $row) {

@@ -90,6 +90,8 @@ class ConnectionsController extends BusinessController
                 ->mapWithKeys(fn (ItemMap $map) => [$map->from_shop_id.'|'.$map->their_item => (int) $map->item_id]),
             // What a confirmed bill became here, for the note when the seller voided it afterwards
             'results' => Doc::query()->whereIn('id', $bills->where('status', 'confirmed')->pluck('result_id')->filter())->pluck('number', 'id'),
+            // Cancelled by the sender after it was confirmed here, and still standing here: void it too
+            'stands' => $items->getCollection()->where('status', 'confirmed')->filter(fn (InboxItem $item) => $item->withdrawn_at !== null)->mapWithKeys(fn (InboxItem $item) => [$item->id => $connections->resultStands($item)]),
             'same' => $items->getCollection()->where('kind', 'payment')->mapWithKeys(fn (InboxItem $item) => [$item->id => $connections->samePayment($item)])->filter(),
         ]);
     }

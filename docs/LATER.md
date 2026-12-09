@@ -401,8 +401,7 @@ Smaller things for later:
   booked and the item short until the nightly check is read.
 - **Telegram:** a chat linked to two shops enters for the shop whose feature is on and whose role
   allows it (no "which shop?" step); new items are made on the website only; New trip adds everyone
-  as crew (a captain's units are set on the website); Settle does not yet re-check that the figures
-  shown are still the figures settled (the website does).
+  as crew (a captain's units are set on the website).
 - **Drafts:** purchases and invoices can be saved as drafts; payments, expenses and batches are short
   forms posted when saved, and the trip's "If you settle now" is the settlement's draft.
 - **Linking listings:** the item page lists the shop's 200 newest products; a search box would help

@@ -5121,5 +5121,8 @@
     ":amount of it is still credit": "މީގެ :amount އަދިވެސް ކްރެޑިޓެއްގެ ގޮތުގައި ހުރި",
     "They paid you": "އެމީހުން ތިބާއަށް ދެއްކި",
     "You paid them": "ތިބާ އެމީހުންނަށް ދެއްކި",
-    "Registration or ID number": "ރަޖިސްޓްރޭޝަން ނުވަތަ ID ނަންބަރު"
+    "Registration or ID number": "ރަޖިސްޓްރޭޝަން ނުވަތަ ID ނަންބަރު",
+    "Stock, buying, selling on invoice, money, trips, processing, workers and trade connections, each with worked examples.": "ސްޓޮކް، ގަތުން، އިންވޮއިސްއިން ވިއްކުން، ފައިސާ، ދަތުރުތައް، ތައްޔާރުކުރުން، މުވައްޒަފުން އަދި ވިޔަފާރީގެ ގުޅުންތައް؛ ކޮންމެ އެއްޗެއްގެ މިސާލުތަކާއެކު.",
+    "This delivery is already recorded.": "މި ޑެލިވަރީ ކުރިން ލިޔެވިފައިވޭ.",
+    "This listing's stock is set by Business tools: record the delivery on its stock item there.": "މި ލިސްޓިންގގެ ސްޓޮކް ކަނޑައަޅަނީ ވިޔަފާރީގެ ޓޫލްތަކުން: ޑެލިވަރީ ލިޔުއްވާނީ އެތަނުގައި، އޭގެ ސްޓޮކް ތަކެއްޗަށް."
 }

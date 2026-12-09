@@ -30,7 +30,7 @@
                     <p class="text-sm text-gray-600">{{ ($p['direction'] ?? '') === 'in' ? __('They say they received from you') : __('They say they paid you') }}: <strong>{{ \App\Support\Money::format((float) ($p['amount'] ?? 0)) }}</strong> · {{ $p['date'] ?? '' }}</p>
                 @endif
                 @if($item->note)<p class="text-sm text-red-700">{{ $item->note }}</p>@endif
-                @if($item->status === 'confirmed' && $item->withdrawn_at)
+                @if($item->status === 'confirmed' && $item->withdrawn_at && ($stands[$item->id] ?? false))
                     <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-withdrawn-after>
                         {{ $item->kind === 'bill'
                             ? __(':shop cancelled this after you confirmed it. Void your purchase :number too.', ['shop' => $shop, 'number' => $results[$item->result_id] ?? ''])

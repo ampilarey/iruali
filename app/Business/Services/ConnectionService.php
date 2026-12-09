@@ -458,17 +458,30 @@ class ConnectionService
             return ['rows' => [], 'rest' => null];
         }
         $me = BusinessContext::requireShopId();
+        // Confirmed then cancelled by the sender: still a difference only while what it became stands here
+        $keep = fn (InboxItem $item) => $item->status !== 'confirmed' || $this->resultStands($item);
         $onlyOneSide = fn ($query) => $query->where(fn ($q) => $q->whereIn('status', InboxItem::OPEN)->orWhere(fn ($q) => $q->where('status', 'confirmed')->whereNotNull('withdrawn_at')))->orderBy('id')->limit(200);
         $rows = [];
-        foreach (InboxItem::query()->where('from_shop_id', $shop->getKey())->tap($onlyOneSide)->get() as $item) {
+        foreach (InboxItem::query()->where('from_shop_id', $shop->getKey())->tap($onlyOneSide)->get()->filter($keep) as $item) {
             $rows[] = $this->differenceRow($item, false);
         }
         // Where what this shop sent stands on their side (about this shop's own documents only)
-        foreach (BusinessContext::for($shop, fn () => InboxItem::query()->where('from_shop_id', $me)->tap($onlyOneSide)->get()) as $item) {
+        foreach (BusinessContext::for($shop, fn () => InboxItem::query()->where('from_shop_id', $me)->tap($onlyOneSide)->get()->filter($keep)) as $item) {
             $rows[] = $this->differenceRow($item, true);
         }
 
         return ['rows' => $rows, 'rest' => $balances['difference'] - array_sum(array_column($rows, 'amount'))];
+    }
+
+    /**
+     * Whether what a confirmed inbox item became (a purchase, or a payment) still stands in the shop
+     * whose inbox it is: once that shop has voided it, as the inbox asked, nothing is left to do.
+     */
+    public function resultStands(InboxItem $item): bool
+    {
+        return $item->result_id !== null && ($item->kind === 'bill'
+            ? Doc::query()->whereKey($item->result_id)->where('status', 'posted')->exists()
+            : Payment::query()->whereKey($item->result_id)->whereNull('voided_at')->exists());
     }
 
     /** @return array{label: string, status: string, amount: int} */

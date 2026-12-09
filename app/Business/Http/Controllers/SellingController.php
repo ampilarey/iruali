@@ -157,6 +157,8 @@ class SellingController extends BusinessController
     public function shared(int $shop, int $doc): View
     {
         $owner = User::query()->findOrFail($shop);
+        // Only while the shop's own invoices are readable to it (as the statement link): not once it is closed
+        abort_unless(\App\Business\Billing\BusinessAccess::readable($owner, 'selling'), 404);
 
         return BusinessContext::for($owner, fn () => $this->document(Doc::query()->where('kind', 'sale')->where('status', '!=', 'draft')->with(['lines', 'party'])->findOrFail($doc), $owner, null));
     }

@@ -12,6 +12,7 @@
     @include('seller.partials.header', ['title' => $party->name])
     <div class="max-w-3xl mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @include('seller.business._nav')
+        @error('void')<p class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" data-void-error>{{ $message }}</p>@enderror
 
         <section class="rounded-lg bg-white p-4 shadow sm:p-6" data-person-card>
             <div class="flex flex-wrap items-start justify-between gap-3">

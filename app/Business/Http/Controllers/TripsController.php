@@ -259,6 +259,8 @@ class TripsController extends BusinessController
     public function shared(int $shop, int $trip, TripService $trips): View
     {
         $owner = User::query()->findOrFail($shop);
+        // Only while the shop's trips are readable to it (as the statement link): not once it is closed
+        abort_unless(\App\Business\Billing\BusinessAccess::readable($owner, 'trips'), 404);
 
         return BusinessContext::for($owner, fn () => $this->document(Trip::query()->with(['asset', 'members.party', 'countedOutputs', 'expenseRows.account'])->findOrFail($trip), $owner, \App\Business\Models\Setting::current() ?? new \App\Business\Models\Setting(['kind' => 'other']), $trips, null));
     }

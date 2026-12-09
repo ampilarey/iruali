@@ -56,6 +56,7 @@ class DhivehiTest extends TestCase
             glob(app_path('Http/Controllers/Customer/*.php')),
             glob(app_path('Http/Requests/*.php')),
             glob(app_path('Support/*.php')), // staff roles on the invitation page, and the like
+            [app_path('Http/Controllers/Seller/HelpController.php'), app_path('Http/Controllers/Seller/PreorderController.php')], // Seller help follows the visitor's language
             $this->files(app_path('Business'), '.php'), // Business tools: its messages reach shops, crews and customers
         ));
     }

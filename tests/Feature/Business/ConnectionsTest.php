@@ -153,6 +153,16 @@ class ConnectionsTest extends TestCase
         $this->actingAs($this->resort)->get(route('seller.business.inbox.index'))->assertOk()
             ->assertSee('Catch N Go cancelled this after you confirmed it. Void your purchase '.$purchase->number.' too.');
         $this->assertBooksAgree();
+
+        // The resort does as it is told: the note goes, and the cancelled bill is no longer a difference
+        BusinessContext::for($this->resort, fn () => app(DocService::class)->void($purchase->refresh(), 'Cancelled by Catch N Go'));
+        $this->actingAs($this->resort)->get(route('seller.business.inbox.index'))->assertOk()
+            ->assertDontSee('Void your purchase '.$purchase->number.' too.');
+        $this->actingAs($this->resort)->get(route('seller.business.connections.index'))->assertOk()
+            ->assertDontSee('They cancelled it after you confirmed it');
+        $this->actingAs($this->boat)->get(route('seller.business.connections.index'))->assertOk()
+            ->assertDontSee('You cancelled it after they confirmed it');
+        $this->assertBooksAgree();
     }
 
     public function test_a_gst_bill_totals_the_same_for_a_registered_or_an_unregistered_buyer(): void

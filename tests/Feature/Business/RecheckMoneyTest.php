@@ -8,6 +8,7 @@ use App\Business\Models\Asset;
 use App\Business\Models\Doc;
 use App\Business\Models\Expense;
 use App\Business\Models\Item;
+use App\Business\Models\ItemListing;
 use App\Business\Models\Party;
 use App\Business\Models\Payment;
 use App\Business\Models\Setting;
@@ -24,13 +25,21 @@ use App\Business\Services\StockService;
 use App\Business\Services\TripService;
 use App\Business\Services\WorkerService;
 use App\Business\Support\BusinessContext;
+use App\Events\PayoutPaid;
+use App\Models\Cart;
+use App\Models\CartItem;
+use App\Models\Product;
+use App\Models\SellerOrder;
+use App\Models\SellerPayout;
 use App\Models\ShopTaxProfile;
 use App\Models\SmsMessage;
 use App\Models\User;
+use App\Services\OrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Concerns\ActsAsShopStaff;
 use Tests\TestCase;
@@ -415,6 +424,76 @@ class RecheckMoneyTest extends TestCase
         $this->assertSame($person->id, $this->in(fn () => (int) Party::query()->findOrFail($worker->id)->user_id));
         $this->actingAs($person)->post($new)->assertRedirect(route('account.business')); // pressed again: nothing changes
         $this->actingAs($stranger)->post($new)->assertSessionHasErrors('link');
+        $this->assertBooksRight();
+    }
+
+    // Review of p4-F6: iruali's automatic payout has no Undo on its person's page either (the online invoice hides it)
+    public function test_irualis_payout_cannot_be_undone_from_its_persons_page(): void
+    {
+        Notification::fake();
+        $this->shop->forceFill(['commission_rate' => 10])->save();
+        $pack = Product::factory()->create(['seller_id' => $this->shop->id, 'price' => 120, 'stock_quantity' => 50]);
+        $this->in(function () use ($pack) {
+            $fish = Item::query()->create(['name' => 'Reef fish', 'unit' => 'kg', 'kind' => 'goods']);
+            app(StockService::class)->opening($fish, 10000, 400000, today());
+            ItemListing::query()->create(['item_id' => $fish->id, 'product_id' => $pack->id, 'units' => '2.000']);
+            app(StockService::class)->adjust($fish, 1, 'Sync', today()); // any move sets the listing
+        });
+        $buyer = User::factory()->create();
+        $cart = Cart::factory()->create(['user_id' => $buyer->id, 'status' => 'active']);
+        CartItem::factory()->create(['cart_id' => $cart->id, 'product_id' => $pack->id, 'quantity' => 1, 'price' => 120]);
+        $order = app(OrderService::class)->createOrderFromCart($buyer, [
+            'shipping_address' => 'M. Blue House', 'shipping_city' => 'Hithadhoo', 'shipping_state' => 'Addu',
+            'shipping_zip' => '19020', 'shipping_country' => 'Maldives', 'shipping_phone' => '7771234', 'payment_method' => 'bml',
+        ], $cart)['order'];
+        app(\App\Services\PaymentService::class)->confirm($order->fresh());
+        $part = SellerOrder::query()->where('order_id', $order->id)->sole();
+        $payout = SellerPayout::create(['seller_id' => $this->shop->id, 'amount' => 108, 'status' => 'paid', 'paid_at' => now()]);
+        $part->forceFill(['payout_id' => $payout->id])->save();
+        PayoutPaid::dispatch((int) $payout->id);
+        [$iruali, $received, $online] = $this->in(fn () => [
+            Party::query()->where('system_key', Party::ONLINE_SALES)->sole(),
+            Payment::query()->where('reference', 'Payout #'.$payout->id)->sole(),
+            Doc::query()->where('source_type', 'seller_order')->sole(),
+        ]);
+        $this->assertSame(10800, $this->in(fn () => app(Books::class)->balance('bank')));
+
+        $undo = route('seller.business.customer-payments.void', $received->id);
+        $this->actingAs($this->shop)->get(route('seller.business.invoices.show', $online->id))->assertOk()->assertDontSee($undo);
+        $this->actingAs($this->shop)->get(route('seller.business.people.show', $iruali->id))->assertOk()->assertSee('MVR 108.00')->assertDontSee($undo);
+        // Posted by hand all the same: refused, and the money that reached the bank stays
+        $this->actingAs($this->shop)->from(route('seller.business.people.show', $iruali->id))->post($undo)->assertSessionHasErrors('void');
+        $this->assertNull($this->in(fn () => Payment::query()->findOrFail($received->id)->voided_at));
+        $this->assertSame(0, $this->in(fn () => app(Books::class)->partyBalance($iruali)));
+        $this->assertSame(10800, $this->in(fn () => app(Books::class)->balance('bank')));
+        $this->assertSame('108.00', $this->in(fn () => (string) Doc::query()->findOrFail($online->id)->paid));
+        // Nor as a supplier payment
+        $paidOut = $this->in(fn () => app(PaymentService::class)->record($iruali, 'out', 500, today(), $this->account('cash')));
+        $this->actingAs($this->shop)->from(route('seller.business.people.show', $iruali->id))->post(route('seller.business.supplier-payments.void', $paidOut->id))->assertSessionHasErrors('void');
+        $this->assertNull($this->in(fn () => Payment::query()->findOrFail($paidOut->id)->voided_at));
+        $this->assertBooksRight();
+    }
+
+    // Review of p4-F6: a payment still holding credit can be undone from the person's page however old it is
+    public function test_a_payment_holding_credit_is_listed_on_the_persons_page_however_old(): void
+    {
+        $cash = $this->account('cash');
+        $invoices = [];
+        for ($days = 31; $days >= 1; $days--) { // a regular customer pays each invoice as it is issued
+            $invoices[] = $this->in(fn () => app(DocService::class)->sale($this->customer, today()->subDays($days), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 10000]], null, null, ['paid' => 10000, 'account' => $cash]));
+        }
+        $first = $this->in(fn () => Payment::query()->whereHas('docs', fn ($q) => $q->where('doc_id', $invoices[0]->id))->sole());
+        // The oldest turns out to be a mistake: its payment is now credit
+        $this->in(fn () => app(DocService::class)->void($invoices[0], 'Sent by mistake'));
+        $this->assertSame(-10000, $this->in(fn () => app(Books::class)->partyBalance($this->customer)));
+
+        $undo = route('seller.business.customer-payments.void', $first->id);
+        $newest = route('seller.business.customer-payments.void', $this->in(fn () => Payment::query()->whereHas('docs', fn ($q) => $q->where('doc_id', $invoices[30]->id))->sole())->id);
+        $this->actingAs($this->shop)->get(route('seller.business.people.show', $this->customer))->assertOk()
+            ->assertSee($undo)->assertSee('MVR 100.00 of it is still credit')->assertSee($newest);
+        $this->actingAs($this->shop)->from(route('seller.business.people.show', $this->customer))->post($undo)->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->in(fn () => app(Books::class)->partyBalance($this->customer)));
+        $this->actingAs($this->shop)->get(route('seller.business.people.show', $this->customer))->assertOk()->assertDontSee($undo);
         $this->assertBooksRight();
     }
 }

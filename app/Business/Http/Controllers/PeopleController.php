@@ -6,12 +6,14 @@ use App\Business\Billing\BusinessAccess;
 use App\Business\Models\Entry;
 use App\Business\Models\Party;
 use App\Business\Models\Payment;
+use App\Business\Models\PaymentDoc;
 use App\Business\Services\Books;
 use App\Business\Services\BooksException;
 use App\Business\Support\BusinessContext;
 use App\Business\Support\Num;
 use App\Models\User;
 use App\Support\CurrentShop;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -82,16 +84,35 @@ class PeopleController extends BusinessController
             'openings' => $only === null ? Entry::query()->where('source_type', 'opening')->where('source_id', $person->getKey())->whereNull('reverses_id')->orderBy('date')->get() : collect(),
             // Their supplier and customer payments (wages and shares are on the worker's page): one that paid
             // nothing (credit, or credit left after a void) is undone here, as on a document's page
-            'payments' => Payment::query()->where('party_id', $person->getKey())->whereNull('against')
-                ->when($accounts !== [], fn ($q) => $q->where('direction', $accounts[0] === 'payable' ? 'out' : 'in'))
-                ->with('account')->withSum('docs', 'amount')->latest('date')->latest('id')->limit(30)->get(),
+            'payments' => $this->payments($person, $accounts),
+            // iruali's payouts follow the marketplace (as their online sales do): never undone by hand
             'undoPayment' => [
-                'out' => BusinessAccess::on($this->shop(), 'buying') && CurrentShop::can('seller.business.supplier-payments.void'),
-                'in' => BusinessAccess::on($this->shop(), 'selling') && CurrentShop::can('seller.business.customer-payments.void'),
+                'out' => $person->system_key !== Party::ONLINE_SALES && BusinessAccess::on($this->shop(), 'buying') && CurrentShop::can('seller.business.supplier-payments.void'),
+                'in' => $person->system_key !== Party::ONLINE_SALES && BusinessAccess::on($this->shop(), 'selling') && CurrentShop::can('seller.business.customer-payments.void'),
             ],
             // The link the person is sent opens only what the sender may see
             'shareUrl' => URL::temporarySignedRoute('business.statement.shared', now()->addDays(30), ['shop' => $this->shop()->id, 'party' => $person->getKey(), 'from' => $from->toDateString(), 'to' => $to->toDateString()] + ($accounts !== [] ? ['only' => $accounts[0]] : [])),
         ]);
+    }
+
+    /**
+     * A person's supplier and customer payments, newest first: the latest 30, then every older one still
+     * holding credit (not all of it paid documents), so a payment that paid nothing can always be undone.
+     *
+     * @param  list<string>  $accounts
+     * @return Collection<int, Payment>
+     */
+    protected function payments(Party $person, array $accounts): Collection
+    {
+        $query = fn () => Payment::query()->where('party_id', $person->getKey())->whereNull('against')
+            ->when($accounts !== [], fn ($q) => $q->where('direction', $accounts[0] === 'payable' ? 'out' : 'in'))
+            ->with('account')->withSum('docs', 'amount')->latest('date')->latest('id');
+        $latest = $query()->limit(30)->get();
+        $credit = $query()->whereNull('voided_at')->whereKeyNot($latest->modelKeys())
+            ->where('biz_payments.amount', '>', PaymentDoc::query()->selectRaw('COALESCE(SUM(biz_payment_docs.amount), 0)')->whereColumn('biz_payment_docs.payment_id', 'biz_payments.id'))
+            ->get();
+
+        return $latest->concat($credit)->values();
     }
 
     public function edit(int $party): View

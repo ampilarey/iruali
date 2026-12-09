@@ -220,6 +220,9 @@ class SellingController extends BusinessController
         $this->settings();
         // A supplier's or customer's payment only: wages and shares are undone on the worker's page
         $row = Payment::query()->where('direction', 'in')->whereNull('against')->findOrFail($payment);
+        if (Party::query()->whereKey($row->party_id)->where('system_key', Party::ONLINE_SALES)->exists()) {
+            return back()->withErrors(['void' => __('A payment from iruali follows its payout: it cannot be undone.')]);
+        }
         try {
             $payments->void($row, $request->user());
         } catch (BooksException $e) {

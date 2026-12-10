@@ -680,8 +680,10 @@ class BusinessFlows
                 return [$this->say('Your role in the shop cannot do this any more. Nothing was saved.')];
             }
             try {
-                // One transaction: a refused entry leaves nothing behind, not even the new person typed for it
-                $said = BusinessContext::for($shop, fn () => DB::transaction(fn () => $this->post($flow, $actor, $receipt)));
+                // One transaction: a refused entry leaves nothing behind, not even the new person typed for it.
+                // Sold posts in the invoice's own transaction: a GST-registered shop's number is taken first in
+                // it, before anything is read (GstService::lockCounter()), and post() removes the new person itself
+                $said = BusinessContext::for($shop, fn () => $flow->flow === 'sold' ? $this->post($flow, $actor, $receipt) : DB::transaction(fn () => $this->post($flow, $actor, $receipt)));
             } catch (BooksException $e) {
                 return [$this->say('Not saved: '.$e->getMessage())];
             } catch (Throwable $e) {
@@ -705,8 +707,9 @@ class BusinessFlows
         $books = app(Books::class);
         $account = isset($data['account']) && $data['account'] ? Account::query()->where('is_money', true)->find($data['account']) : null;
         $party = isset($data['party']) && $data['party'] ? Party::query()->find($data['party']) : null;
-        if ($party === null && isset($data['new_party'])) {
-            $party = Party::query()->create(['name' => $data['new_party'], 'is_supplier' => $flow->flow === 'bought', 'is_customer' => $flow->flow === 'sold']);
+        // Sold makes its new person once its lines are priced, just before the invoice (below)
+        if ($party === null && isset($data['new_party']) && $flow->flow !== 'sold') {
+            $party = Party::query()->create(['name' => $data['new_party'], 'is_supplier' => $flow->flow === 'bought']);
         }
         switch ($flow->flow) {
             case 'bought':
@@ -719,7 +722,18 @@ class BusinessFlows
 
                     return 'Saved: purchase '.$doc->number.', '.Money::format($doc->totalLaari() / 100).($doc->openLaari() > 0 ? ' (owed)' : ' (paid)').'. '.route('seller.business.purchases.show', $doc);
                 }
-                $doc = app(DocService::class)->sale($party, today(), $lines, null, null, $paidNow, false, $actor);
+                $new = $party === null && isset($data['new_party']);
+                if ($new) {
+                    $party = Party::query()->create(['name' => $data['new_party'], 'is_customer' => true]);
+                }
+                try {
+                    $doc = app(DocService::class)->sale($party, today(), $lines, null, null, $paidNow, false, $actor);
+                } catch (Throwable $e) {
+                    if ($new) {
+                        $party->delete(); // typed for this entry only: a refused sale leaves no one behind
+                    }
+                    throw $e;
+                }
 
                 return 'Saved: invoice '.$doc->number.', '.Money::format($doc->totalLaari() / 100).($doc->openLaari() > 0 ? ' (owed)' : ' (paid)').'. Share it: '.route('seller.business.invoices.show', $doc);
             case 'paid':

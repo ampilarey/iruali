@@ -80,7 +80,8 @@ class StockService
      */
     public function undoMove(StockMove $move, ?User $by = null): void
     {
-        if (! in_array($move->kind, self::UNDOABLE, true)) {
+        // An undo is not undone itself (it carries the kind of what it undid): the change is entered again
+        if (! in_array($move->kind, self::UNDOABLE, true) || str_starts_with((string) $move->key, 'undo:')) {
             throw new BooksException(__('Only opening stock, an adjustment or waste is undone here.'));
         }
         DB::transaction(function () use ($move, $by) {

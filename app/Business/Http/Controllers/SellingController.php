@@ -111,6 +111,10 @@ class SellingController extends BusinessController
             $this->giveBack($docs, $draft);
 
             return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            // Anything else that stopped the post (the database, a lock): the draft is not left claimed for good
+            $this->giveBack($docs, $draft);
+            throw $e;
         }
         if ($draft !== null) {
             $draft->lines()->delete();

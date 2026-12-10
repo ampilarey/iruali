@@ -103,6 +103,12 @@ class BuyingController extends BusinessController
             }
 
             return back()->withInput()->withErrors(['lines' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            // Anything else that stopped the post (the database, a lock): the draft is not left claimed for good
+            if ($draft !== null && $draft->fresh()?->status === 'posting') {
+                $docs->claimDraft($draft, false);
+            }
+            throw $e;
         }
         if ($draft !== null) {
             $draft->lines()->delete();

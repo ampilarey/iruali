@@ -116,7 +116,7 @@ class TripsController extends BusinessController
             } elseif (isset($data['asset_units'])) {
                 $trips->setAssetUnits($row, (string) $data['asset_units']);
             } else {
-                $trips->setMember($row, Party::query()->findOrFail($data['party_id'] ?? 0), (string) ($data['role'] ?? 'crew'), isset($data['units']) ? (string) $data['units'] : null);
+                $trips->setMember($row, Party::query()->pickable()->findOrFail($data['party_id'] ?? 0), (string) ($data['role'] ?? 'crew'), isset($data['units']) ? (string) $data['units'] : null);
             }
         });
     }
@@ -150,7 +150,7 @@ class TripsController extends BusinessController
         // Each id must be one of the shop's: another shop's is refused, never quietly dropped
         $category = Account::query()->where('type', 'expense')->findOrFail($data['account_id']);
         $paidFrom = ! empty($data['paid_from_id']) ? Account::query()->where('is_money', true)->findOrFail($data['paid_from_id']) : null;
-        $party = ! empty($data['party_id']) ? Party::query()->findOrFail($data['party_id']) : null;
+        $party = ! empty($data['party_id']) ? Party::query()->pickable()->findOrFail($data['party_id']) : null;
 
         return $this->done(fn () => $trips->expense($row, $category, Num::toInt((string) $data['amount'], Num::MONEY), $data['date'], $paidFrom, $party, $data['note'] ?? null, $request->user()));
     }

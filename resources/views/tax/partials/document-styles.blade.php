@@ -39,6 +39,7 @@
         table.lines, table.lines tbody, table.lines tr, table.lines td { display: block; width: auto; }
         table.lines tr { border: 1px solid #EAF0EF; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
         table.lines td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; text-align: end; white-space: normal; }
+        table.lines td:empty { display: none; }
         table.lines td[data-label]::before { content: attr(data-label); color: #5F7680; font-size: 12px; font-weight: 600; text-align: start; }
     }
     @media print { body { background: #fff; } .sheet { border: 0; margin: 0; padding: 0; } .actions { display: none; } }

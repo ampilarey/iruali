@@ -96,6 +96,11 @@ class AnonymiseTest extends TestCase
     protected const NOT_PERSONAL = [
         // Business tools fees (docs/BUSINESS_TOOLS_BUILD.md): iruali staff's note about a shop's feature, and a charge's last day
         'shop_features.note', 'shop_feature_charges.period_to',
+        'biz_assets.name', // a shop's boats and fields ("Dhoni Hiyala"): not about a person
+        'biz_trips.name', // a trip's or harvest's label ("12 Mar"): not about a person
+        'biz_items.name', // a shop's stock items ("Block ice", "Bait"): not about a person
+        'biz_locations.name', // a shop's stores ("Main store", "Boat"): not about a person
+        'biz_accounts.name', // the names of a shop's accounts ("Bank", "Boat insurance"): not about a person
         // Shop and catalogue text that is public anyway
         'brands.name', 'brands.name_dv', 'campaigns.name', 'categories.name', 'islands.name', 'multibuy_offers.name',
         'esim_locations.name', 'esim_packages.name', 'esim_locations.note', // countries, travel eSIM plans and the team's public coverage note
@@ -115,7 +120,7 @@ class AnonymiseTest extends TestCase
         'product_change_requests.rejection_reason', 'products.rejection_reason', 'seller_verifications.rejection_reason', 'wallet_transactions.note',
         'points_transactions.note', 'bank_statement_lines.description', 'expenses.description', 'shop_discount_codes.applies_to',
         'seller_bank_accounts.bank_name_other', 'item_requests.title', 'product_reviews.title', 'banners.title',
-        'categories.meta_title', 'products.meta_title', 'products.preorder_note', 'seller_payouts.invoice_details',
+        'categories.meta_title', 'products.meta_title', 'products.preorder_note',
         // Counts and years, not people
         'newsletter_issues.recipients_count', 'sms_campaigns.recipients_count', 'users.birthday_offer_year',
         // Kept as-is: hashed or already random, or files that are never copied to the staging site
@@ -124,7 +129,7 @@ class AnonymiseTest extends TestCase
 
     public function test_every_column_that_looks_personal_is_covered_or_explained(): void
     {
-        $pattern = '/(^|_)(name|phone|email|address|account_number|message|body|tin|ip|ip_address|comment|note|notes|details|reason|title|to)$|birth|recipient|guest_|gift_receiver|national_id/';
+        $pattern = '/(^|_)(name|phone|email|address|account_number|message|body|tin|ip|ip_address|comment|note|notes|details|reason|title|to|memo)$|birth|recipient|guest_|gift_receiver|national_id/';
         $covered = array_merge(AnonymiseCommand::COVERED, self::NOT_PERSONAL);
         $deletedTables = collect(AnonymiseCommand::COVERED)->filter(fn ($c) => str_ends_with($c, '.*'))->map(fn ($c) => substr($c, 0, -2))->all();
 

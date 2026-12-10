@@ -88,6 +88,15 @@ class MessagingService
         );
     }
 
+    /** A business (or person) and the shop that sent it an invoice, about that invoice (Business tools). */
+    public function tradeConversation(User $buyer, User $shop, string $number): Conversation
+    {
+        return Conversation::firstOrCreate(
+            ['kind' => Conversation::TRADE, 'customer_id' => $buyer->id, 'seller_id' => $shop->id, 'subject' => Str::limit($number, 190)],
+            ['status' => 'open']
+        );
+    }
+
     /** The customer's open thread with iruali support, or a new one (saved with its first message). */
     public function supportConversation(User $customer): Conversation
     {

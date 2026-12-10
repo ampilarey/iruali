@@ -37,6 +37,7 @@
                     <tr><td class="p-3">Sales by iruali's own shop, {{ \App\Support\OwnShop::get()->shopName() }} (net of refunds, without GST; what the goods cost is entered under expenses)</td><td class="p-3 text-end">{{ $money($pnl['income']['own_shop']) }}</td></tr>
                 @endif
                 <tr><td class="p-3">Delivery and small-order fees (net, without GST)</td><td class="p-3 text-end">{{ $money($pnl['income']['delivery']) }}</td></tr>
+                <tr data-income="business"><td class="p-3">Business tools fees paid (without GST)</td><td class="p-3 text-end">{{ $money($pnl['income']['business']) }}</td></tr>
                 <tr class="font-semibold"><td class="p-3">Income</td><td class="p-3 text-end">{{ $money($pnl['income_total']) }}</td></tr>
                 @if($pnl['promotions'] > 0)<tr><td class="p-3">Vouchers and points (iruali's: the shops are paid the full price)</td><td class="p-3 text-end">−{{ $money($pnl['promotions']) }}</td></tr>@endif
                 @if($pnl['card_fees'] > 0)<tr><td class="p-3">Card fees (estimate: {{ $cardFeePercent }}% of {{ $money($pnl['card_total']) }} paid by card)</td><td class="p-3 text-end">−{{ $money($pnl['card_fees']) }}</td></tr>@endif

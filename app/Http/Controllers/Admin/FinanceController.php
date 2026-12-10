@@ -87,6 +87,7 @@ class FinanceController extends Controller
             fputcsv($out, ['Commission (net of refunds, without GST)', $pnl['income']['commission']]);
             fputcsv($out, ['Sales by iruali\'s own shop (net, without GST)', $pnl['income']['own_shop']]);
             fputcsv($out, ['Delivery and small-order fees (net, without GST)', $pnl['income']['delivery']]);
+            fputcsv($out, ['Business tools fees paid (without GST)', $pnl['income']['business']]);
             fputcsv($out, ['Income', $pnl['income_total']]);
             if ($pnl['promotions'] > 0) {
                 fputcsv($out, ['Vouchers and points (iruali\'s)', -$pnl['promotions']]);

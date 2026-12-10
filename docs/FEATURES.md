@@ -735,6 +735,81 @@ one (`App\Services\QuoteService`; routes in `routes/web/quotes.php`, tables `quo
   (`admin.quotes.close`; a quote in the cart comes out). Only these staff actions are in the audit
   log (`quote.message`, `quote.closed`); what customers and shops do is not.
 
+## Business tools (Seller Centre → Business tools)
+
+Tools a shop uses to run its business inside iruali, each switched on per shop by an admin with its
+own price, one-time or monthly, free for a trial if the admin sets it (Admin → Business tools). Plan:
+`docs/BUSINESS_TOOLS_PLAN.md`; build order and rules: `docs/BUSINESS_TOOLS_BUILD.md`. Code in
+`app/Business`; every table `biz_*` carries the shop and is read only through `OfShop`
+(`ShopIsolationTest` proves one shop never reaches another's rows).
+
+- **Fees (part 1).** Monthly fees charged in advance from the next payout, receipts `INV-B-000001`
+  (the shop's tax details kept as issued; in iruali's GST report and Finance income in the month paid);
+  unpaid for 14 days → that feature read-only (pages open, changes refused), paid → on at once.
+  `business:bill` daily. Never charged for days free (trial), off, read-only (by an admin or for an
+  unpaid fee) or while the shop is suspended; a charge is never due before the day it is made. An
+  admin switching a feature on while a fee is unpaid keeps it on for 14 days more. Trade connections
+  stay free, and do not open people and the books by themselves.
+- **People and books (part 2).** Suppliers, customers, workers; double-entry books in laari
+  (`Books`, the only writer); opening balances; statements printable and shared by a signed link;
+  closing the books through a day. `business:check` proves the books nightly.
+- **Stock (part 3).** Items in any unit, moving-average cost, every move kept (`StockLedger`, the only
+  writer, keyed so a repeat moves nothing), counts posted once, waste, low-stock alerts.
+- **Buying (part 4) and selling on invoice (part 5).** Purchases at the price paid each time,
+  invoices (a GST-registered shop's take its iruali invoice series), payments shared over documents
+  oldest first with credit carried, voids that put stock back at its cost, "What I owe", "Who owes
+  me", SMS reminders at most weekly, printable invoices shared by link.
+- **Money and reports (part 6).** Expenses with receipt photos (private), cash and bank, transfers,
+  owner's money; profit, own and owe, money in and out, GST, an export for the accountant; a dashboard.
+- **Telegram (part 7, 8, 9, 11).** Guided entries in the shop's chat: Bought, Sold, Paid a supplier,
+  Got paid, Expense, Count, Paid a worker, New trip, Trip expense, Catch, Settle (owner), Processed;
+  summaries /items /owe /owed /business /trips. A person a shop linked to their own iruali account
+  gets /mypay (wages, shares, bills).
+- **People's own accounts.** A shop sends a person in its books a link; signed in, they see what is
+  about them under My Account → Business with shops (a worker's pay and shares, a customer's
+  bills to confirm or question; a question opens a message thread with the shop).
+- **Trips and shares (part 8).** Boats or fields with their usual share plan (units to 0.001); who
+  went, expenses, what came back at this trip's price (sold on invoice only while Selling is on, with
+  GST as the item has it); settling divides the profit by units exactly (the asset takes the
+  rounding) on the figures the owner was shown; the owner carries a loss unless it is carried into the
+  next trip (the shop's usual rule is set on the set-up page; each open trip can change it and the
+  owner's cut). While open, a wrong line is removed (its stock and income reversed, or its invoice
+  voided) and an expense undone on the trip page, even without Money; a trip with nothing on it can
+  be voided. Once settled it is fixed: its pages and the crew's sheet show the stored settlement, its
+  expenses and invoices cannot be undone elsewhere, and only the owner can undo the settlement, while
+  no share it booked has been paid. Paying shares is for the trip's people and says when it is more
+  than owed. The pages use the shop's words (Harvest, Field, Crop, Workers).
+- **Processing (part 9).** Inputs out, outputs in, cost spread by weight (outputs in one unit) or
+  share, the yield shown when everything is in one unit. An input whose stock is worth less than
+  nothing is refused; a void takes the outputs back out first and restores both sides exactly.
+- **Listings follow stock (part 10).** A listing linked to an item shows what the item allows; online
+  orders and pre-order stock issue the item when the stock is taken (cost of goods sold); a cancel or
+  a return receives back only what went out for that line, even after the listing was unlinked. A
+  paid order (card, transfer, or cash on delivery once confirmed) is an online sale under Selling,
+  marked Online, with the customer and the lines after the shop's own discounts, GST on sales for a
+  registered shop as on its iruali invoice, iruali's commission as an expense, and the rest owed by
+  "iruali (online sales)" (found by a fixed key) until the payout clears it; a cancel or return voids
+  it that day and makes it again for what is left. The marketplace reaches Business tools only through
+  events after commit (`app/Events`, `App\Business\Listings\ListingFollower`), which can never stop an
+  order. Only while the shop's `stock` feature is on: read-only or off, linked listings are set in
+  Seller Centre as before and nothing follows; otherwise the stock page, product form, bulk edit, CSV
+  import and pre-order "Stock arrived" cannot change a linked listing (`StockEdits::linked()`).
+- **Workers and roles (part 11).** Wages (dated, so last month's go in last month), bonuses,
+  deductions, advances; each worker's page with their statement (wages, shares from trips, advances,
+  paid, balance) and an Undo on each wage and payment; a worker still owed stays listed when archived.
+  Roles storekeeper, buyer (suppliers only in People), sales (customers only) and accountant, and
+  managers for everything but the owner's pages (`config/shop_staff.php`); the owner's own money in
+  and out (and its undo) is the owner's, opening balances the owner's or a manager's, and going over
+  a credit limit needs the owner or a manager.
+- **Trade connections (part 12).** Linked shops (invited by link or SMS): invoices arrive as bills to
+  confirm, payments ask to be confirmed, a question opens a message thread, both balances side by
+  side; the public page shows only how many and since when.
+- **Finishing (part 13).** Download everything (zip of CSVs; the owner's also has the shop's fees and
+  their receipts, a manager's or accountant's does not); a feature switched off stays read-only
+  for 90 days, and a closed or suspended shop downloads its records from My Account; help per tool in
+  both languages; admin usage and charges, a read-only logged support view. Seller Terms addition:
+  `docs/BUSINESS_TOOLS_TERMS_DRAFT.md` (draft, not in force).
+
 ## Operations
 
 **Deploy and release.** `main` auto-deploys to test.iruali.mv (`TEST_AUTO_DEPLOY.md`);

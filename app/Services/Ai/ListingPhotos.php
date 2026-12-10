@@ -52,6 +52,15 @@ class ListingPhotos
         return $paths;
     }
 
+    /**
+     * One uploaded picture cleaned the same way (upright, at most KEEP_EDGE px, a plain JPEG with nothing
+     * hidden in it): for other private photos, such as Business tools receipts. Null when not a picture.
+     */
+    public function cleanUpload(UploadedFile $file): ?string
+    {
+        return $this->clean((string) file_get_contents($file->getRealPath()), $file->getRealPath(), self::KEEP_EDGE);
+    }
+
     /** @return array{bytes: string, mime: string}|null the smaller copy that is sent to be read */
     public function forSending(string $path): ?array
     {

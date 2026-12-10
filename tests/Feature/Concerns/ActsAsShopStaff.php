@@ -42,6 +42,12 @@ trait ActsAsShopStaff
         return \App\Business\Billing\ShopFeatureCharge::create(['shop_id' => $shop->id, 'shop_feature_id' => $feature->id, 'feature' => 'stock', 'period_from' => now()->toDateString(), 'period_to' => now()->addMonth()->toDateString(), 'amount' => 100, 'status' => 'paid', 'due_on' => now()->toDateString(), 'paid_on' => now()->toDateString(), 'paid_by' => 'transfer'])->id;
     }
 
+    /** One of the shop's Business tools people (made in the shop's own books). */
+    protected function businessPartyFor(User $shop): int
+    {
+        return \App\Business\Support\BusinessContext::for($shop, fn () => \App\Business\Models\Party::query()->create(['name' => 'Ali Boat', 'is_supplier' => true])->getKey());
+    }
+
     /** An approved shop: the owner's account, with the seller role. */
     protected function staffedShop(string $name = 'Lagoon Traders', array $attributes = []): User
     {
@@ -162,6 +168,29 @@ trait ActsAsShopStaff
                 // Business tools (docs/BUSINESS_TOOLS_BUILD.md): a feature's key, and one of the shop's fees
                 'feature' => 'stock',
                 'charge' => $this->businessChargeFor($shop),
+                // One of the shop's people and an entry about them (Business tools → People, part 2)
+                'party' => $this->businessPartyFor($shop),
+                'entry' => 1,
+                // One of the shop's stock items and a stock count (Business tools → Stock, part 3)
+                'item' => \App\Business\Support\BusinessContext::for($shop, fn () => \App\Business\Models\Item::query()->create(['name' => 'Ice', 'unit' => 'kg', 'kind' => 'supply'])->getKey()),
+                'count' => 1,
+                'move' => 1,
+                // A purchase and a payment (Business tools → Buying, part 4)
+                'doc' => 1,
+                'payment' => 1,
+                // Business tools → Money (part 6)
+                'transfer' => 1,
+                'expense' => 1,
+                'report' => 'profit',
+                // Business tools → Trips (part 8)
+                'trip' => 1,
+                'output' => 1,
+                'batch' => 1,
+                'listing' => 1,
+                // Business tools → Connections (part 12)
+                'link' => 1,
+                'inbox' => 1,
+                'code' => str_repeat('a', 32),
                 default => $this->fail("No test record for the route parameter {{$name}}: add one to ActsAsShopStaff::sellerRouteFixtures()."),
             };
         }

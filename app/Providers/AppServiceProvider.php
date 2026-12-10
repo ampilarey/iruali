@@ -88,6 +88,10 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Spatie\Backup\Events\BackupHasFailed::class, function ($event) {
             \App\Support\TeamAlerts::send('backup_failed', 'iruali: the backup failed: '.\Illuminate\Support\Str::limit($event->exception->getMessage(), 150));
         });
+        // Business tools hears orders, payments and payouts only through events (app/Events), after commit
+        \Illuminate\Support\Facades\Event::subscribe(\App\Business\Listings\ListingFollower::class);
+        // A closed shop with Business tools records is told where to see and download them (part 13)
+        \Illuminate\Support\Facades\Event::listen(\App\Events\ShopClosed::class, [\App\Business\Billing\ClosedShopNotice::class, 'handle']);
         // Admin → Sample data keeps finding the generic demo products when admin@example.com is renamed
         User::updated(fn (User $user) => \App\Support\DemoData::rememberRenamedAdmin($user));
 
@@ -131,10 +135,10 @@ class AppServiceProvider extends ServiceProvider
             'severity' => 'info',
         ]);
 
-        // Admin inbox: shops asking for a Business tools feature, and features read-only for an unpaid fee
+        // Admin inbox: shops asking for a Business tools feature (off, or read-only), and features read-only for an unpaid fee
         \App\Support\AdminInbox::register('business_requests', fn () => [
             'label' => 'Shops asking for Business tools',
-            'count' => \App\Business\Billing\ShopFeature::where('state', 'off')->whereNotNull('asked_at')->count(),
+            'count' => \App\Business\Billing\ShopFeature::where('state', '!=', 'on')->whereNotNull('asked_at')->count(),
             'route' => 'admin.business.index',
             'severity' => 'info',
         ]);

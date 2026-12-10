@@ -31,6 +31,10 @@ class ShopStaffAccess
             'owner' => __('Owner'),
             'manager' => __('Manager'),
             'packer' => __('Packer'),
+            'storekeeper' => __('Storekeeper'),
+            'buyer' => __('Buyer'),
+            'sales' => __('Sales'),
+            'accountant' => __('Accountant'),
             default => Str::headline($role),
         };
     }
@@ -38,8 +42,12 @@ class ShopStaffAccess
     public static function roleDescription(string $role): string
     {
         return match ($role) {
-            'manager' => __('Everything in the Seller Centre except bank details, earnings and payouts, tax registration, business verification, holiday mode and staff.'),
+            'manager' => __('Everything in the Seller Centre except bank details, earnings and payouts, tax registration, business verification, holiday mode and staff. In Business tools, everything except set-up, closing the books, settling a trip and the owner\'s own money.'),
             'packer' => __('Orders (view, update, packing slips, pickups), the stock page and product questions.'),
+            'storekeeper' => __('Business tools: stock, stock counts and processing.'),
+            'buyer' => __('Business tools: purchases, paying suppliers and what the shop owes.'),
+            'sales' => __('Business tools: invoices, getting paid and who owes the shop.'),
+            'accountant' => __('Business tools: money, expenses, wages and reports; everything else read-only.'),
             default => '',
         };
     }

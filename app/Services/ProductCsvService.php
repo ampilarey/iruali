@@ -461,7 +461,7 @@ class ProductCsvService
     {
         if ($reviewed) {
             // Stock and hide/show now; names, descriptions, brand and prices join the edit waiting for review
-            if ($stock !== null && ! $product->has_variants) {
+            if ($stock !== null && ! $product->has_variants && ! StockEdits::linked((int) $product->id)) {
                 $product->stock_quantity = $stock;
             }
             if ($active !== null) {
@@ -517,7 +517,7 @@ class ProductCsvService
         if ($salePrice !== null) {
             $product->sale_price = $salePrice;
         }
-        if ($stock !== null && ! $product->has_variants) {
+        if ($stock !== null && ! $product->has_variants && ! StockEdits::linked((int) $product->id)) {
             $product->stock_quantity = $stock;
         }
         if ($active !== null) {
@@ -531,7 +531,7 @@ class ProductCsvService
     {
         if ($reviewed) {
             // Stock now; the variant's price and active join the product's edit waiting for review
-            if ($stock !== null) {
+            if ($stock !== null && ! StockEdits::linked((int) $variant->product_id, (int) $variant->id)) {
                 $variant->stock_quantity = $stock;
                 $variant->save();
                 $variant->product->syncStockFromVariants();
@@ -557,7 +557,7 @@ class ProductCsvService
         if ($price !== null) {
             $variant->price = $price;
         }
-        if ($stock !== null) {
+        if ($stock !== null && ! StockEdits::linked((int) $variant->product_id, (int) $variant->id)) {
             $variant->stock_quantity = $stock;
         }
         if ($active !== null) {

@@ -239,6 +239,9 @@ class OrderService
 
             DB::commit();
 
+            // Heard by Business tools (linked listings), which can never stop or undo the order
+            \App\Events\OrderPlaced::dispatch((int) $order->id);
+
             // Only now that the order is saved: what the checkout page applied and showed is used up
             Session::forget(['voucher_code', self::SESSION_GOODS_SHOWN, BookingFeeService::SESSION_SHOWN, PreorderConfirmService::SESSION_SHOWN]);
             if ($discounts['points']['points_redeemed'] > 0) {
@@ -756,6 +759,7 @@ class OrderService
             // A pre-order puts back only the units whose stock had arrived for it (the rest never existed)
             if ($item->product && $item->stockedQuantity() > 0) {
                 $this->restock($item->product, $item->product_variant_id, $item->stockedQuantity());
+                \App\Events\OrderStockPutBack::dispatch((int) $item->id, $item->stockedQuantity(), 'cancel');
             }
         }
         // Units given back go first to pre-orders still waiting for the same products

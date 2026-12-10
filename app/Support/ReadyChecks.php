@@ -327,14 +327,22 @@ class ReadyChecks
 
                 continue;
             }
-            try {
-                $destination = BackupDestination::create($disk, (string) config('backup.backup.name'));
-                $reachable = $destination->isReachable();
-            } catch (\Throwable $e) {
-                $reachable = false;
+            // Settings left empty are named without asking the network
+            $empty = $this->emptySettings($disk);
+            $destination = null;
+            $reason = $empty === [] ? null : 'these settings are empty: '.implode(', ', $empty);
+            if ($reason === null) {
+                try {
+                    $destination = BackupDestination::create($disk, (string) config('backup.backup.name'));
+                    if (! $destination->isReachable()) {
+                        $reason = $this->why($destination->connectionError);
+                    }
+                } catch (\Throwable $e) {
+                    $reason = $this->why($e);
+                }
             }
-            if (! $reachable) {
-                return $this->fail("Backup {$where} is not reachable", $this->isOffServer($disk)
+            if ($reason !== null || $destination === null) {
+                return $this->fail("Backup {$where} is not reachable: ".$reason, $this->isOffServer($disk)
                     ? "Check the {$disk} disk's settings in .env (for s3: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, AWS_BUCKET, AWS_ENDPOINT), then php artisan config:cache (docs/SERVERS.md → Off-server backups)."
                     : 'Check the disk in config/filesystems.php and that storage/ is writable.');
             }
@@ -361,6 +369,45 @@ class ReadyChecks
 
         return $this->pass(($newestOverall === null ? 'Backups' : 'Newest backup '.$newestOverall->diffForHumans()).', on '.count($disks).' disk(s): '.implode(', ', $disks).' (off the server: '.implode(', ', $offServer).')'
             .($notAsked === [] ? '' : '. Not asked from this page: '.implode(', ', $notAsked).' (php artisan iruali:ready does)'));
+    }
+
+    /**
+     * The .env names of an S3 disk's settings that are empty (only the s3 disk's own settings have names
+     * the owner typed: AWS_*).
+     *
+     * @return list<string>
+     */
+    protected function emptySettings(string $disk): array
+    {
+        if ($disk !== 's3' || config('filesystems.disks.s3.driver') !== 's3') {
+            return [];
+        }
+        $names = ['key' => 'AWS_ACCESS_KEY_ID', 'secret' => 'AWS_SECRET_ACCESS_KEY', 'region' => 'AWS_DEFAULT_REGION', 'bucket' => 'AWS_BUCKET'];
+
+        return array_values(array_filter($names, fn (string $name, string $key) => blank(config("filesystems.disks.s3.{$key}")), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * Why a disk did not answer, in one short line: the storage's own error code and message when it
+     * gave one (AccessDenied, NoSuchBucket, InvalidAccessKeyId...), else the first line of the deepest
+     * error (a name that does not resolve, a refused connection). Never a key: the storage does not
+     * repeat the secret, and the access key id it may echo in its XML is left out.
+     */
+    protected function why(?Throwable $error): string
+    {
+        $deepest = null;
+        for ($e = $error; $e !== null; $e = $e->getPrevious()) {
+            if ($e instanceof \Aws\Exception\AwsException && $e->getAwsErrorCode() !== null) {
+                return Str::limit(trim($e->getAwsErrorCode().': '.$e->getAwsErrorMessage(), ': '), 200);
+            }
+            $deepest = $e;
+        }
+        if ($deepest === null) {
+            return 'no answer';
+        }
+        $line = strtok(trim($deepest->getMessage()), "\n");
+
+        return Str::limit(trim(preg_replace('/<\?xml.*$/s', '', $line === false ? '' : $line) ?? ''), 200) ?: class_basename($deepest);
     }
 
     /** A disk reached over the network (anything but local files and the in-memory test disks) */

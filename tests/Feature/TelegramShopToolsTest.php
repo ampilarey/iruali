@@ -76,6 +76,86 @@ class TelegramShopToolsTest extends TestCase
         return $sellerOrder->fresh();
     }
 
+    public function test_items_lists_business_stock_only_while_the_stock_feature_is_readable(): void
+    {
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            (new \App\Business\Models\Item)->forceFill(['name' => 'Block ice', 'unit' => 'kg', 'kind' => 'supply', 'reorder_level' => '10.000', 'stock_qty' => '4.000'])->save();
+            (new \App\Business\Models\Item)->forceFill(['name' => 'Bait', 'unit' => 'kg', 'kind' => 'supply', 'stock_qty' => '40.000'])->save();
+        });
+        $this->says('/items', '500');
+        $this->assertTrue($this->told('500', 'The bot does not know /items'));
+
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'stock', 'state' => 'read_only', 'billing_from' => now()->toDateString()]);
+        $this->says('📋 Items', '500');
+        $this->assertTrue($this->told('500', "⚠️ Block ice: 4 kg\n• Bait: 40 kg"));
+        $this->says('/items bait', '500');
+        $this->assertTrue($this->told('500', 'Items matching "bait"'));
+        // A packer has no Business tools
+        $this->says('/items', '601');
+        $this->assertFalse($this->told('601', 'Block ice'));
+    }
+
+    public function test_owe_lists_what_the_shop_owes_its_suppliers_while_buying_is_readable(): void
+    {
+        $this->says('/owe', '500');
+        $this->assertTrue($this->told('500', 'The bot does not know /owe'));
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'buying', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $this->says('💸 What I owe', '500');
+        $this->assertTrue($this->told('500', 'You owe no supplier anything.'));
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            $party = \App\Business\Models\Party::query()->create(['name' => 'Ali Ice Plant', 'is_supplier' => true]);
+            app(\App\Business\Services\DocService::class)->purchase($party, today()->subDays(20), [['description' => 'Ice', 'quantity' => 1000, 'unit_price' => 25000]], today()->subDays(5));
+        });
+        $this->says('/owe', '500');
+        $this->assertTrue($this->told('500', "You owe MVR 250.00:\n⚠️ Ali Ice Plant: MVR 250.00 (5 days late)"));
+        $this->says('/owe', '601');
+        $this->assertFalse($this->told('601', 'Ali Ice Plant'));
+    }
+
+    public function test_owed_lists_who_owes_the_shop_while_selling_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'selling', 'state' => 'read_only', 'billing_from' => now()->toDateString()]);
+        $this->says('🧾 Who owes me', '500');
+        $this->assertTrue($this->told('500', 'No customer owes you anything.'));
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            $party = \App\Business\Models\Party::query()->create(['name' => 'Resort Kitchen', 'is_customer' => true]);
+            app(\App\Business\Services\DocService::class)->sale($party, today()->subDays(20), [['description' => 'Tuna', 'quantity' => 1000, 'unit_price' => 30000]], today()->subDays(3));
+        });
+        $this->says('/owed', '500');
+        $this->assertTrue($this->told('500', "Customers owe you MVR 300.00:\n⚠️ Resort Kitchen: MVR 300.00 (3 days late)"));
+    }
+
+    public function test_business_today_sums_the_day_while_money_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'money', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'shop']);
+            $books = app(\App\Business\Services\Books::class);
+            app(\App\Business\Services\DocService::class)->sale(null, today(), [['description' => 'Fish', 'quantity' => 1000, 'unit_price' => 20000]], null, null, ['paid' => 0, 'account' => $books->account('cash')]);
+            app(\App\Business\Services\MoneyService::class)->expense($books->account('expense.fuel'), 5000, today(), $books->account('cash'));
+        });
+        $this->says('📒 Business today', '500');
+        $this->assertTrue($this->told('500', "Sales: MVR 200.00\nMoney in: MVR 200.00 · out: MVR 50.00"));
+    }
+
+    public function test_trips_lists_open_trips_while_trips_is_readable(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'trips', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'selling', 'state' => 'on', 'billing_from' => now()->toDateString()]); // a catch is sold on invoice
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            app(\App\Business\Services\Books::class)->ensureAccounts();
+            $boat = \App\Business\Models\Asset::query()->create(['name' => 'Hiyala', 'kind' => 'boat', 'share_plan' => ['asset' => 1]]);
+            $trip = app(\App\Business\Services\TripService::class)->start($boat, '12 Mar', today());
+            $buyer = \App\Business\Models\Party::query()->create(['name' => 'Market', 'is_customer' => true]);
+            app(\App\Business\Services\TripService::class)->output($trip, null, 'Tuna', 1000, 50000, 'sold', $buyer);
+        });
+        $this->says('⛵ Trips', '500');
+        $this->assertTrue($this->told('500', "Open trips:\n• 12 Mar (Hiyala): in MVR 500.00, out MVR 0.00, profit MVR 500.00"));
+    }
+
     public function test_stock_is_changed_by_replying_with_a_number_or_marked_sold_out(): void
     {
         $mug = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 2, 'name' => ['en' => 'Blue Mug']]);
@@ -165,5 +245,61 @@ class TelegramShopToolsTest extends TestCase
         $this->press('scf:'.$part->order_id.':y', '500');
         $this->assertNotNull($part->order->fresh()->availability_confirmed_at);
         $this->assertTrue($this->told('500', 'Confirmed (by Owner Person).'));
+    }
+
+    public function test_a_listing_that_follows_business_tools_stock_is_not_changed_from_stock(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'stock', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        $linked = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 5, 'name' => ['en' => 'Tuna pack']]);
+        $plain = Product::factory()->create(['seller_id' => $this->shop->id, 'is_active' => true, 'stock_quantity' => 7, 'name' => ['en' => 'Blue Mug']]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () use ($linked) {
+            \App\Business\Models\Setting::query()->create(['kind' => 'fishing']);
+            $item = \App\Business\Models\Item::query()->create(['name' => 'Tuna', 'unit' => 'kg', 'kind' => 'goods']);
+            \App\Business\Models\ItemListing::query()->create(['item_id' => $item->id, 'product_id' => $linked->id, 'units' => '1.000']);
+        });
+
+        $this->says('/stock', '500');
+        $this->assertTrue($this->told('500', 'Blue Mug: 7 in stock.'));
+        $this->assertTrue($this->told('500', 'Tuna pack: 5 in stock. It follows your Business tools stock: change it there.'));
+        $this->assertTrue(Http::recorded(fn ($r) => str_contains($r->url(), '/sendMessage') && str_contains((string) $r['text'], 'Tuna pack') && isset($r['reply_markup']['inline_keyboard'][0]))->isEmpty(), 'no Sold out button');
+
+        // A reply, or an older Sold out button, changes nothing and says why
+        $card = TelegramMessage::where('chat_id', '500')->where('card', 'stock:'.$linked->id)->sole();
+        $this->says('12', '500', (int) $card->message_id);
+        $this->assertTrue($this->told('500', 'Tuna pack follows your Business tools stock'));
+        $this->assertFalse($this->told('500', 'Tuna pack: stock is now'));
+        $this->press('s0:'.$linked->id.':y', '500');
+        $this->assertSame(5, (int) $linked->fresh()->stock_quantity);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'product.stock']);
+
+        // A listing that is not linked still changes here
+        $this->says('3', '500', (int) TelegramMessage::where('chat_id', '500')->where('card', 'stock:'.$plain->id)->sole()->message_id);
+        $this->assertSame(3, (int) $plain->fresh()->stock_quantity);
+    }
+
+    public function test_business_today_counts_only_real_money_in_and_out(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'money', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            \App\Business\Models\Setting::query()->create(['kind' => 'shop']);
+            $books = app(\App\Business\Services\Books::class);
+            $money = app(\App\Business\Services\MoneyService::class);
+            $money->transfer('owner_in', null, $books->account('cash'), 100000, today());
+            $money->transfer('transfer', $books->account('cash'), $books->account('bank'), 50000, today()); // the shop's own money, moved
+            $money->voidExpense($money->expense($books->account('expense.fuel'), 5000, today(), $books->account('cash'))); // entered, then undone
+            $this->assertSame([], app(\App\Business\Services\BooksCheck::class)->problems());
+        });
+        $this->says('📒 Business today', '500');
+        $this->assertTrue($this->told('500', 'Money in: MVR 1,000.00 · out: MVR 0.00'));
+    }
+
+    public function test_items_finds_an_item_by_its_dhivehi_name(): void
+    {
+        \App\Business\Billing\ShopFeature::create(['shop_id' => $this->shop->id, 'feature' => 'stock', 'state' => 'on', 'billing_from' => now()->toDateString()]);
+        \App\Business\Support\BusinessContext::for($this->shop, function () {
+            (new \App\Business\Models\Item)->forceFill(['name' => 'Block ice', 'name_dv' => 'ގަނޑު އައިސް', 'unit' => 'kg', 'kind' => 'supply', 'stock_qty' => '4.000'])->save();
+        });
+        $this->says('/items ގަނޑު', '500');
+        $this->assertTrue($this->told('500', '• Block ice: 4 kg'));
     }
 }

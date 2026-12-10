@@ -239,6 +239,7 @@ class FulfilmentService
             foreach ($part->items()->with('product')->get() as $item) {
                 if ($item->product && $item->stockedQuantity() > 0) {
                     app(OrderService::class)->restock($item->product, $item->product_variant_id, $item->stockedQuantity());
+                    \App\Events\OrderStockPutBack::dispatch((int) $item->id, $item->stockedQuantity(), 'cancel');
                 }
                 // A pre-order line still waiting for stock stops waiting: it no longer counts against the
                 // product's pre-order limit, is not flagged late, and stock that arrives (or the units

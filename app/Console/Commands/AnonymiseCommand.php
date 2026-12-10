@@ -36,7 +36,7 @@ class AnonymiseCommand extends Command
         'users.banned_reason', 'users.remember_token', 'users.avatar',
         'personal_access_tokens.*', 'sessions.*', 'password_reset_tokens.*', 'otps.*',
         'push_subscriptions.*', 'social_accounts.*',
-        'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', // a staging copy must never message real chats
+        'telegram_links.*', 'telegram_connect_codes.*', 'telegram_messages.*', 'telegram_flows.*', // a staging copy must never message real chats
         'esim_orders.*', // customers' eSIMs (activation codes): never on a staging copy
         'orders.shipping_address', 'orders.shipping_city', 'orders.shipping_phone', 'orders.shipping_zip',
         'orders.guest_email', 'orders.guest_name', 'orders.gift_receiver_name', 'orders.gift_receiver_phone', 'orders.gift_message',
@@ -56,6 +56,10 @@ class AnonymiseCommand extends Command
         'newsletter_subscribers.email', 'newsletter_deliveries.email', 'stock_alerts.email', 'ordering_back_requests.email',
         'shop_discount_redemptions.email', 'seller_waitlist.email', 'shop_staff_invitations.email',
         'seller_verifications.national_id_number',
+        // Business tools: a shop's suppliers, customers and workers (docs/BUSINESS_TOOLS_BUILD.md, part 2)
+        'biz_parties.name', 'biz_parties.phone', 'biz_parties.address', 'biz_parties.id_number', 'biz_parties.notes',
+        'biz_stock_moves.reason', 'biz_stock_counts.note', 'biz_docs.note', 'biz_docs.void_reason', 'biz_payments.note', 'biz_expenses.note', 'biz_transfers.note', 'biz_trips.note', 'biz_batches.note', 'biz_inbox.note', 'biz_docs.customer_note',
+        'biz_entries.description', 'biz_entry_lines.memo', 'biz_docs.issued_details', 'shop_feature_charges.receipt_details', 'seller_payouts.invoice_details', // entry labels carry people's names ('Invoice S-000001 to Aminath')
         'business_profiles.company_name', 'business_profiles.tin', 'business_profiles.business_address',
         'quote_requests.business_name', 'quote_requests.business_tin', 'quote_requests.business_address', 'quote_requests.notes',
         'quote_messages.body',
@@ -89,6 +93,7 @@ class AnonymiseCommand extends Command
             'seller waiting list emails replaced' => DB::table('seller_waitlist')->count(),
             'business details (profiles, orders, quote requests) replaced' => DB::table('business_profiles')->count() + DB::table('orders')->whereNotNull('buyer_business_name')->count() + DB::table('quote_requests')->count(),
             'quote request messages replaced' => DB::table('quote_messages')->count(),
+            'Business tools people (suppliers, customers, workers) replaced' => DB::table('biz_parties')->count(),
             'saved addresses replaced' => DB::table('addresses')->count(),
             'shop bank accounts replaced' => DB::table('seller_bank_accounts')->count(),
             'texts sent (numbers and wording) replaced' => DB::table('sms_messages')->count(),
@@ -198,6 +203,23 @@ class AnonymiseCommand extends Command
         $chunked('orders', fn (int $id) => ['buyer_business_name' => "Business {$id}", 'buyer_tin' => null, 'buyer_business_address' => "Test business address {$id}"], fn ($q) => $q->whereNotNull('buyer_business_name'));
         $chunked('quote_requests', fn (int $id) => ['business_name' => "Business {$id}", 'business_tin' => null, 'business_address' => "Test business address {$id}", 'notes' => null]);
         $chunked('quote_messages', fn (int $id) => ['body' => "Message {$id}"]);
+        $chunked('biz_parties', fn (int $id) => ['name' => self::fakeName($id), 'phone' => (string) (7000000 + $id), 'address' => "Test address {$id}", 'id_number' => null, 'notes' => null]);
+        // Why stock changed and a count's note are typed freely and can name people
+        DB::table('biz_stock_moves')->whereNotNull('reason')->update(['reason' => 'Stock changed']);
+        DB::table('biz_stock_counts')->update(['note' => null]);
+        DB::table('biz_docs')->update(['note' => null, 'customer_note' => null, 'issued_details' => null]); // the tax details frozen on an invoice name the buyer
+        // Copies of the shop owner's name and address on fee receipts and payout invoices (pages rebuild them from the anonymised user)
+        DB::table('shop_feature_charges')->update(['receipt_details' => null]);
+        DB::table('seller_payouts')->update(['invoice_details' => null]);
+        DB::table('biz_docs')->whereNotNull('void_reason')->update(['void_reason' => 'Voided']);
+        DB::table('biz_payments')->update(['note' => null]);
+        DB::table('biz_expenses')->update(['note' => null]);
+        DB::table('biz_transfers')->update(['note' => null]);
+        DB::table('biz_trips')->update(['note' => null]);
+        DB::table('biz_batches')->update(['note' => null]);
+        DB::table('biz_inbox')->update(['note' => null]);
+        DB::table('biz_entries')->update(['description' => DB::raw("CONCAT('Entry ', id)")]);
+        DB::table('biz_entry_lines')->update(['memo' => null]);
 
         $chunked('seller_orders', fn (int $id) => ['gst_business_name' => "Business {$id}", 'gst_tin' => null, 'gst_business_address' => "Test business address {$id}"], fn ($q) => $q->whereNotNull('gst_business_name'));
 
@@ -227,7 +249,7 @@ class AnonymiseCommand extends Command
         DB::table('sessions')->delete();
         DB::table('password_reset_tokens')->delete();
         DB::table('push_subscriptions')->whereNotIn('user_id', $staffIds)->delete();
-        foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_links'] as $table) {
+        foreach (['telegram_messages', 'telegram_connect_codes', 'telegram_flows', 'telegram_links'] as $table) {
             DB::table($table)->delete();
         }
         // ...nor post as the live bot or to the team's real group

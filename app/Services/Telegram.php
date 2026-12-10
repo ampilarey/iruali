@@ -280,7 +280,7 @@ class Telegram
     /** The bot's menu of commands (each answers only where it applies: a shop's chat, a customer's, the team's) */
     public const COMMANDS = [
         'orders' => 'Shops: orders waiting to be packed or sent',
-        'stock' => 'Shops: change stock from here',
+        'stock' => 'Shops: change a listing\'s stock (not one linked to Business tools)',
         'preorders' => 'Shops: pre-orders waiting for your yes',
         'holiday' => 'Shops: holiday mode on or off',
         'today' => 'Today\'s orders and sales',

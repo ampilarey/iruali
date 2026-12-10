@@ -28,7 +28,7 @@ class BusinessHomeController extends Controller
     public function home(BusinessBilling $billing): View
     {
         $shop = $this->shop();
-        $billing->settleFromPayouts(); // a payout paid since the last nightly run shows as paid now
+        $billing->settleFromPayouts($shop->id); // a payout paid since the last nightly run shows as paid now, and its feature is on
         $rows = ShopFeature::where('shop_id', $shop->id)->get()->keyBy('feature');
 
         $features = collect((array) config('business.features'))->map(fn (array $info, string $key) => [
@@ -42,8 +42,10 @@ class BusinessHomeController extends Controller
             'shop' => $shop,
             'features' => $features,
             'ownShop' => OwnShop::is($shop),
-            'charges' => ShopFeatureCharge::where('shop_id', $shop->id)->latest('period_from')->latest('id')->limit(24)->get(),
+            'charges' => ShopFeatureCharge::where('shop_id', $shop->id)->with('shopFeature')->latest('period_from')->latest('id')->limit(24)->get(),
             'due' => (float) ShopFeatureCharge::where('shop_id', $shop->id)->where('status', ShopFeatureCharge::DUE)->sum('amount'),
+            // A shop with a tool switched on that has not chosen its kind of business yet is asked to
+            'needsSetup' => BusinessAccess::readable($shop, 'people') && \App\Business\Models\Setting::current() === null,
         ]);
     }
 
@@ -71,5 +73,11 @@ class BusinessHomeController extends Controller
         app(\App\Services\GstService::class)->numberBusinessReceipt($row);
 
         return view('business.receipt', ['charge' => $row->fresh() ?? $row, 'back' => route('seller.business.home')]);
+    }
+
+    /** Seller Centre → Help → Business tools (part 13). */
+    public function help(\Illuminate\Http\Request $request): View
+    {
+        return view('seller.business.help', ['feature' => is_string($request->query('feature')) ? $request->query('feature') : null]);
     }
 }

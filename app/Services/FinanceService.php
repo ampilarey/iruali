@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * iruali's own money for a month (Admin → Finance): income from commission, delivery and
- * small-order fees (net of refunds and without GST, from the GST report), card fees (an estimate
+ * small-order fees and Business tools fees (net of refunds and without GST, from the GST report), card fees (an estimate
  * from the card payments and the BML rate in Settings, unless entered as expenses) and the
  * expenses entered, giving a profit or loss.
  */
@@ -26,6 +26,8 @@ class FinanceService
         $income = [
             'commission' => round($report['iruali']['commission']['net'] - $report['iruali']['commission']['net_gst'], 2),
             'delivery' => round($report['iruali']['delivery']['net'] - $report['iruali']['delivery']['net_gst'], 2),
+            // Business tools fees paid this month (docs/BUSINESS_TOOLS_BUILD.md, part 1)
+            'business' => round($report['iruali']['business']['net'] - $report['iruali']['business']['net_gst'], 2),
         ];
 
         // iruali's own shop (OwnShop): what it sold is iruali's income too (net of refunds, without GST)

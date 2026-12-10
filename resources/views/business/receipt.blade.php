@@ -3,9 +3,15 @@
     use App\Support\InvoiceText as T;
     use App\Support\Money;
 
-    $shop = $charge->shop;
-    $profile = \App\Models\ShopTaxProfile::forUser($charge->shop_id);
+    // Built as the commission invoice is: the shop's name, TIN and address and iruali's TIN as they were
+    // when the receipt was issued (GstService::numberBusinessReceipt); read now only for an older receipt
     $tax = (float) $charge->gst_amount > 0;
+    $details = $charge->receipt_details ?? [];
+    if ($details === []) {
+        $profile = \App\Models\ShopTaxProfile::forUser($charge->shop_id);
+        $details = ['name' => $profile?->registered_name ?: $charge->shop?->shopName(), 'tin' => $profile !== null && $profile->isRegistered() ? $profile->tin : null, 'address' => $profile?->business_address, 'platform_tin' => app(\App\Services\GstService::class)->platformTin()];
+    }
+    $platformTin = $tax ? ($details['platform_tin'] ?? null) : null;
     $title = $tax ? 'Tax invoice' : 'Receipt';
 @endphp
 <!DOCTYPE html>
@@ -18,10 +24,13 @@
     @include('tax.partials.document-styles')
 </head>
 <body>
+    {{-- No buttons in the copy saved in "Download everything" (back is null there) --}}
+    @if($back !== null)
     <div class="actions">
         <a href="{{ $back }}" class="btn alt">{{ T::label('Back') }}</a>
         <button type="button" class="btn" onclick="window.print()">{{ T::label('Print / save as PDF') }}</button>
     </div>
+    @endif
     <main class="sheet" data-business-receipt>
         <div class="row">
             <div>
@@ -29,7 +38,7 @@
                 <p class="strong" style="margin-top:8px">{{ Company::legalName() ?? Company::tradingName() }}</p>
                 @if(Company::address())<p class="muted">{{ Company::address() }}</p>@endif
                 @if(Company::registrationNo())<p class="muted">{{ T::label('Registration no.') }} {{ Company::registrationNo() }}</p>@endif
-                @if($tax && app(\App\Services\GstService::class)->platformTin())<p class="muted" style="margin-top:4px">{{ T::label('GST TIN') }} <strong dir="ltr" style="color:#0F2A3A">{{ app(\App\Services\GstService::class)->platformTin() }}</strong></p>@endif
+                @if($platformTin)<p class="muted" style="margin-top:4px">{{ T::label('GST TIN') }} <strong dir="ltr" style="color:#0F2A3A">{{ $platformTin }}</strong></p>@endif
             </div>
             <div class="end">
                 <h1>{{ T::label($title) }}</h1>
@@ -42,8 +51,9 @@
         </div>
 
         <h2>{{ T::label('Invoice to') }}</h2>
-        <p class="strong">{{ $profile?->registered_name ?: $shop?->shopName() }}</p>
-        @if($profile !== null && $profile->isRegistered() && $profile->tin)<p class="muted">{{ T::label('GST TIN') }} <strong dir="ltr" style="color:#0F2A3A">{{ $profile->tin }}</strong></p>@endif
+        <p class="strong">{{ $details['name'] ?? '' }}</p>
+        @if(! empty($details['address']))<p class="muted">{{ $details['address'] }}</p>@endif
+        @if(! empty($details['tin']))<p class="muted">{{ T::label('GST TIN') }} <strong dir="ltr" style="color:#0F2A3A">{{ $details['tin'] }}</strong></p>@endif
 
         <table class="lines">
             <thead><tr>

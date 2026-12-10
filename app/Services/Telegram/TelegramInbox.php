@@ -187,6 +187,22 @@ class TelegramInbox
         }
 
         // A product photo in someone's own chat: a listing helper draft for their shop (ShopTools)
+        // A guided Business tools entry in progress takes what is typed or sent (BusinessFlows), except other commands
+        $flowText = TelegramMenu::command(trim((string) ($message['text'] ?? ''))) ?? trim((string) ($message['text'] ?? ''));
+        if (($chat['type'] ?? '') === 'private' && ($flow = app(BusinessFlows::class)->active($chatId)) !== null
+            && (! str_starts_with($flowText, '/') || preg_match('/^\/cancel\b/', $flowText))) {
+            // The same twenty messages a minute per chat as everything else below (each answer here writes and replies)
+            if (! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-chat:'.$chatId, 20, fn () => true, 60)) {
+                return;
+            }
+            $from = (string) ($message['from']['id'] ?? $chatId);
+            $said = isset($message['photo']) ? app(BusinessFlows::class)->photo($flow, $message, $from) : app(BusinessFlows::class)->text($flow, $flowText, $from);
+            foreach ($said as $card) {
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
+
+            return;
+        }
         if (isset($message['photo']) && ($chat['type'] ?? '') === 'private') {
             if (\Illuminate\Support\Facades\RateLimiter::attempt('telegram-photo:'.$chatId, 12, fn () => true, 60) && ($said = app(ShopTools::class)->photo($message, $chatId)) !== null) {
                 if ($said !== '') {
@@ -236,10 +252,20 @@ class TelegramInbox
         } elseif (preg_match('/^\/(order|customer|shop|week|month|late|lowstock|tell)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($staff = $this->actions->teamMember($chatId, (string) ($chat['type'] ?? ''))) !== null) {
             // The team's own tools, answered only in a staff member's own chat (TeamTools)
             $say(app(TeamTools::class)->answer($m[1], (string) ($m[2] ?? ''), $staff));
-        } elseif (preg_match('/^\/(myorders|track)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($customer = app(CustomerTools::class)->customer($chatId)) !== null) {
-            // A customer's own orders, in the chat they connected
-            $say($m[1] === 'track' ? app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')) : app(CustomerTools::class)->orders($customer));
-        } elseif (preg_match('/^\/(stock|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
+        } elseif (preg_match('/^\/(myorders|track|mypay|myshare)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m) && ($customer = app(CustomerTools::class)->customer($chatId)) !== null) {
+            // A customer's own orders, in the chat they connected; a person shops linked in their records sees that too
+            $say(match ($m[1]) {
+                'track' => app(CustomerTools::class)->track($customer, (string) ($m[2] ?? '')),
+                'mypay', 'myshare' => app(\App\Business\Services\AccountLinks::class)->summary($customer),
+                default => app(CustomerTools::class)->orders($customer),
+            });
+        } elseif (preg_match('/^\/(bought|sold|paidworker|paid|gotpaid|expense|count|newtrip|tripexpense|catch|settle|processed)(?:@\w+)?$/', $text, $m) && ($chat['type'] ?? '') === 'private'
+            && ($cards = app(BusinessFlows::class)->start($m[1], $chatId, (string) ($message['from']['id'] ?? $chatId), TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get())) !== null) {
+            // A guided Business tools entry, in a person's own chat only
+            foreach ($cards as $card) {
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
+        } elseif (preg_match('/^\/(stock|items|owed|owe|business|trips|holiday|preorders)(?:@\w+)?(?:\s+(.*))?$/su', $text, $m)
             && ($cards = app(ShopTools::class)->command($m[1], (string) ($m[2] ?? ''), $links = TelegramLink::active()->where('chat_id', $chatId)->with(['user.roles', 'shop'])->get(), (string) ($message['from']['id'] ?? $chatId))) !== null) {
             // A shop's own tools. A message that can be replied to (a product's stock) is kept in the log with what it is about
             $link = $links->first(fn (TelegramLink $l) => in_array($l->scope, TelegramLink::SHOP_SCOPES, true));
@@ -272,6 +298,19 @@ class TelegramInbox
         $from = (string) ($query['from']['id'] ?? '');
         // A chat pressing buttons too fast is not answered (thirty presses a minute)
         if (! \Illuminate\Support\Facades\RateLimiter::attempt('telegram-press:'.$from, 30, fn () => true, 60)) {
+            return;
+        }
+        // A guided entry's buttons: the old buttons go, the next question comes as a new message
+        if (str_starts_with((string) ($query['data'] ?? ''), 'bf:') && isset($query['message']['chat']['id'])) {
+            $chatId = (string) $query['message']['chat']['id'];
+            $this->telegram->call('answerCallbackQuery', ['callback_query_id' => (string) ($query['id'] ?? '')]);
+            if (isset($query['message']['message_id'])) {
+                $this->telegram->call('editMessageReplyMarkup', ['chat_id' => $chatId, 'message_id' => $query['message']['message_id'], 'reply_markup' => ['inline_keyboard' => []]]);
+            }
+            foreach (app(BusinessFlows::class)->press($chatId, $from, (string) $query['data']) as $card) {
+                $this->telegram->send($chatId, $card['text'], false, $card['buttons']);
+            }
+
             return;
         }
         $result = $this->actions->press((string) ($query['data'] ?? ''), $from);

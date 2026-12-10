@@ -11,6 +11,7 @@
                 @foreach($guides as $otherSlug => $other)
                     <li><a href="{{ route('seller.help.show', $otherSlug) }}" class="flex min-h-11 items-center rounded-lg border border-gray-200 lg:border-0 px-3 py-2 {{ $otherSlug === $slug ? 'bg-primary-600 text-white font-semibold' : 'bg-white lg:bg-transparent text-gray-700 hover:bg-white' }}">{{ $other['title'] }}</a></li>
                 @endforeach
+                <li><a href="{{ $business['url'] }}" class="flex min-h-11 items-center rounded-lg border border-gray-200 lg:border-0 px-3 py-2 bg-white lg:bg-transparent text-gray-700 hover:bg-white">{{ $business['title'] }}</a></li>
             </ul>
         </nav>
 

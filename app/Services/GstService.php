@@ -266,12 +266,37 @@ class GstService
         return route('orders.invoice', [$order, $part, 'booking' => 1]);
     }
 
-    /** The highest number a shop has issued, on an order's invoice or on a booking fee's. */
+    /**
+     * Run $work with the shop's next tax invoice number taken, inside the transaction that holds the
+     * shop's series locked (Business tools invoices of a GST-registered shop, part 5): one unbroken
+     * series with its iruali invoices. $work gets (sequence, number); if it throws, the number is not
+     * used. Call it outside any other transaction (see lockCounter()).
+     *
+     * @template T
+     *
+     * @param  Closure(int, string): T  $work
+     * @return T
+     */
+    public function withShopInvoiceNumber(int $sellerId, Closure $work): mixed
+    {
+        $series = 'shop:'.$sellerId;
+        $this->ensureSeries($series);
+
+        return DB::transaction(function () use ($series, $sellerId, $work) {
+            $last = $this->lockCounter($series);
+            $sequence = $this->takeNumber($series, $last, fn () => $this->highestShopNumber($sellerId));
+
+            return $work($sequence, $this->shopInvoiceNumber($sellerId, $sequence));
+        }, 5);
+    }
+
+    /** The highest number a shop has issued: on an order's invoice, a booking fee's, or a Business tools invoice. */
     protected function highestShopNumber(?int $sellerId): int
     {
         return max(
             (int) SellerOrder::where('seller_id', $sellerId)->max('invoice_sequence'),
             (int) SellerOrder::where('seller_id', $sellerId)->max('deposit_invoice_sequence'),
+            $sellerId ? (int) DB::table('biz_docs')->where('shop_id', $sellerId)->where('kind', 'sale')->max('tax_sequence') : 0,
         );
     }
 
@@ -523,7 +548,8 @@ class GstService
                 }
 
                 $sequence = $this->takeNumber(self::BUSINESS_SERIES, $last, fn () => \App\Business\Billing\ShopFeatureCharge::max('receipt_sequence'));
-                $values = ['receipt_sequence' => $sequence, 'receipt_number' => sprintf('%s-B-%06d', $this->invoicePrefix(), $sequence)];
+                // The shop's tax details and iruali's TIN are kept as they are today, as on the commission invoice
+                $values = ['receipt_sequence' => $sequence, 'receipt_number' => sprintf('%s-B-%06d', $this->invoicePrefix(), $sequence), 'receipt_details' => $this->recipient((int) $locked->shop_id, $locked->shop)];
                 $this->persist($locked, $values);
                 $charge->forceFill($values)->syncOriginalAttributes(array_keys($values));
             });
@@ -564,8 +590,18 @@ class GstService
      */
     protected function payoutRecipient(SellerPayout $payout): array
     {
-        $seller = $payout->seller;
-        $profile = ShopTaxProfile::forUser($payout->seller_id);
+        return $this->recipient((int) $payout->seller_id, $payout->seller);
+    }
+
+    /**
+     * A shop as iruali's invoices to it name it (commission invoices, Business tools receipts), with
+     * iruali's own TIN, as they are today.
+     *
+     * @return array{name: string, tin: ?string, address: ?string, platform_tin: ?string}
+     */
+    protected function recipient(int $sellerId, ?\App\Models\User $seller): array
+    {
+        $profile = ShopTaxProfile::forUser($sellerId);
         $address = collect([$seller?->address, $seller?->city, $seller?->state])->filter()->join(', ');
 
         return [

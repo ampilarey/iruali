@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 @php
-    // Dhivehi reads right-to-left. Admin and Seller Centre pages are English-only for now, so they stay LTR.
-    $rtl = app()->getLocale() === 'dv' && ! request()->routeIs('admin.*', 'seller.*');
+    // Dhivehi reads right-to-left. Admin and Seller Centre pages are English-only for now, so they stay LTR;
+    // Seller Centre → Help (the guides and Business tools help) is written in both languages and follows the
+    // person's language (SetLocale), so it is right-to-left in Dhivehi
+    $rtl = app()->getLocale() === 'dv' && (! request()->routeIs('admin.*', 'seller.*') || request()->routeIs('seller.help', 'seller.help.*'));
     $announcement = \App\Models\Setting::get('announcement_text');
     $contactEmail = \App\Models\Setting::get('contact_email');
     $contactPhone = \App\Models\Setting::get('contact_phone');
@@ -16,7 +18,7 @@
     // No language link while Dhivehi is switched off (Admin → Settings)
     $showLanguage = in_array($otherLocale, \App\Services\LocalizationService::getAvailableLocales(), true);
 @endphp
-{{-- Admin and Seller Centre stay left-to-right in English even in a Dhivehi session, so say "en" there --}}
+{{-- Admin and Seller Centre (but its help) stay left-to-right in English even in a Dhivehi session, so say "en" there --}}
 <html lang="{{ app()->getLocale() === 'dv' && ! $rtl ? 'en' : str_replace('_', '-', app()->getLocale()) }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
@@ -472,16 +474,19 @@
     @if(request()->routeIs('seller.*') && auth()->check())
     {{-- Seller Centre on a phone: the shop's own tabs instead of the shopper's --}}
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-gray-200 shadow-[0_-2px_12px_rgba(15,42,58,0.08)]" style="padding-bottom: env(safe-area-inset-bottom);" aria-label="{{ __('Seller Centre') }}" data-seller-tabs>
-        <div class="grid grid-cols-5 h-16 text-xs font-medium">
-            @php $tab = 'flex flex-col items-center justify-center gap-1'; $sellerUnread = (int) ($messageBadges['seller'] ?? 0); @endphp
+        {{-- Staff see only the tabs their role opens (an accountant has no orders, products or messages); the dashboard takes everyone to their first page --}}
+        <div class="flex h-16 text-xs font-medium">
+            @php $tab = 'flex flex-1 flex-col items-center justify-center gap-1'; $sellerUnread = (int) ($messageBadges['seller'] ?? 0); @endphp
             <a href="{{ route('seller.dashboard') }}" class="{{ $tab }} {{ request()->routeIs('seller.dashboard') ? 'text-primary' : 'text-gray-600' }}"><x-icon name="home" class="w-6 h-6" />{{ __('Dashboard') }}</a>
-            <a href="{{ route('seller.orders') }}" class="{{ $tab }} {{ request()->routeIs('seller.orders*') ? 'text-primary' : 'text-gray-600' }}"><x-icon name="box" class="w-6 h-6" />{{ __('Orders') }}</a>
-            <a href="{{ route('seller.products.index') }}" class="{{ $tab }} {{ request()->routeIs('seller.products*', 'seller.stock*') ? 'text-primary' : 'text-gray-600' }}"><x-icon name="squares" class="w-6 h-6" />{{ __('Products') }}</a>
+            @if(\App\Support\CurrentShop::can('seller.orders'))<a href="{{ route('seller.orders') }}" class="{{ $tab }} {{ request()->routeIs('seller.orders*') ? 'text-primary' : 'text-gray-600' }}"><x-icon name="box" class="w-6 h-6" />{{ __('Orders') }}</a>@endif
+            @if(\App\Support\CurrentShop::can('seller.products.index'))<a href="{{ route('seller.products.index') }}" class="{{ $tab }} {{ request()->routeIs('seller.products*', 'seller.stock*') ? 'text-primary' : 'text-gray-600' }}"><x-icon name="squares" class="w-6 h-6" />{{ __('Products') }}</a>@endif
+            @if(\App\Support\CurrentShop::can('seller.messages'))
             <a href="{{ route('seller.messages') }}" class="{{ $tab }} {{ request()->routeIs('seller.messages*') ? 'text-primary' : 'text-gray-600' }}">
                 <span class="relative"><x-icon name="chat" class="w-6 h-6" />
                     @if($sellerUnread > 0)<span class="absolute -top-1.5 -end-2.5 min-w-5 h-5 px-1 rounded-full bg-sun text-sun-on text-xs font-bold flex items-center justify-center">{{ $sellerUnread }}</span>@endif
                 </span>{{ __('Messages') }}
             </a>
+            @endif
             <a href="{{ route('home') }}" class="{{ $tab }} text-gray-600"><x-icon name="store" class="w-6 h-6" />{{ __('Store') }}</a>
         </div>
     </nav>

@@ -122,7 +122,7 @@ a copy back).
    questions (the two keys do not show while typed):
    ```bash
    cd ~/iruali
-   setenv() { v=$(printf '%s' "$2" | sed 's/[&|\\]/\\&/g'); if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$v|" .env; else [ -n "$(tail -c1 .env)" ] && echo >> .env; printf '%s=%s\n' "$1" "$2" >> .env; fi; }
+   setenv() ( umask 077; f=; while IFS= read -r l || [ -n "$l" ]; do if [ "${l%%=*}" = "$1" ]; then printf '%s=%s\n' "$1" "$2"; f=1; else printf '%s\n' "$l"; fi; done < .env > .env.new || exit 1; [ -n "$f" ] || printf '%s=%s\n' "$1" "$2" >> .env.new; cat .env.new > .env && rm -f .env.new )
    offsite() {
      read -p "Endpoint (https://....r2.cloudflarestorage.com): " ep
      read -p "Bucket name: " bucket
@@ -132,11 +132,14 @@ a copy back).
      setenv AWS_USE_PATH_STYLE_ENDPOINT true
      setenv AWS_ACCESS_KEY_ID "$id"; setenv AWS_SECRET_ACCESS_KEY "$secret"; unset id secret
      setenv BACKUP_DISKS local,s3
-     php artisan config:cache && php artisan backup:run --only-db && php artisan iruali:ready 2>&1 | grep -E "backup|READY"
+     php artisan config:cache && php artisan backup:run --only-db; php artisan iruali:ready 2>&1 | grep -E "backup|READY"
    }
    ```
-3. "Database backup" should say **PASS** and name `s3` as off the server. If it says the off-server
-   disk is not reachable, one of the four answers was wrong: type `offsite` again.
+3. "Database backup" should say **PASS** and name `s3` as off the server (the check runs even when
+   the backup above failed). If it says the off-server disk is not reachable, it says why after the
+   colon: settings left empty are named; `InvalidAccessKeyId` or `SignatureDoesNotMatch` means a key
+   was wrong, `NoSuchBucket` the bucket name, `Could not resolve host` the endpoint. Type `offsite`
+   again and answer all four.
 4. In the bucket on Cloudflare, a file named like `iruali-backup-2026-12-09-02-00-00.zip` appears
    each night. Old copies are deleted by the backup's own clean-up (`config/backup.php`).
 
@@ -147,9 +150,11 @@ The test site keeps `BACKUP_DISKS=local`: its data is not real.
 - **Never run `db:seed` on production.** Reference data was loaded once with
   `PermissionSeeder RoleSeeder CategorySeeder IslandSeeder`; demo seeders never.
 - **Edit `.env` with a helper, not by appending.** The file may lack a final newline, so a plain
-  `echo KEY=value >> .env` glues onto the last line. Use (escapes `& | \`, adds the newline):
+  `echo KEY=value >> .env` glues onto the last line. Use this (it replaces or adds the line, keeps the
+  file's permissions, and handles `& | \` and a missing last newline; the value is written by the
+  shell itself, so a key never shows in the server's process list as `sed` or `grep` arguments would):
   ```bash
-  setenv() { v=$(printf '%s' "$2" | sed 's/[&|\\]/\\&/g'); if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$v|" .env; else [ -n "$(tail -c1 .env)" ] && echo >> .env; printf '%s=%s\n' "$1" "$2" >> .env; fi; }
+  setenv() ( umask 077; f=; while IFS= read -r l || [ -n "$l" ]; do if [ "${l%%=*}" = "$1" ]; then printf '%s=%s\n' "$1" "$2"; f=1; else printf '%s\n' "$l"; fi; done < .env > .env.new || exit 1; [ -n "$f" ] || printf '%s=%s\n' "$1" "$2" >> .env.new; cat .env.new > .env && rm -f .env.new )
   ```
   then `php artisan config:cache`.
 - **Commands that ask questions (`read`) must be wrapped in a function** and the function called

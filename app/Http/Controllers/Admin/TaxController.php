@@ -131,7 +131,8 @@ class TaxController extends Controller
 
     /**
      * Every taxable line of the month: each shop invoice, iruali's commission and delivery on it,
-     * each booking fee's own invoice (and the commission on a fee kept), and each refund, with the
+     * each booking fee's own invoice (and the commission on a fee kept), each Business tools fee
+     * paid (iruali's receipt), and each refund, with the
      * GST recorded on the order.
      *
      * @param  array<string, mixed>  $report
@@ -154,8 +155,11 @@ class TaxController extends Controller
             ->get(['orders.order_number', 'seller_orders.deposit_invoice_number', 'seller_orders.deposit_invoiced_at', 'seller_orders.deposit_kept_at', 'seller_orders.gst_tin', 'seller_orders.gst_registered',
                 'seller_orders.deposit_amount', 'seller_orders.deposit_gst', 'seller_orders.deposit_commission', 'seller_orders.deposit_commission_gst', 'users.business_name', 'users.name']);
         $inMonth = fn ($date) => $date !== null && \Illuminate\Support\Carbon::parse($date)->between($report['from'], $report['to']);
+        // iruali's Business tools fees paid in the month, each with its receipt
+        $businessFees = \App\Business\Billing\ShopFeatureCharge::query()->where('status', 'paid')
+            ->whereBetween('paid_on', [$report['from']->toDateString(), $report['to']->toDateString()])->with('shop')->orderBy('paid_on')->orderBy('id')->get();
 
-        return response()->streamDownload(function () use ($parts, $fees, $inMonth, $report) {
+        return response()->streamDownload(function () use ($parts, $fees, $businessFees, $inMonth, $report) {
             $out = fopen('php://output', 'w');
             fputcsv($out, ['date', 'kind', 'order', 'invoice', 'shop', 'tin', 'amount_incl_gst', 'gst']);
             foreach ($parts as $part) {
@@ -173,6 +177,9 @@ class TaxController extends Controller
                 if ($inMonth($fee->deposit_kept_at)) {
                     fputcsv($out, \App\Support\Csv::row([\Illuminate\Support\Carbon::parse($fee->deposit_kept_at)->toDateString(), 'iruali commission (booking fee kept)', $fee->order_number, '', $shop, '', number_format((float) $fee->deposit_commission, 2, '.', ''), number_format((float) $fee->deposit_commission_gst, 2, '.', '')]));
                 }
+            }
+            foreach ($businessFees as $charge) {
+                fputcsv($out, \App\Support\Csv::row([$charge->paid_on?->toDateString(), 'iruali Business tools fee', '', $charge->receipt_number, $charge->receipt_details['name'] ?? $charge->shop?->shopName(), $charge->receipt_details['tin'] ?? '', number_format((float) $charge->amount, 2, '.', ''), number_format((float) $charge->gst_amount, 2, '.', '')]));
             }
             foreach ($report['refunds'] as $refund) {
                 fputcsv($out, \App\Support\Csv::row([

@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * - Each shop that was GST-registered when its orders were placed: sales and the GST in them,
  *   refunds and the GST in those.
  * - iruali: commission and delivery fees, and the GST in them for orders placed while iruali
- *   was GST-registered.
+ *   was GST-registered; and Business tools fees paid in the month, with the GST fixed on each.
  *
  * A sale counts in the month it was paid. A refund counts in the month a return or dispute was
  * approved, or the paid order was cancelled. Gift-card orders are left out (GST applies when a card
@@ -174,6 +174,12 @@ class GstReportService
             ];
         };
 
+        // Business tools fees (docs/BUSINESS_TOOLS_BUILD.md, part 1), in the month each was paid: iruali's
+        // receipt to the shop, a tax invoice when it has GST. A paid fee is never refunded.
+        $fees = DB::table('shop_feature_charges')->where('status', 'paid')->whereBetween('paid_on', [$from->toDateString(), $to->toDateString()])
+            ->selectRaw('COALESCE(SUM(amount), 0) AS amount, COALESCE(SUM(gst_amount), 0) AS gst')
+            ->first();
+
         $lines = [
             'commission' => $line((float) ($commission->amount ?? 0) + (float) ($kept->amount ?? 0), (float) ($commission->gst ?? 0) + (float) ($kept->gst ?? 0), (float) $refunds->sum('commission'), (float) $refunds->sum('commission_gst')),
             'delivery' => $line(
@@ -182,11 +188,12 @@ class GstReportService
                 (float) $refunds->sum('delivery'),
                 (float) $refunds->sum('delivery_gst'),
             ),
+            'business' => $line((float) ($fees->amount ?? 0), (float) ($fees->gst ?? 0), 0.0, 0.0),
         ];
 
         $totals = [];
         foreach (['amount', 'gst', 'refunded', 'refunded_gst', 'net', 'net_gst'] as $column) {
-            $totals[$column] = round($lines['commission'][$column] + $lines['delivery'][$column], 2);
+            $totals[$column] = round($lines['commission'][$column] + $lines['delivery'][$column] + $lines['business'][$column], 2);
         }
 
         return ['iruali' => $lines, 'iruali_totals' => $totals, 'registered_orders' => $orders->where('gst_platform_registered', true)->count()];
@@ -360,7 +367,7 @@ class GstReportService
         foreach ($report['shops'] as $shop) {
             $rows[] = [$report['month'], 'shop', $text($shop['name']), $shop['tin'], $money($shop['sales']), $money($shop['gst']), $money($shop['refunds']), $money($shop['refund_gst']), $money($shop['net_sales']), $money($shop['net_gst'])];
         }
-        foreach (['commission' => 'iruali commission', 'delivery' => 'iruali delivery fees'] as $key => $label) {
+        foreach (['commission' => 'iruali commission', 'delivery' => 'iruali delivery fees', 'business' => 'iruali Business tools fees'] as $key => $label) {
             $line = $report['iruali'][$key];
             $rows[] = [$report['month'], 'iruali', $label, $this->gst->platformTin(), $money($line['amount']), $money($line['gst']), $money($line['refunded']), $money($line['refunded_gst']), $money($line['net']), $money($line['net_gst'])];
         }

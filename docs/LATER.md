@@ -369,3 +369,41 @@ For a vendor who lists items from online shops abroad and buys them once the cus
 - The two Cursor test passes (draft PRs #105 and #107) covered everything except a live round-trip
   of Google / Facebook / Apple sign-in (no keys in the demo). Their reports can be merged to keep
   them, or the PRs closed.
+
+## Business tools: left for later
+
+Left out by the plan (docs/BUSINESS_TOOLS_PLAN.md, "What is left out for now"):
+
+- Barcode scanning.
+- Several warehouses with transfers between islands (the tables allow places; a shop uses one).
+- Attendance and shift rosters.
+- Pension and tax on wages.
+- Bank feeds.
+- Price lists per customer.
+- Standing orders.
+- A public "trusted trader" score.
+- Reading supplier bills from a photo.
+
+Still open before Business tools is finished:
+
+- **Off-server backups (plan condition 1):** `iruali:ready` must pass on live with a disk off the
+  server before PR #304 (parts 2 to 13) is merged.
+- **Seller Terms:** docs/BUSINESS_TOOLS_TERMS_DRAFT.md is a draft for a lawyer or accountant to read;
+  the new version is then agreed as the existing terms are.
+- **The pilot's month (part 13 "Done when"):** the reviewer runs Catch N Go's whole month on the test
+  site and `business:check` passes. A test runs the same month through the code.
+
+Smaller things for later:
+
+- **Online sales (part 10):** a paid payout books what it paid (fees, refunds and disputes on booked
+  lines included), but the shop's own delivery charge and lines not linked to an item are never
+  booked, so the books show only the linked part of an order. A cancel while stock is read-only
+  leaves the sale and its cost booked and the item short until the nightly check is read.
+- **Telegram:** a chat linked to two shops enters for the shop whose feature is on and whose role
+  allows it (no "which shop?" step); new items are made on the website only; New trip adds everyone
+  as crew (a captain's units are set on the website).
+- **Drafts:** purchases and invoices can be saved as drafts; payments, expenses and batches are short
+  forms posted when saved, and the trip's "If you settle now" is the settlement's draft.
+- **Linking listings:** the item page lists the shop's 200 newest products; a search box would help
+  a shop with more.
+- **Help:** screenshots could be added to the help pages.

@@ -706,6 +706,8 @@ class PreorderService
                     $touchedOrders[(int) $item->order_id] = true;
                 }
                 $item->save();
+                // Heard once committed (a linked listing's Business tools item follows); never stops this
+                \App\Events\PreorderStockAllocated::dispatch((int) $item->id, $give, (int) $item->preorder_allocated_quantity);
             }
 
             // A part with nothing left waiting follows the normal flow (it can be sent now)

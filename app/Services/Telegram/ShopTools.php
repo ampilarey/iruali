@@ -128,6 +128,9 @@ class ShopTools
         if (! $actor = $this->shops->shopActor($from, (int) $product->seller_id, 'seller.stock.update')) {
             return [$this->connectFirst(), false];
         }
+        if (StockEdits::linked((int) $product->id)) {
+            return [$this->followsBusinessStock($product), true];
+        }
         if (! $yes) {
             return ['Mark '.$this->name($product).' as sold out (stock 0)?', false, [[['text' => 'Yes, sold out', 'data' => 's0:'.$product->id.':y']]]];
         }
@@ -153,6 +156,16 @@ class ShopTools
 
         return match ($command) {
             'stock' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.stock.update') ? $this->stockList($link->shop, trim($argument)) : $say($this->connectFirst()),
+            'items' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'stock') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.items.index')
+                ? $say($this->itemsList($link->shop, trim($argument))) : null,
+            'owe' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'buying') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owe')
+                ? $say($this->oweList($link->shop)) : null,
+            'owed' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'selling') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.owed')
+                ? $say($this->owedList($link->shop)) : null,
+            'business' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'money') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.dashboard')
+                ? $say($this->businessToday($link->shop)) : null,
+            'trips' => \App\Business\Billing\BusinessAccess::readable($link->shop, 'trips') && $this->shops->shopActor($from, (int) $link->shop_id, 'seller.business.trips.index')
+                ? $say($this->tripsSoFar($link->shop)) : null,
             'holiday' => $say($this->holiday($link->shop, strtolower(trim($argument)), $from)),
             'preorders' => $this->shops->shopActor($from, (int) $link->shop_id, 'seller.preorders.confirm') ? $this->preordersWaiting($link->shop) : $say($this->connectFirst()),
             default => null,
@@ -174,14 +187,136 @@ class ShopTools
         }
         $cards = [['text' => ($search !== '' ? 'Matching "'.Str::limit($search, 40).'"' : 'Your products lowest on stock').'. Reply to a product\'s message with its new stock number. For others: /stock mug', 'buttons' => [[['text' => 'All stock (website)', 'url' => route('seller.stock')]]], 'card' => null]];
         foreach ($products as $product) {
+            // A listing linked to a Business tools item follows the item's stock: shown, not changed here
+            $linked = StockEdits::linked((int) $product->id);
             $cards[] = [
-                'text' => $this->name($product).': '.(int) $product->stock_quantity.' in stock.',
-                'buttons' => (int) $product->stock_quantity > 0 ? [[['text' => 'Sold out', 'data' => 's0:'.$product->id]]] : [],
+                'text' => $this->name($product).': '.(int) $product->stock_quantity.' in stock.'.($linked ? ' It follows your Business tools stock: change it there.' : ''),
+                'buttons' => ! $linked && (int) $product->stock_quantity > 0 ? [[['text' => 'Sold out', 'data' => 's0:'.$product->id]]] : [],
                 'card' => 'stock:'.$product->id,
             ];
         }
 
         return $cards;
+    }
+
+    /**
+     * Business tools stock (part 3): the items lowest against their reorder level, or those matching a word.
+     * Read only; changes are made on the website, where a reason is asked for.
+     */
+    protected function itemsList(User $shop, string $search): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function () use ($search): string {
+            // Low ones first (Item::isLow()), then the least in stock: ten, picked by the database
+            $items = \App\Business\Models\Item::active()->where('tracks_stock', true)
+                ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$search.'%')->orWhere('name_dv', 'like', '%'.$search.'%')->orWhere('code', $search)))
+                ->orderByRaw('CASE WHEN reorder_level IS NOT NULL AND stock_qty <= reorder_level THEN 0 ELSE 1 END')
+                ->orderBy('stock_qty')->orderBy('name')->limit(10)->get();
+            if ($items->isEmpty()) {
+                return $search !== '' ? 'No item matches "'.Str::limit($search, 40).'".' : 'No stock items yet. Add them in Business tools → Stock.';
+            }
+            $lines = [$search !== '' ? 'Items matching "'.Str::limit($search, 40).'":' : 'Your items, lowest first:'];
+            foreach ($items as $item) {
+                $lines[] = ($item->isLow() ? '⚠️ ' : '• ').$item->name.': '.\App\Business\Support\Num::plain(\App\Business\Support\Num::toInt((string) $item->stock_qty, 3), 3).' '.$item->unit;
+            }
+            $lines[] = 'Business stock: '.route('seller.business.items.index');
+
+            return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → What I owe (part 4): totals by supplier, the overdue first. */
+    protected function oweList(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $rows = app(\App\Business\Services\Balances::class)->owedToSuppliers();
+            if ($rows->isEmpty()) {
+                return 'You owe no supplier anything.';
+            }
+            $lines = ['You owe '.\App\Support\Money::format($rows->sum('owed') / 100).':'];
+            foreach ($rows->take(15) as $row) {
+                $lines[] = ($row['late'] > 0 ? '⚠️ ' : '• ').$row['party']->name.': '.\App\Support\Money::format($row['owed'] / 100).($row['late'] > 0 ? ' ('.$row['late'].' days late)' : '');
+            }
+            $lines[] = 'Pay on the website: '.route('seller.business.owe');
+
+            return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → Who owes me (part 5): totals by customer, the overdue first. */
+    protected function owedList(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $rows = app(\App\Business\Services\Balances::class)->owedByCustomers();
+            if ($rows->isEmpty()) {
+                return 'No customer owes you anything.';
+            }
+            $lines = ['Customers owe you '.\App\Support\Money::format($rows->sum('owed') / 100).':'];
+            foreach ($rows->take(15) as $row) {
+                $lines[] = ($row['late'] > 0 ? '⚠️ ' : '• ').$row['party']->name.': '.\App\Support\Money::format($row['owed'] / 100).($row['late'] > 0 ? ' ('.$row['late'].' days late)' : '');
+            }
+            $lines[] = 'Remind or record a payment: '.route('seller.business.owed');
+
+            return implode("\n", $lines);
+        });
+    }
+
+    /** Business tools → today (part 6): sales, money in and out, and what is due this week. */
+    protected function businessToday(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            if (\App\Business\Models\Setting::current() === null) {
+                return 'Set up Business tools first: '.route('seller.business.setup');
+            }
+            $books = app(\App\Business\Services\Books::class);
+            $money = fn (int $laari) => \App\Support\Money::format($laari / 100);
+            // Real money in and out: each entry's net change over the cash and bank accounts, so money moved between
+            // the shop's own accounts nets to nothing, and an entry undone (with the entry undoing it) is left out
+            $in = $out = 0;
+            $entries = \App\Business\Models\EntryLine::query()->join('biz_entries', 'biz_entries.id', '=', 'biz_entry_lines.entry_id')
+                ->join('biz_accounts', 'biz_accounts.id', '=', 'biz_entry_lines.account_id')->where('biz_accounts.is_money', true)
+                ->whereDate('biz_entries.date', today()->toDateString())->whereNull('biz_entries.reverses_id')->whereNull('biz_entries.reversed_by_id')
+                ->groupBy('biz_entry_lines.entry_id')->toBase()->selectRaw('SUM(biz_entry_lines.debit) AS d, SUM(biz_entry_lines.credit) AS c')->get();
+            foreach ($entries as $entry) {
+                $net = \App\Business\Support\Num::toInt((string) $entry->d, 2) - \App\Business\Support\Num::toInt((string) $entry->c, 2);
+                if ($net > 0) {
+                    $in += $net;
+                } else {
+                    $out -= $net;
+                }
+            }
+            $due = fn (string $kind) => \App\Business\Models\Doc::query()->where('kind', $kind)->where('status', 'posted')->whereColumn('paid', '<', 'total')
+                ->whereNotNull('due_date')->whereDate('due_date', '<=', today()->addDays(7)->toDateString())->get()->sum(fn ($doc) => $doc->openLaari());
+
+            return implode("\n", [
+                'Business today ('.today()->format('j M').'):',
+                'Sales: '.$money(-$books->balance('sales', today(), today())),
+                'Money in: '.$money($in).' · out: '.$money($out),
+                'Customers to pay you this week: '.$money($due('sale')),
+                'Bills to pay this week: '.$money($due('purchase')),
+                'Dashboard: '.route('seller.business.dashboard'),
+            ]);
+        });
+    }
+
+    /** Business tools → trips (part 8): each open trip (harvest) with its figures so far. */
+    protected function tripsSoFar(User $shop): string
+    {
+        return \App\Business\Support\BusinessContext::for($shop, function (): string {
+            $word = (string) (\App\Business\Models\Setting::current()?->word('trips') ?? 'Trips');
+            $open = \App\Business\Models\Trip::query()->with('asset')->where('status', 'open')->latest('started_on')->limit(10)->get();
+            if ($open->isEmpty()) {
+                return 'No open '.mb_strtolower($word).'.';
+            }
+            $service = app(\App\Business\Services\TripService::class);
+            $lines = ['Open '.mb_strtolower($word).':'];
+            foreach ($open as $trip) {
+                $f = $service->figures($trip);
+                $lines[] = '• '.$trip->name.' ('.$trip->asset?->name.'): in '.\App\Support\Money::format($f['income'] / 100).', out '.\App\Support\Money::format($f['expenses'] / 100).', profit '.\App\Support\Money::format($f['profit'] / 100);
+            }
+            $lines[] = 'Settle on the website: '.route('seller.business.trips.index');
+
+            return implode("\n", $lines);
+        });
     }
 
     /** A reply to a product's /stock message: the new number. */
@@ -193,6 +328,9 @@ class ShopTools
         }
         if (! $actor = $this->shops->shopActor($from, (int) $link->shop_id, 'seller.stock.update')) {
             return $this->connectFirst();
+        }
+        if (StockEdits::linked((int) $product->id)) {
+            return $this->followsBusinessStock($product);
         }
         if (! preg_match('/^\d{1,5}$/', trim($text))) {
             return 'Reply with the number in stock now, like 12.';
@@ -355,6 +493,12 @@ class ShopTools
         } finally {
             @unlink((string) $tmp);
         }
+    }
+
+    /** Said for a listing linked to a Business tools item (part 10): only Business tools sets its stock. */
+    protected function followsBusinessStock(Product $product): string
+    {
+        return $this->name($product).' follows your Business tools stock (it is linked to an item), so its stock is not changed here. Change the item\'s stock in Business tools: '.route('seller.business.items.index');
     }
 
     protected function connectFirst(): string

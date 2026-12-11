@@ -46,6 +46,59 @@
         </label>
     </div>
 
+    {{-- Sold by weight or volume: a few boxes that fill in the options below (resources/js/variants.js); every row can be changed after --}}
+    <details class="group/weight rounded-md border border-primary-200 bg-primary-50" data-weight-setup
+             data-label-weight="{{ __('Weight') }}" data-label-volume="{{ __('Volume') }}" data-label-other="{{ __('Other amount') }}"
+             data-per-kg="{{ __('= MVR :price per kg') }}" data-per-litre="{{ __('= MVR :price per litre') }}" data-done="{{ __('Filled in below. Check the rows, then save the product.') }}" data-need-price="{{ __('Type the price first.') }}">
+        <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold text-gray-800 [&::-webkit-details-marker]:hidden">
+            <span>{{ __('Sold by weight or volume? Set it up here') }}</span>
+            <x-icon name="chevron-down" class="h-4 w-4 shrink-0 text-gray-500 transition group-open/weight:rotate-180" />
+        </summary>
+        <div class="space-y-3 border-t border-primary-200 p-3">
+            <p class="text-xs text-gray-600">{{ __('For rice, fish, oil and anything else sold by the kilo or the litre. Type the price per kg or litre and the sizes you sell; the options below are filled in for you.') }}</p>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label class="block text-sm font-medium text-gray-700">{{ __('Sold by') }}
+                    <select class="{{ $small }} mt-1 min-h-11" data-ws-unit>
+                        <option value="g">{{ __('Weight (kg)') }}</option>
+                        <option value="ml" @selected(old('stock_unit', $product->stock_unit) === 'ml')>{{ __('Volume (litres)') }}</option>
+                    </select>
+                </label>
+                <label class="block text-sm font-medium text-gray-700"><span data-ws-price-label data-kg="{{ __('Price per kg (MVR)') }}" data-litre="{{ __('Price per litre (MVR)') }}">{{ __('Price per kg (MVR)') }}</span>
+                    <input type="number" step="0.01" min="0.01" inputmode="decimal" class="{{ $small }} mt-1 min-h-11" dir="ltr" placeholder="130" data-ws-price>
+                </label>
+                <label class="block text-sm font-medium text-gray-700"><span data-ws-stock-label data-kg="{{ __('Stock you have (kg)') }}" data-litre="{{ __('Stock you have (litres)') }}">{{ __('Stock you have (kg)') }}</span>
+                    <input type="number" step="0.001" min="0" inputmode="decimal" class="{{ $small }} mt-1 min-h-11" dir="ltr" placeholder="20" data-ws-stock>
+                </label>
+            </div>
+            <label class="block text-sm font-medium text-gray-700">{{ __('Sizes customers can pick') }}
+                <input type="text" class="{{ $small }} mt-1 min-h-11" dir="ltr" value="250 g, 500 g, 1 kg" data-ws-sizes data-kg="250 g, 500 g, 1 kg" data-litre="250 ml, 500 ml, 1 l">
+                <span class="mt-1 block text-xs font-normal text-gray-600">{{ __('Separate them with commas. Leave it empty if customers only type their own amount.') }}</span>
+            </label>
+            <div class="rounded-md bg-white p-3">
+                <label class="flex items-start gap-2 text-sm font-medium text-gray-800">
+                    <input type="checkbox" class="mt-0.5 h-5 w-5 rounded border-gray-300 text-primary-600 focus:ring-primary-500" checked data-ws-typed>
+                    <span>{{ __('Customers can also type their own amount') }}</span>
+                </label>
+                <div class="mt-2 grid grid-cols-2 gap-3" data-ws-typed-fields>
+                    <label class="block text-xs font-medium text-gray-700">{{ __('In steps of') }}
+                        <select class="{{ $small }} mt-1 min-h-11" data-ws-step>
+                            @foreach([10, 50, 100, 250, 500] as $step)
+                                <option value="{{ $step }}" @selected($step === 50) data-ws-step-option>{{ $step }} g</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="block text-xs font-medium text-gray-700">{{ __('Smallest amount') }} (<span data-ws-small-unit>g</span>)
+                        <input type="number" min="1" inputmode="numeric" class="{{ $small }} mt-1 min-h-11" dir="ltr" value="100" data-ws-smallest>
+                    </label>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="button" class="min-h-11 rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700" data-ws-apply>{{ __('Fill in the options') }}</button>
+                <p class="text-sm text-primary-800" role="status" data-ws-status></p>
+            </div>
+        </div>
+    </details>
+
     <div data-variants-section class="space-y-4 {{ $hasVariants ? '' : 'hidden' }}">
         <div class="rounded-md bg-gray-50 p-3">
             <p class="text-sm font-medium text-gray-700">{{ __('Option types (up to 3)') }}</p>
@@ -155,6 +208,7 @@
                             </td>
                             <td class="px-2 py-2 align-top {{ $uses }}" data-uses-cell>
                                 <input type="number" name="variants[{{ $i }}][units]" aria-label="{{ __('Uses') }}" value="{{ $row['units'] ?? '' }}" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input @disabled(! $sharedStock)>
+                                <span class="mt-1 block text-xs font-medium text-primary-800" data-per-large></span>
 
                                 <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>
                                     <input type="hidden" name="variants[{{ $i }}][typed_amount]" value="0" data-uses-input @disabled(! $sharedStock)>
@@ -241,6 +295,7 @@
                                 </details>
             </td>
             <td class="px-2 py-2 align-top hidden" data-uses-cell><input type="number" name="variants[__I__][units]" aria-label="{{ __('Uses') }}" value="" min="1" max="{{ \App\Support\StockUnits::MAX_UNITS }}" placeholder="1" class="{{ $small }} w-24" dir="ltr" data-uses-input disabled>
+                                <span class="mt-1 block text-xs font-medium text-primary-800" data-per-large></span>
                                 <label class="mt-2 flex items-start gap-1.5 text-xs text-gray-700" data-typed-box>
                                     <input type="hidden" name="variants[__I__][typed_amount]" value="0" data-uses-input disabled>
                                     <input type="checkbox" name="variants[__I__][typed_amount]" value="1" data-typed-amount data-uses-input class="mt-0.5 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" disabled>

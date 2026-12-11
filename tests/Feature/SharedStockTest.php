@@ -291,6 +291,18 @@ class SharedStockTest extends TestCase
         $this->assertSame(2, $line->fresh()->quantity);
         $this->put(route('cart.update', $line), ['quantity' => 7]);
 
+        // The cart shows the amount, priced per kg, and it is changed as an amount (rounded to a step)
+        $this->get(route('cart'))->assertOk()->assertSee('data-typed-line', false)->assertSee('350 g')->assertSee('per kg')
+            ->assertSee('data-typed-cart-amount', false)->assertSee('name="amount" value="350"', false)->assertSee('step="50"', false)->assertDontSee('per 50 g');
+        $this->assertSame(1, app(\App\Services\CartService::class)->count(), 'a typed amount is one item in the cart, not seven');
+        $this->put(route('cart.update', $line), ['amount' => 1260])->assertRedirect();
+        $this->assertSame(25, $line->fresh()->quantity, '1,260 g is 25 steps of 50 g (1.25 kg): more than the old list of 20');
+        $this->get(route('cart'))->assertSee('1.25 kg');
+        $this->put(route('cart.update', $line), ['amount' => 20])->assertRedirect();
+        $this->assertSame(2, $line->fresh()->quantity, 'never under the smallest amount');
+        $this->put(route('cart.update', $line), ['amount' => 350])->assertRedirect();
+        $this->get(route('checkout'))->assertOk()->assertSee('data-typed-line', false)->assertSee('350 g');
+
         $this->product = $product;
         $result = app(OrderService::class)->createOrderFromCart($this->customer, $this->shipping());
         $this->assertTrue($result['success'], $result['message'] ?? '');

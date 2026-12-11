@@ -92,7 +92,13 @@ class CartService
     {
         $cart = $this->currentCart();
 
-        return $cart ? (int) $cart->items()->sum('quantity') : 0;
+        if (! $cart) {
+            return 0;
+        }
+
+        // A line whose amount the shopper typed (350 g is 7 steps of 50 g) is one item, not its number of steps
+        return (int) $cart->items()->leftJoin('product_variants', 'product_variants.id', '=', 'cart_items.product_variant_id')
+            ->selectRaw('COALESCE(SUM(CASE WHEN product_variants.typed_amount = 1 THEN 1 ELSE cart_items.quantity END), 0) AS units')->value('units');
     }
 
     /**

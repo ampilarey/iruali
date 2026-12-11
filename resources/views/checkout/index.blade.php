@@ -191,8 +191,13 @@
                                     <img src="{{ $item->product->mainImage->url ?? '/images/product-placeholder.svg' }}" alt="" class="w-12 h-12 object-cover rounded-lg bg-primary-50 shrink-0">
                                     <div class="min-w-0">
                                         <p class="text-sm font-medium text-gray-900 truncate">{{ $item->product->name }}</p>
-                                        @if($item->variant)<p class="text-xs text-gray-600">{{ $item->variant->displayName() }}</p>@endif
-                                        <p class="text-xs text-gray-500">{{ __('Qty') }}: {{ $item->quantity }}</p>
+                                        @if($item->isTypedAmount())
+                                            {{-- An amount the shopper typed: the amount itself, not its number of steps --}}
+                                            <p class="text-xs text-gray-600" data-typed-line>{{ __('Amount') }}: {{ \App\Support\StockUnits::amount($item->typedAmount(), $item->product->stock_unit) }}</p>
+                                        @else
+                                            @if($item->variant)<p class="text-xs text-gray-600">{{ $item->variant->displayName() }}</p>@endif
+                                            <p class="text-xs text-gray-500">{{ __('Qty') }}: {{ $item->quantity }}</p>
+                                        @endif
                                         @include('checkout._preorder_line', ['line' => $preorderLines[$item->id] ?? null])
                                         @include('quotes._checkout_line', ['item' => $item])
                                     </div>

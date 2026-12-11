@@ -153,6 +153,125 @@ function initEditor(editor) {
         }
     });
 
+    // ---- Sold by weight or volume --------------------------------------------------------------------
+    const setup = editor.querySelector('[data-weight-setup]');
+    const unitSelect = editor.querySelector('select[name="stock_unit"]');
+
+    // "250 g", "1 kg", "1.5kg", "750" (the small unit) -> grams or millilitres; 0 when it is not an amount
+    function parseAmount(text) {
+        const m = String(text).trim().toLowerCase().replace(',', '.').match(/^(\d+(?:\.\d+)?)\s*(kg|kilo|kilos|g|gram|grams|l|lt|ltr|litre|litres|liter|liters|ml)?$/);
+        if (!m) return 0;
+        const large = ['kg', 'kilo', 'kilos', 'l', 'lt', 'ltr', 'litre', 'litres', 'liter', 'liters'].includes(m[2]);
+        return Math.round(parseFloat(m[1]) * (large ? 1000 : 1));
+    }
+
+    // Under each row's "Uses": what its price comes to per kg or litre, so the shop never does the sum
+    function perLarge() {
+        if (!setup) return;
+        const on = !!(shared && shared.checked) && unitSelect && unitSelect.value !== 'piece';
+        const words = on ? (unitSelect.value === 'ml' ? setup.dataset.perLitre : setup.dataset.perKg) : '';
+        rowsBody.querySelectorAll('[data-variant-row]').forEach((row) => {
+            const out = row.querySelector('[data-per-large]');
+            if (!out) return;
+            const price = parseFloat(row.querySelector('input[name$="[price]"]').value);
+            const units = parseInt(row.querySelector('input[name$="[units]"]').value, 10);
+            out.textContent = on && price > 0 && units > 0 ? words.replace(':price', (price / units * 1000).toFixed(2)) : '';
+        });
+    }
+
+    function initSetup() {
+        const unit = setup.querySelector('[data-ws-unit]');
+        const sizes = setup.querySelector('[data-ws-sizes]');
+        const typedBox = setup.querySelector('[data-ws-typed]');
+        const status = setup.querySelector('[data-ws-status]');
+        const key = () => (unit.value === 'ml' ? 'litre' : 'kg');
+
+        function words() {
+            setup.querySelectorAll('[data-ws-price-label], [data-ws-stock-label]').forEach((el) => { el.textContent = el.dataset[key()]; });
+            setup.querySelectorAll('[data-ws-small-unit]').forEach((el) => { el.textContent = unit.value; });
+            setup.querySelectorAll('[data-ws-step-option]').forEach((el) => { el.textContent = el.value + ' ' + unit.value; });
+            // The example sizes follow the unit while they are still the example
+            if (sizes.value === sizes.dataset.kg || sizes.value === sizes.dataset.litre) sizes.value = sizes.dataset[key()];
+        }
+        unit.addEventListener('change', words);
+        typedBox.addEventListener('change', () => setup.querySelector('[data-ws-typed-fields]').classList.toggle('hidden', !typedBox.checked));
+        words();
+
+        function rowFor(option, label) {
+            const want = label.trim().toLowerCase();
+            let found = null;
+            rowsBody.querySelectorAll('[data-variant-row]').forEach((row) => {
+                try {
+                    const values = Object.values(JSON.parse(row.dataset.attributes || '{}')).map((v) => String(v).trim().toLowerCase());
+                    if (values.length === 1 && values[0] === want) found = row;
+                } catch (e) { /* not a row of ours */ }
+            });
+            if (!found) {
+                addRow({ [option]: label });
+                found = rowsBody.querySelector('[data-variant-row]:last-child');
+            }
+            return found;
+        }
+
+        setup.querySelector('[data-ws-apply]').addEventListener('click', () => {
+            const perLargePrice = parseFloat(setup.querySelector('[data-ws-price]').value);
+            if (!(perLargePrice > 0)) {
+                status.textContent = setup.dataset.needPrice;
+                setup.querySelector('[data-ws-price]').focus();
+                return;
+            }
+            toggle.checked = true;
+            if (shared) shared.checked = true;
+            if (unitSelect) unitSelect.value = unit.value;
+            applyToggle();
+
+            // One option type holds the sizes (the name already there is kept)
+            const nameBox = editor.querySelector('[data-option-name]');
+            const valuesBox = editor.querySelector('[data-option-values]');
+            const option = nameBox.value.trim() || (unit.value === 'ml' ? setup.dataset.labelVolume : setup.dataset.labelWeight);
+            nameBox.value = option;
+            const picked = sizes.value.split(',').map((v) => v.trim()).filter((v) => parseAmount(v) > 0);
+            const labels = picked.slice();
+            const priceOf = (amount) => (Math.round(perLargePrice * amount / 10) / 100).toFixed(2);
+
+            picked.forEach((label) => {
+                const row = rowFor(option, label);
+                row.querySelector('input[name$="[units]"]').value = parseAmount(label);
+                row.querySelector('input[name$="[price]"]').value = priceOf(parseAmount(label));
+            });
+            rowsBody.querySelectorAll('[data-typed-amount]').forEach((box) => { box.checked = false; });
+            if (typedBox.checked) {
+                const step = parseInt(setup.querySelector('[data-ws-step]').value, 10) || 50;
+                const row = rowFor(option, setup.dataset.labelOther);
+                labels.push(setup.dataset.labelOther);
+                row.querySelector('input[name$="[units]"]').value = step;
+                row.querySelector('input[name$="[price]"]').value = priceOf(step);
+                row.querySelector('[data-typed-amount]').checked = true;
+                row.querySelector('[data-typed-smallest]').value = Math.max(step, parseInt(setup.querySelector('[data-ws-smallest]').value, 10) || step);
+            }
+            const before = valuesBox.value.split(',').map((v) => v.trim()).filter(Boolean);
+            valuesBox.value = [...new Set(before.concat(labels))].join(', ');
+
+            const stock = parseFloat(setup.querySelector('[data-ws-stock]').value);
+            if (stockInput && stock >= 0) stockInput.value = Math.round(stock * 1000);
+
+            applyShared();
+            refreshEmpty();
+            perLarge();
+            status.textContent = setup.dataset.done;
+            section.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
+
+    if (setup) {
+        initSetup();
+        rowsBody.addEventListener('input', perLarge);
+        if (unitSelect) unitSelect.addEventListener('change', perLarge);
+        if (shared) shared.addEventListener('change', perLarge);
+        generate.addEventListener('click', perLarge);
+        perLarge();
+    }
+
     toggle.addEventListener('change', applyToggle);
     if (shared) shared.addEventListener('change', applyToggle);
     applyToggle();

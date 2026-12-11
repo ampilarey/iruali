@@ -70,6 +70,18 @@ class CartItem extends Model
         return \App\Support\QuantityPrices::priceFor($this->product->wholesale_pricing ?? null, (int) $this->quantity, (float) ($this->product->final_price ?? 0));
     }
 
+    /** A line whose amount the shopper typed (App\Support\StockUnits): its quantity counts steps of the option's units. */
+    public function isTypedAmount(): bool
+    {
+        return $this->quote_request_id === null && $this->variant !== null && $this->variant->setRelation('product', $this->product)->isTypedAmount();
+    }
+
+    /** The amount of a typed line in the stock's unit (grams, millilitres): steps × the step. */
+    public function typedAmount(): int
+    {
+        return (int) $this->quantity * max(1, (int) $this->variant?->units);
+    }
+
     public function getFinalPriceAttribute()
     {
         return $this->unit_price;

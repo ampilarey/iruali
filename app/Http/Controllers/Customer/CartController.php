@@ -157,10 +157,15 @@ class CartController extends Controller
         $this->authorizeItem($item);
 
         $request->validate([
-            'quantity' => 'required|integer|min:1|max:999',
+            'quantity' => 'required_without:amount|integer|min:1|max:999',
+            // A typed amount (grams, millilitres) of a line whose amount the shopper types: turned into steps
+            'amount' => 'nullable|integer|min:1|max:'.\App\Support\StockUnits::MAX_UNITS,
         ]);
 
-        $quantity = min((int) $request->quantity, max(1, $item->availableStock()));
+        $asked = $request->filled('amount') && $item->isTypedAmount()
+            ? (int) max(1, round((int) $request->amount / max(1, (int) $item->variant->units)))
+            : (int) $request->input('quantity', $item->quantity);
+        $quantity = min($asked, max(1, $item->availableStock()));
         if (! $item->quote_request_id) {
             // Never under the smallest amount of the option, or of a product without options
             $quantity = max($quantity, $item->variant ? $item->variant->minimumQuantity() : (int) $item->product?->minimumQuantity());

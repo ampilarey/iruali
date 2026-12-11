@@ -56,4 +56,19 @@ class StockUnits
 
         return ['price' => round($price / $units * 100, 2), 'per' => $unit === 'g' ? __('per 100 g') : __('per 100 ml')];
     }
+
+    /**
+     * What a price for some grams or millilitres comes to per kilogram or litre, as shops and shoppers
+     * think of it. Null for pieces.
+     *
+     * @return array{price: float, per: string}|null
+     */
+    public static function largePrice(float $price, int $units, ?string $unit): ?array
+    {
+        if ($units < 1 || ! in_array($unit, ['g', 'ml'], true)) {
+            return null;
+        }
+
+        return ['price' => round($price / $units * 1000, 2), 'per' => $unit === 'g' ? __('per kg') : __('per litre')];
+    }
 }

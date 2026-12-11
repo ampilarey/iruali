@@ -6,7 +6,7 @@
     $items = $cart->items->filter(fn ($i) => $i->product);
     $subtotal = (float) $cart->total;
     $total = max(0, $subtotal - (float) ($shopDeals['amount'] ?? 0) - (float) $discount);
-    $units = (int) $items->sum('quantity');
+    $units = (int) $items->sum(fn ($i) => $i->isTypedAmount() ? 1 : $i->quantity); // a typed amount is one item
     $undeliverable = $deliveryIsland ? $items->filter(fn ($i) => $i->product->seller_id && in_array((int) $i->product->seller_id, $blockedSellers, true)) : collect();
 @endphp
 
@@ -54,7 +54,14 @@
                             <div class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-x-4 gap-y-2">
                                 <div class="min-w-0">
                                     <a href="{{ route('products.show', $product) }}" class="font-semibold text-dark leading-snug hover:text-primary hover:underline line-clamp-2">{{ $product->name }}</a>
-                                    @if($item->variant)<p class="text-sm text-gray-600">{{ $item->variant->displayNameWithKeys() }}@if($item->variant->sku) <span class="text-xs text-gray-400" dir="ltr">({{ $item->variant->sku }})</span>@endif</p>@endif
+                                    @php
+                                        // An amount the shopper typed: shown as the amount ("350 g"), changed as one, priced per kg or litre
+                                        $typedLine = $item->isTypedAmount();
+                                        $typedStep = $typedLine ? max(1, (int) $item->variant->units) : 1;
+                                        $typedPer = $typedLine ? \App\Support\StockUnits::largePrice((float) $item->unit_price, $typedStep, $product->stock_unit) : null;
+                                    @endphp
+                                    @if($typedLine)<p class="text-sm font-medium text-gray-800" data-typed-line>{{ \App\Support\StockUnits::amount($item->typedAmount(), $product->stock_unit) }}@if($typedPer) <span class="font-normal text-gray-500">· {{ \App\Support\Money::format($typedPer['price']) }} {{ $typedPer['per'] }}</span>@endif</p>
+                                    @elseif($item->variant)<p class="text-sm text-gray-600">{{ $item->variant->displayNameWithKeys() }}@if($item->variant->sku) <span class="text-xs text-gray-400" dir="ltr">({{ $item->variant->sku }})</span>@endif</p>@endif
                                     @if($seller)<p class="text-xs text-gray-500 mt-0.5">{{ __('Sold by') }} {{ $seller->business_name ?: $seller->name }}</p>@endif
                                     @include('cart._holiday_item', ['seller' => $seller])
                                     @if($undeliverable->contains($item))
@@ -66,6 +73,13 @@
                                         <form action="{{ route('cart.update', $item) }}" method="POST" class="flex items-center gap-2">
                                             @csrf
                                             @method('PUT')
+                                            @if($typedLine)
+                                                <label for="qty-{{ $item->id }}" class="text-gray-600">{{ __('Amount') }} ({{ $product->stock_unit }})</label>
+                                                <input id="qty-{{ $item->id }}" type="number" inputmode="numeric" name="amount" value="{{ $item->typedAmount() }}" dir="ltr"
+                                                       min="{{ $item->variant->minimumQuantity() * $typedStep }}" max="{{ max($item->typedAmount(), $item->availableStock() * $typedStep) }}" step="{{ $typedStep }}"
+                                                       class="w-24 rounded-lg border border-gray-300 bg-white px-3 py-1.5 min-h-11 text-sm font-semibold focus:border-primary focus:ring-primary" data-typed-cart-amount>
+                                                <button type="submit" class="inline-flex min-h-11 items-center rounded-lg border border-gray-300 px-3 text-sm font-semibold text-primary hover:bg-gray-50">{{ __('Update') }}</button>
+                                            @else
                                             <label for="qty-{{ $item->id }}" class="text-gray-600">{{ __('Qty') }}</label>
                                             <select id="qty-{{ $item->id }}" name="quantity" onchange="this.form.submit()" class="rounded-lg border border-gray-300 bg-white ps-3 pe-8 py-1.5 min-h-11 text-sm focus:border-primary focus:ring-primary">
                                                 @for($q = 1; $q <= max($item->quantity, min(20, $item->availableStock())); $q++)
@@ -73,6 +87,7 @@
                                                 @endfor
                                             </select>
                                             <noscript><button type="submit" class="text-primary font-semibold">{{ __('Update') }}</button></noscript>
+                                            @endif
                                         </form>
                                         @auth
                                             <form action="{{ route('cart.saveForLater', $item) }}" method="POST">
@@ -89,7 +104,8 @@
                                 </div>
                                 <div class="sm:text-end">
                                     <p class="font-bold text-dark text-lg">{{ \App\Support\Money::format($item->subtotal) }}</p>
-                                    @if($item->quantity > 1)<p class="text-xs text-gray-500">{{ \App\Support\Money::format($item->unit_price) }} {{ __('each') }}</p>@endif
+                                    @if($typedLine && $typedPer)<p class="text-xs text-gray-500">{{ \App\Support\Money::format($typedPer['price']) }} {{ $typedPer['per'] }}</p>
+                                    @elseif($item->quantity > 1)<p class="text-xs text-gray-500">{{ \App\Support\Money::format($item->unit_price) }} {{ __('each') }}</p>@endif
                                     @if($product->was_price && ! $item->variant)<p class="text-xs font-semibold text-coral">{{ __('Save :amount', ['amount' => \App\Support\Money::format($product->savings * $item->quantity)]) }}</p>@endif
                                     @include('cart._shop_deals_line', ['deal' => $shopDeals['lines'][$item->id] ?? null])
                                 </div>

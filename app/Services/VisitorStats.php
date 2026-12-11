@@ -66,10 +66,15 @@ class VisitorStats
                 $source = null;
             }
 
+            $user = $request->user();
             PageView::create([
                 'day' => $day,
                 'session_hash' => $visitor,
+                'account_hash' => $user !== null ? self::accountHash((int) $user->getKey()) : null,
                 'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255),
+                'area' => self::area($request),
+                'who' => self::who($user),
+                'island_id' => self::islandId(),
                 'product_id' => $product instanceof Product ? $product->id : null,
                 'source' => $source,
                 'source_host' => $host,
@@ -93,11 +98,57 @@ class VisitorStats
             // A browser fetching a page ahead in case it is opened is not a visit, nor the offline copies the
             // site's service worker keeps (fetched in the background, not opened)
             && ! in_array(strtolower((string) ($request->header('Sec-Purpose') ?? $request->header('Purpose'))), ['prefetch', 'prerender'], true)
-            && in_array(strtolower((string) $request->header('Sec-Fetch-Dest', 'document')), ['document', ''], true)
+            // A page the visitor opened: a document, or a navigation the site's service worker fetched for them
+            // (public/sw.js passes every page after the first through fetch(): its destination is then "empty",
+            // its mode still "navigate"). The offline copy the worker keeps is neither.
+            && (in_array(strtolower((string) $request->header('Sec-Fetch-Dest', 'document')), ['document', ''], true)
+                || strtolower((string) $request->header('Sec-Fetch-Mode')) === 'navigate')
             && $route !== 'offline'
             && $agent !== '' && ! preg_match(self::ROBOTS, $agent)
-            && ! str_starts_with($route, 'admin.') && ! str_starts_with($route, 'seller.')
-            && ! ($request->user()?->isStaff() ?? false);
+            // The deploy's own test customer is not a visitor
+            && ! ($request->user()?->isSmokeTest() ?? false);
+    }
+
+    /** Which part of the site the page is in: the shop, the Seller Centre or the admin area. */
+    public static function area(Request $request): string
+    {
+        $route = $request->route()?->getName() ?? '';
+
+        return match (true) {
+            str_starts_with($route, 'admin.') => 'admin',
+            str_starts_with($route, 'seller.') => 'seller',
+            default => 'shop',
+        };
+    }
+
+    /** Who is looking: the team, a shop, a signed-in customer or a guest. */
+    public static function who(?\App\Models\User $user): string
+    {
+        return match (true) {
+            $user === null => 'guest',
+            $user->isStaff() => 'staff',
+            $user->isSeller() => 'seller',
+            default => 'customer',
+        };
+    }
+
+    /**
+     * A signed-in person as a hash that is the same every day (the session hash changes daily), so they
+     * are counted once over a week or a month. It cannot be turned back into the account.
+     */
+    public static function accountHash(int $userId): string
+    {
+        return hash_hmac('sha256', 'visitor-account:'.$userId, (string) config('app.key'));
+    }
+
+    /** The island the visitor chose to shop for (the header's "Deliver to"), if any. */
+    protected static function islandId(): ?int
+    {
+        try {
+            return app(ShoppingIsland::class)->island()?->id;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -159,7 +210,9 @@ class VisitorStats
     {
         $days = max(1, $days);
         $from = now('Indian/Maldives')->subDays($days - 1)->toDateString();
-        $base = fn () => PageView::query()->where('day', '>=', $from)->toBase();
+        $all = fn () => PageView::query()->where('day', '>=', $from)->toBase();
+        // The shop's visitors: storefront pages, by anyone but the team
+        $base = fn () => $all()->where('area', 'shop')->where('who', '!=', 'staff');
 
         $perDay = $base()->select('day', DB::raw('COUNT(DISTINCT session_hash) as visitors'), DB::raw('COUNT(*) as views'))->groupBy('day')->get()
             ->keyBy(fn ($row) => substr((string) $row->day, 0, 10));
@@ -182,7 +235,34 @@ class VisitorStats
         $devices = $base()->select('device', DB::raw('COUNT(DISTINCT session_hash) as visitors'))->groupBy('device')->pluck('visitors', 'device')
             ->map(fn ($n) => (int) $n);
 
+        // Who the shop's visitors were (a visit is one person on one day)
+        // (someone signed in is told by their account, so signing in again or a second device is not a second person)
+        $people = $base()->select('who', 'day', DB::raw('COUNT(DISTINCT COALESCE(account_hash, session_hash)) as visitors'))->groupBy('who', 'day')->get()
+            ->groupBy('who')->map(fn ($rows) => (int) $rows->sum('visitors'));
+        // Signed-in people counted once over the whole period (their hash does not change from day to day)
+        $signedIn = (int) $base()->whereNotNull('account_hash')->distinct()->count('account_hash');
+        // The Seller Centre and the admin area, apart: people (once over the period), visits (a person on a day), pages
+        $areas = [];
+        foreach (['seller', 'admin'] as $area) {
+            $row = $all()->where('area', $area)->selectRaw('COUNT(DISTINCT account_hash) as people, COUNT(*) as views')->first();
+            $visits = (int) $all()->where('area', $area)->select('day', DB::raw('COUNT(DISTINCT COALESCE(account_hash, session_hash)) as visitors'))->groupBy('day')->pluck('visitors', 'day')->map(fn ($n) => (int) $n)->sum();
+            $areas[$area] = ['people' => (int) ($row->people ?? 0), 'visits' => $visits, 'views' => (int) ($row->views ?? 0)];
+        }
+        // The team looking at the shop itself: left out of the visitors above
+        $areas['staff_shop'] = (int) $all()->where('area', 'shop')->where('who', 'staff')->count();
+        // The island visitors shop for (chosen in the header), and the atolls those islands are in
+        $byIsland = $base()->select('island_id', DB::raw('COUNT(DISTINCT session_hash) as visitors'), DB::raw('COUNT(*) as views'))->groupBy('island_id')->orderByDesc('visitors')->get();
+        $names = \App\Models\Island::query()->whereIn('id', $byIsland->pluck('island_id')->filter())->get()->keyBy('id');
+        $islands = $byIsland->whereNotNull('island_id')->map(fn ($row) => (object) ['island' => (isset($names[$row->island_id]) ? (string) $names[$row->island_id]->localized_name : 'Island #'.$row->island_id), 'atoll' => (string) ($names[$row->island_id]->atoll ?? ''), 'visitors' => (int) $row->visitors, 'views' => (int) $row->views])->values();
+        $atolls = $islands->groupBy('atoll')->map(fn ($rows, $atoll) => (object) ['atoll' => $atoll !== '' ? $atoll : 'Other', 'visitors' => (int) $rows->sum('visitors')])->sortByDesc('visitors')->values();
+
         return [
+            'people' => $people,
+            'signed_in' => $signedIn,
+            'areas' => $areas,
+            'islands' => $islands->take(15)->values(),
+            'atolls' => $atolls,
+            'no_island' => (int) ($byIsland->firstWhere('island_id', null)->visitors ?? 0),
             'days' => $days,
             'visitors' => (int) $daily->sum('visitors'),
             'views' => (int) $daily->sum('views'),

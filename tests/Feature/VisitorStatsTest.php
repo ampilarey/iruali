@@ -61,7 +61,7 @@ class VisitorStatsTest extends TestCase
         $this->get('/admin/analytics?visitors=1')->assertOk()->assertSee('aria-current="page" >Today', false);
     }
 
-    public function test_robots_previews_prefetches_staff_admin_and_errors_are_not_counted(): void
+    public function test_robots_previews_prefetches_and_errors_are_not_counted_and_the_team_is_never_a_visitor(): void
     {
         $this->visit('/', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
         $this->visit('/', 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)');
@@ -69,7 +69,7 @@ class VisitorStatsTest extends TestCase
         $this->visit('/', 'curl/8.5.0');
         $this->visit('/', '');
         $this->visit('/', self::PHONE, ['Sec-Purpose' => 'prefetch']);
-        $this->visit('/', self::PHONE, ['Sec-Fetch-Dest' => 'empty']); // the service worker keeping an offline copy
+        $this->visit('/', self::PHONE, ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors']); // the service worker keeping an offline copy
         $this->visit('/offline', self::PHONE);
         $this->visit('/no-such-page-here', self::PHONE);
         $this->withHeaders(['User-Agent' => self::PHONE])->getJson('/');
@@ -77,7 +77,9 @@ class VisitorStatsTest extends TestCase
         $this->actingAs($admin)->withHeaders(['User-Agent' => self::PHONE])->get('/');
         $this->actingAs($admin)->withHeaders(['User-Agent' => self::PHONE])->get('/admin/analytics');
 
-        $this->assertSame(0, PageView::count());
+        // The team's own pages are kept apart (who: staff) and are never visitors
+        $this->assertSame(0, PageView::where('who', '!=', 'staff')->count());
+        $this->assertSame(0, VisitorStats::report(7)['views']);
     }
 
     public function test_sources_devices_and_pruning(): void
@@ -111,5 +113,67 @@ class VisitorStatsTest extends TestCase
         $report = VisitorStats::report(7);
         $this->assertSame([1, 1, 7], [$report['visitors'], $report['views'], $report['daily']->count()]);
         $this->assertSame(0, VisitorStats::report(1)['visitors']);
+    }
+
+    public function test_the_seller_centre_and_admin_are_counted_apart_and_never_as_visitors(): void
+    {
+        $shop = User::factory()->create(['is_seller' => true, 'seller_approved' => true, 'business_name' => 'Coral Corner']);
+        $shop->roles()->attach(Role::firstOrCreate(['name' => 'seller'], ['display_name' => 'Seller'])->id);
+        $customer = User::factory()->create();
+        $admin = $this->staff();
+
+        $this->visit('/'); // a guest
+        $this->actingAs($customer)->withHeaders(['User-Agent' => self::PHONE])->get('/');
+        $this->actingAs($customer)->withHeaders(['User-Agent' => self::PHONE])->get('/deals');
+        $this->actingAs($shop)->withHeaders(['User-Agent' => self::PHONE])->get('/');
+        $this->actingAs($shop)->withHeaders(['User-Agent' => self::PHONE])->get('/seller/dashboard')->assertOk();
+        $this->actingAs($shop)->withHeaders(['User-Agent' => self::PHONE])->get('/seller/orders')->assertOk();
+        $this->actingAs($admin)->withHeaders(['User-Agent' => self::COMPUTER])->get('/')->assertOk();
+        $this->actingAs($admin)->withHeaders(['User-Agent' => self::COMPUTER])->get('/admin/orders')->assertOk();
+
+        $this->assertSame(['shop' => 5, 'seller' => 2, 'admin' => 1], PageView::query()->selectRaw('area, COUNT(*) as n')->groupBy('area')->pluck('n', 'area')->map(fn ($n) => (int) $n)->sortKeysUsing(fn ($a, $b) => array_search($a, ['shop', 'seller', 'admin']) <=> array_search($b, ['shop', 'seller', 'admin']))->all());
+        $this->assertSame(['customer', 'guest', 'seller', 'staff'], PageView::query()->distinct()->orderBy('who')->pluck('who')->all());
+        $this->assertNull(PageView::where('who', 'guest')->value('account_hash'));
+        $this->assertSame(VisitorStats::accountHash($customer->id), PageView::where('who', 'customer')->value('account_hash'));
+
+        $report = VisitorStats::report(7);
+        // The shop's pages seen: the guest's, the customer's two and the shop's one; not the team's, not the Seller Centre
+        $this->assertSame(4, $report['views']);
+        $this->assertSame(2, $report['signed_in'], 'the customer and the shop, each once however many pages');
+        $this->assertSame(1, $report['people']['customer']);
+        $this->assertSame(1, $report['people']['seller']);
+        $this->assertSame(['people' => 1, 'visits' => 1, 'views' => 2], $report['areas']['seller']);
+        $this->assertSame(['people' => 1, 'visits' => 1, 'views' => 1], $report['areas']['admin']);
+        $this->assertSame(1, $report['areas']['staff_shop']);
+
+        $page = $this->actingAs($admin)->get('/admin/analytics?visitors=7')->assertOk()->assertSee('data-visitor-who', false)->assertSee('data-visitor-areas', false)->assertSee('Seller Centre');
+        $this->assertMatchesRegularExpression('/data-visitor-signed-in>2</', $page->getContent());
+    }
+
+    public function test_visitors_are_counted_by_the_island_they_shop_for(): void
+    {
+        $male = \App\Models\Island::create(['name' => ['en' => 'Malé'], 'atoll' => 'Kaafu', 'is_active' => true]);
+        $addu = \App\Models\Island::create(['name' => ['en' => 'Hithadhoo'], 'atoll' => 'Seenu', 'is_active' => true]);
+
+        $this->visit('/'); // nothing chosen
+        $this->withSession([\App\Services\ShoppingIsland::SESSION_ISLAND => $male->id])->withHeaders(['User-Agent' => self::PHONE])->get('/');
+        $this->withSession([\App\Services\ShoppingIsland::SESSION_ISLAND => $male->id])->withHeaders(['User-Agent' => self::PHONE])->get('/deals');
+        $this->withSession([\App\Services\ShoppingIsland::SESSION_ISLAND => $addu->id])->withHeaders(['User-Agent' => self::PHONE])->get('/');
+
+        $this->assertSame([null, $male->id, $male->id, $addu->id], PageView::orderBy('id')->pluck('island_id')->all());
+        $report = VisitorStats::report(7);
+        $this->assertContains('Malé', $report['islands']->pluck('island')->all());
+        $this->assertSame(['Kaafu', 'Seenu'], $report['atolls']->pluck('atoll')->sort()->values()->all());
+        $this->actingAs($this->staff())->get('/admin/analytics?visitors=7')->assertOk()->assertSee('data-visitor-islands', false)->assertSee('Malé')->assertSee('Seenu')->assertSee('No island chosen');
+    }
+
+    /** Every page after a visitor's first comes through the site's service worker: a navigation it fetched for them. */
+    public function test_pages_the_service_worker_fetches_for_a_visitor_are_counted(): void
+    {
+        $this->visit('/', self::PHONE, ['Sec-Fetch-Dest' => 'document', 'Sec-Fetch-Mode' => 'navigate']);
+        $this->visit('/deals', self::PHONE, ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'navigate']);
+        $this->visit('/', self::PHONE, ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'navigate']);
+
+        $this->assertSame(['/', '/deals', '/'], PageView::orderBy('id')->pluck('path')->all());
     }
 }

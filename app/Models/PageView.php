@@ -12,7 +12,7 @@ class PageView extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['day', 'session_hash', 'path', 'product_id', 'source', 'source_host', 'device', 'created_at'];
+    protected $fillable = ['day', 'session_hash', 'account_hash', 'path', 'area', 'who', 'island_id', 'product_id', 'source', 'source_host', 'device', 'created_at'];
 
     // day stays the plain Y-m-d text it is stored as (a date cast would add a time, and no longer match)
     protected $casts = ['created_at' => 'datetime'];

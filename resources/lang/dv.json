@@ -5132,5 +5132,10 @@
     "Too much of :item has come and gone since, so this cannot be undone. Count its stock instead.": "މިއަށްފަހު :item ގިނައިން ވަދެ ބޭރުވެފައިވާތީ، މިކަން އަނބުރާ ނުލެވޭނެ. އޭގެ ބަދަލުގައި އެ ތަކެއްޗެއްގެ ސްޓޮކް ގުނުއްވާ.",
     "Trips are not on for your shop now, so this trip expense cannot be undone.": "މިހާރު ތިޔަ ފިހާރައަށް ދަތުރުތައް ހުޅުވާފައި ނުވާތީ، ދަތުރުގެ މި ޚަރަދު އަނބުރާ ނުލެވޭނެ.",
     "Your role cannot change trips, so this trip expense cannot be undone.": "ތިޔަބޭފުޅާގެ ރޯލަށް ދަތުރުތަކަށް ބަދަލެއް ނުގެނެވޭތީ، ދަތުރުގެ މި ޚަރަދު އަނބުރާ ނުލެވޭނެ.",
-    "iruali's payouts clear what it owes: they are not entered by hand.": "iruali އިން ދައްކަންޖެހޭ ފައިސާ ސާފުވަނީ އޭގެ ޕޭއައުޓުތަކުންނެވެ: އެއީ އަތުން ޖަހާ އެއްޗެއް ނޫނެވެ."
+    "iruali's payouts clear what it owes: they are not entered by hand.": "iruali އިން ދައްކަންޖެހޭ ފައިސާ ސާފުވަނީ އޭގެ ޕޭއައުޓުތަކުންނެވެ: އެއީ އަތުން ޖަހާ އެއްޗެއް ނޫނެވެ.",
+    "Questions": "ސުވާލުތައް",
+    "Earnings": "އާމްދަނީ",
+    "Analytics": "ތަފާސްހިސާބު",
+    "More": "އިތުރު",
+    "View the shop": "ފިހާރަ ބައްލަވާ"
 }

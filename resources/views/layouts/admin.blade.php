@@ -147,6 +147,46 @@
         })();
     </script>
     <script @nonce>
+        // "Find a page" in the menu: shows only the links whose name holds what is typed; a group with none
+        // is hidden, and the phone's folded groups open while a search is on (and go back after).
+        (function () {
+            document.querySelectorAll('[data-admin-find]').forEach(function (input) {
+                var list = input.closest('[data-admin-find-box]').nextElementSibling;
+                var none = input.closest('[data-admin-find-box]').querySelector('[data-admin-find-none]');
+                if (!list) return;
+                var wasOpen = null;
+                input.addEventListener('input', function () {
+                    var words = input.value.trim().toLowerCase();
+                    var groups = list.querySelectorAll('[data-admin-group]');
+                    if (words && wasOpen === null) wasOpen = Array.prototype.map.call(groups, function (g) { return g.open; });
+                    var any = false;
+                    groups.forEach(function (group, i) {
+                        var shown = 0;
+                        group.querySelectorAll('li').forEach(function (li) {
+                            var match = !words || li.textContent.toLowerCase().indexOf(words) !== -1;
+                            li.hidden = !match;
+                            if (match) shown++;
+                        });
+                        group.hidden = shown === 0;
+                        if (group.tagName === 'DETAILS') group.open = words ? shown > 0 : (wasOpen ? wasOpen[i] : group.open);
+                        if (shown) any = true;
+                    });
+                    if (!words) wasOpen = null;
+                    if (none) none.classList.toggle('hidden', any);
+                });
+                // Enter opens the first page found
+                input.addEventListener('keydown', function (e) {
+                    if (e.key !== 'Enter') return;
+                    var first = list.querySelector('li:not([hidden]) a');
+                    if (first && input.value.trim()) { e.preventDefault(); location.href = first.href; }
+                });
+            });
+            // The sidebar opens with the current page in view
+            var current = document.querySelector('aside [aria-current="page"]');
+            if (current) current.scrollIntoView({ block: 'center' });
+        })();
+    </script>
+    <script @nonce>
         // Folded sections (x-admin.fold): remember which were left open on this page, and open one when a
         // field inside it is invalid or a link points into it.
         (function () {

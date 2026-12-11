@@ -5,6 +5,7 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="max-w-2xl mx-auto space-y-6">
+    <div>@include('account._nav', ['mode' => 'button'])</div>
         <h1 class="text-3xl font-bold text-dark">{{ __('Two-step sign-in') }}</h1>
 
         @if($user->isTwoFactorEnabled())

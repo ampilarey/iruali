@@ -17,37 +17,7 @@
                             <p class="text-sm text-gray-500 truncate" dir="ltr">{{ $user->email ?: ($user->name ? $user->phone : '') }}</p>
                         </div>
                     </div>
-                    {{-- Phones: a grid of tiles, every section in view with no sideways swiping; computers: the list --}}
-                    @php
-                        $accountLinks = array_values(array_filter([
-                            ['url' => route('account'), 'label' => __('Profile'), 'icon' => 'user', 'current' => true],
-                            ['url' => route('orders'), 'label' => __('My Orders'), 'icon' => 'box'],
-                            ['url' => route('messages.index'), 'label' => __('My messages'), 'icon' => 'chat', 'badge' => (int) ($messageBadges['customer'] ?? 0)],
-                            ['url' => route('account.addresses'), 'label' => __('My addresses'), 'icon' => 'map-pin'],
-                            ['url' => route('wishlist'), 'label' => __('Wishlist'), 'icon' => 'heart'],
-                            \App\Services\Esim\EsimOrderService::selling() || \App\Models\EsimOrder::where('user_id', auth()->id())->exists() ? ['url' => route('account.esims'), 'label' => __('My eSIMs'), 'icon' => 'globe'] : null,
-                            ['url' => route('account.rewards'), 'label' => __('Rewards'), 'icon' => 'gift'],
-                            ['url' => route('account.wallet'), 'label' => __('Wallet'), 'icon' => 'bank'],
-                            app(\App\Services\CreditService::class)->account($user) ? ['url' => route('account.credit'), 'label' => __('Pay later'), 'icon' => 'clock'] : null,
-                            ['url' => route('quotes.index'), 'label' => __('Quote requests'), 'icon' => 'tag'],
-                            ['url' => route('item-requests.index'), 'label' => __('Item requests'), 'icon' => 'search'],
-                            ['url' => route('account.brands'), 'label' => __('Brands you follow'), 'icon' => 'badge'],
-                            // A shop that closed (for 90 days) or is suspended still sees its Business tools records
-                            \App\Business\Billing\BusinessAccess::keepsRecords($user) ? ['url' => route('account.business.records'), 'label' => __('Business records'), 'icon' => 'store'] : null,
-                            ['url' => route('account.notifications'), 'label' => __('Notifications'), 'icon' => 'bell'],
-                            ['url' => '#security', 'label' => __('Security'), 'icon' => 'shield'],
-                        ]));
-                    @endphp
-                    <nav class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:block lg:space-y-1" aria-label="{{ __('Account') }}" data-account-nav>
-                        @foreach($accountLinks as $link)
-                            <a href="{{ $link['url'] }}" @if(! empty($link['current'])) aria-current="page" @endif
-                               class="flex min-h-12 items-center gap-2 rounded-lg border px-3 py-2 text-sm lg:border-0 lg:px-4 lg:text-base {{ ! empty($link['current']) ? 'border-primary/30 bg-primary/10 font-medium text-primary' : 'border-gray-200 text-gray-700 hover:bg-gray-50 hover:text-primary' }}">
-                                <x-icon :name="$link['icon']" class="h-5 w-5 shrink-0 {{ ! empty($link['current']) ? 'text-primary' : 'text-gray-400' }}" />
-                                <span class="min-w-0 flex-1 leading-tight">{{ $link['label'] }}</span>
-                                @if(($link['badge'] ?? 0) > 0)<span class="shrink-0 rounded-full bg-primary px-1.5 text-xs font-semibold text-white">{{ $link['badge'] }}</span>@endif
-                            </a>
-                        @endforeach
-                    </nav>
+                    @include('account._nav', ['mode' => 'home'])
                 </div>
             </aside>
 

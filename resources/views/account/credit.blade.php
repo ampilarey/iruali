@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-8 space-y-5" data-credit-statement>
+    <div>@include('account._nav', ['mode' => 'button'])</div>
     <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
             <h1 class="font-display text-2xl font-bold text-dark">{{ __('Pay later') }}</h1>

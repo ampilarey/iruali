@@ -11,6 +11,7 @@
     $kinds = ['receivable' => __('Customer'), 'payable' => __('Supplier'), 'wages_owed' => __('Wages'), 'shares_owed' => __('Shares')];
 @endphp
 <div class="mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 lg:px-8" data-business-records>
+    <div>@include('account._nav', ['mode' => 'button'])</div>
     <div>
         <a href="{{ route('account') }}" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">{{ __('My Account') }}</a>
         <h1 class="text-xl font-bold text-gray-900">{{ __('Business records') }}</h1>

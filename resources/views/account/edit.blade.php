@@ -5,6 +5,7 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="max-w-2xl mx-auto">
+    <div class="mb-4">@include('account._nav', ['mode' => 'button'])</div>
         <h1 class="text-3xl font-bold text-dark mb-6">{{ __('Edit profile') }}</h1>
 
         <form method="POST" action="{{ route('account.update') }}" class="bg-white rounded-lg shadow-sm border border-gray-100 p-6 space-y-5">

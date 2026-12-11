@@ -13,12 +13,7 @@
                     <p class="text-sm text-gray-500">{{ __('Wallet balance') }}</p>
                     <p class="text-3xl font-bold text-dark" dir="ltr">{{ \App\Support\Money::format($user->wallet_balance) }}</p>
                     <p class="mt-1 text-xs text-gray-500">{{ __('Store credit from refunds and gift cards. Tick "Use wallet balance" at checkout to spend it.') }}</p>
-                    <nav class="mt-6 space-y-1" aria-label="{{ __('Account') }}">
-                        <a href="{{ route('account') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Profile') }}</a>
-                        <a href="{{ route('orders') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('My Orders') }}</a>
-                        <a href="{{ route('account.rewards') }}" class="flex min-h-11 items-center px-4 py-2 text-gray-600 hover:text-primary hover:bg-gray-50 rounded-lg">{{ __('Rewards') }}</a>
-                        <a href="{{ route('account.wallet') }}" class="flex min-h-11 items-center px-4 py-2 text-primary bg-primary/10 rounded-lg font-medium" aria-current="page">{{ __('Wallet') }}</a>
-                    </nav>
+                    <div class="mt-6">@include('account._nav', ['mode' => 'side'])</div>
                 </div>
             </aside>
 

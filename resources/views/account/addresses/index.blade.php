@@ -5,6 +5,7 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="max-w-3xl mx-auto">
+    <div class="mb-4">@include('account._nav', ['mode' => 'button'])</div>
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
                 <h1 class="text-3xl font-bold text-dark">{{ __('My addresses') }}</h1>

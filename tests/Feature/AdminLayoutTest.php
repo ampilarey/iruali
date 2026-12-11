@@ -91,4 +91,18 @@ class AdminLayoutTest extends TestCase
             ->assertSee('data-settings-pages', false)
             ->assertSee(route('admin.esim'), false)->assertSee(route('admin.telegram'), false);
     }
+
+    public function test_the_deploys_test_orders_are_out_of_the_orders_list_unless_asked_for(): void
+    {
+        $smoke = User::factory()->create(['name' => 'Smoke Test', 'is_smoke_test' => true]);
+        $real = User::factory()->create(['name' => 'Aminath Real']);
+        \App\Models\Order::factory()->create(['user_id' => $smoke->id, 'status' => 'cancelled']);
+        \App\Models\Order::factory()->create(['user_id' => $real->id]);
+        $admin = $this->staff('admin');
+
+        $this->actingAs($admin)->get(route('admin.orders'))->assertOk()
+            ->assertSee('Aminath Real')->assertDontSee('Smoke Test')->assertSee('Show test orders');
+        $this->actingAs($admin)->get(route('admin.orders', ['tests' => 1]))->assertOk()
+            ->assertSee('Aminath Real')->assertSee('Smoke Test')->assertSee('Hide them');
+    }
 }

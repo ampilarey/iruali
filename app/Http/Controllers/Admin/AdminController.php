@@ -188,6 +188,8 @@ class AdminController extends Controller
 
         $orders = Order::with(['user', 'items.product'])
             ->when(request('status'), fn ($q, $status) => $q->where('status', $status))
+            // The deploy's own test orders (php artisan iruali:smoke) stay out of the list unless asked for
+            ->when(! request()->boolean('tests'), fn ($q) => $q->whereDoesntHave('user', fn ($u) => $u->where('is_smoke_test', true)))
             ->latest()
             ->paginate(15)
             ->withQueryString();

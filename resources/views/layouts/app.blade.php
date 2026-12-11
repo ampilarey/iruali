@@ -487,7 +487,8 @@
                 </span>{{ __('Messages') }}
             </a>
             @endif
-            <a href="{{ route('home') }}" class="{{ $tab }} text-gray-600"><x-icon name="store" class="w-6 h-6" />{{ __('Store') }}</a>
+            {{-- Every other section: opens the page's grouped menu (seller/partials/header), where "View the shop" is --}}
+            <a href="{{ route('home') }}" class="{{ $tab }} text-gray-600" data-seller-more><x-icon name="menu" class="w-6 h-6" />{{ __('More') }}</a>
         </div>
     </nav>
     @elseif(! request()->routeIs('checkout'))

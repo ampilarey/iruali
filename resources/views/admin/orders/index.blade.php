@@ -68,6 +68,14 @@
                     {{ $orders->links() }}
                 </div>
                 @endif
+                {{-- Each deploy places and cancels one test order: kept, but out of the list --}}
+                <p class="mt-4 text-sm text-gray-500" data-test-orders>
+                    @if(request()->boolean('tests'))
+                        Showing the deploy's test orders too. <a href="{{ request()->fullUrlWithoutQuery(['tests', 'page']) }}" class="inline-flex min-h-11 items-center font-medium text-primary hover:text-primary-hover">Hide them</a>
+                    @else
+                        The test order each deploy places and cancels is hidden. <a href="{{ request()->fullUrlWithQuery(['tests' => 1, 'page' => null]) }}" class="inline-flex min-h-11 items-center font-medium text-primary hover:text-primary-hover">Show test orders</a>
+                    @endif
+                </p>
             </div>
         </div>
     </div>

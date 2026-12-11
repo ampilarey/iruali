@@ -105,4 +105,23 @@ class AdminLayoutTest extends TestCase
         $this->actingAs($admin)->get(route('admin.orders', ['tests' => 1]))->assertOk()
             ->assertSee('Aminath Real')->assertSee('Smoke Test')->assertSee('Hide them');
     }
+
+    public function test_the_menu_has_a_find_a_page_box_and_settings_in_two_groups(): void
+    {
+        $html = $this->actingAs($this->staff('admin'))->get(route('admin.orders'))->assertOk()->getContent();
+        // In the sidebar and in the phone's drawer
+        $this->assertSame(2, substr_count($html, '<input id="admin-find-'));
+        $this->assertStringContainsString('placeholder="Find a page"', $html);
+        // Settings is two shorter groups
+        $groups = \App\Support\AdminNav::groups();
+        $this->assertLessThanOrEqual(6, count($groups['Settings']));
+        $this->assertContains('admin.telegram', array_column($groups['Messaging & tools'], 0));
+        $this->assertStringContainsString('Messaging &amp; tools', $html);
+        // Every page is still in the menu once
+        $routes = collect($groups)->flatten(1)->pluck(0);
+        $this->assertSame($routes->count(), $routes->unique()->count());
+        foreach (['admin.settings', 'admin.sms', 'admin.business.index', 'admin.webhooks', 'admin.sample-data'] as $route) {
+            $this->assertContains($route, $routes->all());
+        }
+    }
 }

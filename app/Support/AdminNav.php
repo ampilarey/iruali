@@ -72,13 +72,15 @@ class AdminNav
                 ['admin.delivery', 'Delivery', 'truck'],
                 ['admin.islands', 'Islands', 'map-pin'],
                 ['admin.legal', 'Legal pages', 'list'],
+                ['admin.sample-data', 'Sample data', 'squares'],
+            ],
+            'Messaging & tools' => [
                 ['admin.sms', 'SMS', 'phone'],
                 ['admin.alerts', 'Team alerts', 'bell'],
                 ['admin.telegram', 'Telegram', 'chat'],
                 ['admin.listing-helper', 'Listing helper', 'camera'],
                 ['admin.business.index', 'Business tools', 'columns', ['admin.business.*']],
                 ['admin.webhooks', 'Webhooks', 'repeat'],
-                ['admin.sample-data', 'Sample data', 'squares'],
             ],
             'System' => [
                 ['admin.analytics', 'Analytics', 'columns'],

@@ -54,6 +54,93 @@
                     @endforeach
                 </div>
 
+                {{-- Who the visitors were, and the Seller Centre and admin area counted apart (never in the numbers above) --}}
+                @php
+                    $who = $visitors['people'];
+                    $whoTotal = max($who->sum(), 1);
+                    $islandTotal = max($visitors['islands']->sum('visitors') + $visitors['no_island'], 1);
+                @endphp
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div data-visitor-who>
+                        <h3 class="text-sm font-semibold text-gray-900">Who visited the shop</h3>
+                        <ul class="mt-2 space-y-2">
+                            @foreach(['guest' => 'Not signed in', 'customer' => 'Signed-in customers', 'seller' => 'Shops (signed in as a seller)'] as $key => $label)
+                                @php $n = (int) ($who[$key] ?? 0); @endphp
+                                <li class="text-sm">
+                                    <div class="flex justify-between gap-2"><span class="text-gray-700">{{ $label }}</span><span class="font-medium text-gray-900" data-visitor-who-count="{{ $key }}">{{ number_format($n) }} · {{ round($n / $whoTotal * 100) }}%</span></div>
+                                    <div class="mt-1 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-primary-500" style="width: {{ $n / $whoTotal * 100 }}%"></div></div>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <p class="mt-2 text-sm text-gray-700"><strong data-visitor-signed-in>{{ number_format($visitors['signed_in']) }}</strong> different signed-in people in this period.</p>
+                        <p class="mt-1 text-xs text-gray-500">A visitor is counted once a day. People who are not signed in cannot be told apart from one day to the next, so only signed-in people are counted once over the whole period.</p>
+                    </div>
+                    <div data-visitor-areas>
+                        <h3 class="text-sm font-semibold text-gray-900">Seller Centre and admin</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="px-3 py-2 text-start text-xs font-medium uppercase tracking-wider text-gray-500">Area</th>
+                                <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">People</th>
+                                <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Visits</th>
+                                <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Pages</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @foreach(['seller' => 'Seller Centre', 'admin' => 'Admin'] as $key => $label)
+                                    <tr data-visitor-area="{{ $key }}">
+                                        <td class="px-3 py-2 text-gray-700">{{ $label }}</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($visitors['areas'][$key]['people']) }}</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($visitors['areas'][$key]['visits']) }}</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($visitors['areas'][$key]['views']) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-500">Not part of the visitors above. People: different accounts in the period. Visits: a person on a day. The team also saw {{ number_format($visitors['areas']['staff_shop']) }} shop pages, left out as well.</p>
+                    </div>
+                </div>
+
+                {{-- The island visitors shop for (the header's "Deliver to"), and their atolls --}}
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2" data-visitor-islands>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Islands visitors shop for</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="px-3 py-2 text-start text-xs font-medium uppercase tracking-wider text-gray-500">Island</th>
+                                <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Visitors</th>
+                                <th class="px-3 py-2 text-end text-xs font-medium uppercase tracking-wider text-gray-500">Share</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @foreach($visitors['islands'] as $row)
+                                    <tr>
+                                        <td class="px-3 py-2 text-gray-700">{{ $row->island }}@if($row->atoll) <span class="text-xs text-gray-500">{{ $row->atoll }}</span>@endif</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($row->visitors) }}</td>
+                                        <td class="px-3 py-2 text-end">{{ round($row->visitors / $islandTotal * 100) }}%</td>
+                                    </tr>
+                                @endforeach
+                                <tr>
+                                    <td class="px-3 py-2 text-gray-500">No island chosen</td>
+                                    <td class="px-3 py-2 text-end" data-visitor-no-island>{{ number_format($visitors['no_island']) }}</td>
+                                    <td class="px-3 py-2 text-end">{{ round($visitors['no_island'] / $islandTotal * 100) }}%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-500">The island a visitor picked under "Deliver to". It is where they want delivery, not where their phone is: iruali does not look up locations.</p>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Atolls</h3>
+                        <ul class="mt-2 space-y-2">
+                            @forelse($visitors['atolls'] as $row)
+                                <li class="text-sm">
+                                    <div class="flex justify-between gap-2"><span class="text-gray-700">{{ $row->atoll }}</span><span class="font-medium text-gray-900">{{ number_format($row->visitors) }} · {{ round($row->visitors / $islandTotal * 100) }}%</span></div>
+                                    <div class="mt-1 h-1.5 rounded-full bg-gray-100"><div class="h-1.5 rounded-full bg-primary-500" style="width: {{ $row->visitors / $islandTotal * 100 }}%"></div></div>
+                                </li>
+                            @empty
+                                <li class="text-sm text-gray-500">No visitor has chosen an island yet.</li>
+                            @endforelse
+                        </ul>
+                    </div>
+                </div>
+
                 @if($visitors['days'] > 1)
                     <div>
                         <h3 class="text-sm font-semibold text-gray-900">Visitors per day</h3>

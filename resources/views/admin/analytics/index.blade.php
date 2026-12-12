@@ -40,11 +40,12 @@
                 </nav>
             </div>
             <div class="space-y-6 p-4 sm:p-6">
-                <div class="grid grid-cols-3 gap-3">
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     @foreach([
                         ['Visitors', number_format($visitors['visitors']), $rangeLabel],
                         ['Pages seen', number_format($visitors['views']), $rangeLabel],
                         ['Pages per visitor', $visitors['visitors'] > 0 ? number_format($visitors['views'] / $visitors['visitors'], 1) : '0', 'On average'],
+                        ['Orders placed', number_format($visitors['placed']), $visitors['visitors'] > 0 ? number_format(min($visitors['placed'], $visitors['visitors']) / $visitors['visitors'] * 100, 1).'% of visitors' : $rangeLabel],
                     ] as [$label, $value, $hint])
                         <div class="rounded-lg bg-gray-50 p-3">
                             <p class="text-xs font-medium text-gray-500 sm:text-sm">{{ $label }}</p>
@@ -138,6 +139,100 @@
                                 <li class="text-sm text-gray-500">No visitor has chosen an island yet.</li>
                             @endforelse
                         </ul>
+                    </div>
+                </div>
+
+                {{-- Which sources and islands turn into orders --}}
+                @php $th = 'px-3 py-2 text-xs font-medium uppercase tracking-wider text-gray-500'; @endphp
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2" data-visitor-orders>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Orders by where visitors came from</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="{{ $th }} text-start">Source</th><th class="{{ $th }} text-end">Visitors</th><th class="{{ $th }} text-end">Orders</th><th class="{{ $th }} text-end">Order rate</th><th class="{{ $th }} text-end">Value (MVR)</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($visitors['by_source'] as $row)
+                                    <tr data-visitor-order-source="{{ $row->source }}">
+                                        <td class="px-3 py-2 text-gray-700">{{ \App\Services\VisitorStats::SOURCE_NAMES[$row->source] ?? $row->source }}</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($row->visitors) }}</td>
+                                        <td class="px-3 py-2 text-end font-medium text-gray-900">{{ number_format($row->orders) }}</td>
+                                        <td class="px-3 py-2 text-end">{{ $row->rate !== null ? $row->rate.'%' : '–' }}</td>
+                                        <td class="px-3 py-2 text-end" dir="ltr">{{ number_format($row->revenue, 2) }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5" class="px-3 py-3 text-gray-500">No visitors counted yet.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-500">Orders placed on the website, whether or not they were paid yet. The source is where the visitor first arrived from.</p>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Orders by island</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50"><tr>
+                                <th class="{{ $th }} text-start">Island</th><th class="{{ $th }} text-end">Visitors</th><th class="{{ $th }} text-end">Orders</th><th class="{{ $th }} text-end">Order rate</th><th class="{{ $th }} text-end">Value (MVR)</th>
+                            </tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($visitors['island_orders'] as $row)
+                                    <tr>
+                                        <td class="px-3 py-2 text-gray-700">{{ $row->island }}@if($row->atoll) <span class="text-xs text-gray-500">{{ $row->atoll }}</span>@endif</td>
+                                        <td class="px-3 py-2 text-end">{{ number_format($row->visitors) }}</td>
+                                        <td class="px-3 py-2 text-end font-medium text-gray-900">{{ number_format($row->orders) }}</td>
+                                        <td class="px-3 py-2 text-end">{{ $row->rate !== null ? $row->rate.'%' : '–' }}</td>
+                                        <td class="px-3 py-2 text-end" dir="ltr">{{ number_format($row->revenue, 2) }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="5" class="px-3 py-3 text-gray-500">No visitor has chosen an island yet.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-500">An island with many visitors and few orders may have a delivery price or coverage problem.</p>
+                    </div>
+                </div>
+
+                {{-- The hours visitors come, and what they search for --}}
+                @php $hourMax = max($visitors['hours']->max(), 1); $busiest = $visitors['hours']->sortDesc()->keys()->first(); @endphp
+                <div data-visitor-hours>
+                    <h3 class="text-sm font-semibold text-gray-900">Busiest hours <span class="font-normal text-gray-500">(Maldives time)</span></h3>
+                    <div class="mt-2 flex h-28 items-end gap-0.5" role="img" aria-label="Visitors by hour of the day">
+                        @foreach($visitors['hours'] as $h => $n)
+                            <div class="flex h-full min-w-0 flex-1 flex-col justify-end" title="{{ sprintf('%02d:00', $h) }}: {{ number_format($n) }} visitors">
+                                <div class="rounded-t {{ $n > 0 && $h === $busiest ? 'bg-sun' : 'bg-primary-500' }}" style="height: {{ max($n / $hourMax * 100, $n > 0 ? 4 : 0) }}%"></div>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-1 flex justify-between text-xs text-gray-500" dir="ltr"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+                    <p class="mt-2 text-sm text-gray-700">@if($visitors['hours']->sum() > 0)Most visitors come around <strong data-visitor-busiest>{{ sprintf('%02d:00', $busiest) }}–{{ sprintf('%02d:00', ($busiest + 1) % 24) }}</strong>. A good time to post offers or send messages is just before it.@else No visitors counted yet.@endif</p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2" data-visitor-searches>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">What visitors search for</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm">
+                            <thead class="bg-gray-50"><tr><th class="{{ $th }} text-start">Search</th><th class="{{ $th }} text-end">Times</th><th class="{{ $th }} text-end">Products found</th></tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($visitors['searches'] as $row)
+                                    <tr><td class="px-3 py-2 break-all text-gray-700">{{ $row->term }}</td><td class="px-3 py-2 text-end">{{ number_format($row->times) }}</td><td class="px-3 py-2 text-end {{ (int) $row->results === 0 ? 'font-semibold text-red-700' : '' }}">{{ number_format($row->results) }}</td></tr>
+                                @empty
+                                    <tr><td colspan="3" class="px-3 py-3 text-gray-500">No searches counted yet.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-gray-900">Searched for and not found</h3>
+                        <table class="mt-2 min-w-full divide-y divide-gray-200 text-sm" data-visitor-not-found>
+                            <thead class="bg-gray-50"><tr><th class="{{ $th }} text-start">Search</th><th class="{{ $th }} text-end">Times</th></tr></thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($visitors['not_found'] as $row)
+                                    <tr><td class="px-3 py-2 break-all text-gray-700">{{ $row->term }}</td><td class="px-3 py-2 text-end">{{ number_format($row->times) }}</td></tr>
+                                @empty
+                                    <tr><td colspan="2" class="px-3 py-3 text-gray-500">Every search found something.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                        <p class="mt-2 text-xs text-gray-500">Things people want and iruali does not have: worth showing to shops, or a spelling the search should understand.</p>
                     </div>
                 </div>
 

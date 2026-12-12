@@ -176,4 +176,74 @@ class VisitorStatsTest extends TestCase
 
         $this->assertSame(['/', '/deals', '/'], PageView::orderBy('id')->pluck('path')->all());
     }
+
+    public function test_orders_are_counted_by_where_the_visitor_came_from_and_their_island(): void
+    {
+        $male = \App\Models\Island::create(['name' => ['en' => 'Malé'], 'atoll' => 'Kaafu', 'is_active' => true]);
+        $customer = User::factory()->create();
+        $order = \App\Models\Order::factory()->create(['user_id' => $customer->id, 'total_amount' => 250]);
+
+        // Arrived from Instagram as a guest, chose an island, signed in (a new session id) and ordered
+        $this->visit('/?utm_source=instagram');
+        $this->assertSame('instagram', session(VisitorStats::SESSION_SOURCE));
+        $this->visit('/deals', self::PHONE, ['Referer' => 'https://www.google.com/']);
+        $this->assertSame('instagram', session(VisitorStats::SESSION_SOURCE), 'the first arrival stays');
+
+        $request = \Illuminate\Http\Request::create('/orders', 'POST', server: ['HTTP_USER_AGENT' => self::PHONE]);
+        $request->setLaravelSession(app('session.store'));
+        $request->session()->put(VisitorStats::SESSION_SOURCE, 'instagram');
+        $request->session()->put(\App\Services\ShoppingIsland::SESSION_ISLAND, $male->id);
+        $this->actingAs($customer);
+        app()->instance('request', $request); // the request's user is then the signed-in customer
+        VisitorStats::recordOrder($order, $request);
+        VisitorStats::recordOrder($order, $request); // once per order
+
+        $row = \App\Models\VisitorOrder::sole();
+        $this->assertSame(['instagram', $male->id, 'customer', '250.00'], [$row->source, (int) $row->island_id, $row->who, (string) $row->total]);
+
+        $report = VisitorStats::report(7);
+        $this->assertSame(1, $report['placed']);
+        $instagram = $report['by_source']->firstWhere('source', 'instagram');
+        $this->assertSame([1, 1, 100.0, 250.0], [$instagram->visitors, $instagram->orders, $instagram->rate, $instagram->revenue]);
+        $this->assertSame('Malé', $report['island_orders']->first()->island);
+        $this->assertSame(1, $report['island_orders']->first()->orders);
+
+        // The team's own orders and robots are not counted
+        $staffRequest = \Illuminate\Http\Request::create('/orders', 'POST', server: ['HTTP_USER_AGENT' => self::PHONE]);
+        $staff = $this->staff();
+        $staffRequest->setUserResolver(fn () => $staff);
+        VisitorStats::recordOrder(\App\Models\Order::factory()->create(), $staffRequest);
+        $this->assertSame(1, \App\Models\VisitorOrder::count());
+
+        $this->actingAs($this->staff())->get('/admin/analytics?visitors=7')->assertOk()->assertSee('data-visitor-orders', false)->assertSee('data-visitor-order-source="instagram"', false)->assertSee('Orders placed');
+    }
+
+    public function test_searches_are_kept_with_what_they_found_and_the_busiest_hour_is_shown(): void
+    {
+        $category = Category::factory()->create(['status' => 'active']);
+        Product::factory()->create(['category_id' => $category->id, 'is_active' => true, 'approved_at' => now(), 'stock_quantity' => 3, 'name' => ['en' => 'Reef Tee']]);
+
+        $this->visit('/search?q=Reef');
+        $this->visit('/search?q=reef&page=2'); // the same search, its next page
+        $this->visit('/search?q=%20Snow%20%20Shovel%20');
+        $this->visit('/search?q=snow+shovel');
+        $this->visit('/search?q=reef', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+
+        $this->assertSame(['reef', 'snow shovel', 'snow shovel'], \App\Models\SiteSearch::orderBy('id')->pluck('term')->all());
+        $this->assertSame(0, (int) \App\Models\SiteSearch::where('term', 'snow shovel')->value('results'));
+        $this->assertGreaterThan(0, (int) \App\Models\SiteSearch::where('term', 'reef')->value('results'));
+
+        $report = VisitorStats::report(7);
+        $this->assertSame(['snow shovel'], $report['not_found']->pluck('term')->all());
+        $this->assertSame(2, (int) $report['not_found']->first()->times);
+        $this->assertSame(now()->hour, $report['hours']->sortDesc()->keys()->first());
+        $this->assertCount(24, $report['hours']);
+
+        $this->actingAs($this->staff())->get('/admin/analytics?visitors=7')->assertOk()->assertSee('data-visitor-searches', false)->assertSee('snow shovel')->assertSee('data-visitor-busiest', false);
+
+        // Old rows go with the page views
+        \App\Models\SiteSearch::query()->update(['day' => now()->subDays(VisitorStats::RETENTION_DAYS + 1)->toDateString()]);
+        VisitorStats::prune();
+        $this->assertSame(0, \App\Models\SiteSearch::count());
+    }
 }

@@ -15,6 +15,10 @@ class RecordVisit
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Where this browser came from is kept in its session, so an order placed later (after signing
+        // in, which changes the session's id) still knows it
+        VisitorStats::rememberSource($request);
+
         return $next($request);
     }
 

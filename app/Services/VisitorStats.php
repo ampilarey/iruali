@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\PageView;
 use App\Models\Product;
+use App\Models\SiteSearch;
+use App\Models\VisitorOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +84,79 @@ class VisitorStats
                 'device' => self::device((string) $request->userAgent()),
                 'created_at' => now(),
             ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** The session key that holds where this browser arrived from */
+    public const SESSION_SOURCE = 'visitor_source';
+
+    /** A person's browser (not a robot, a preview, the team or the deploy's test customer). */
+    protected static function person(Request $request): bool
+    {
+        $agent = (string) $request->userAgent();
+        $user = $request->user();
+
+        return $agent !== '' && ! preg_match(self::ROBOTS, $agent)
+            && ! in_array(strtolower((string) ($request->header('Sec-Purpose') ?? $request->header('Purpose'))), ['prefetch', 'prerender'], true)
+            && ! ($user?->isStaff() ?? false) && ! ($user?->isSmokeTest() ?? false);
+    }
+
+    /**
+     * Keep where the visitor arrived from in their session, the first time a page says (RecordVisit).
+     * Never breaks the page.
+     */
+    public static function rememberSource(Request $request): void
+    {
+        try {
+            if (! $request->isMethod('GET') || ! $request->hasSession() || $request->session()->has(self::SESSION_SOURCE) || $request->ajax() || $request->expectsJson()) {
+                return;
+            }
+            [$source] = self::source($request);
+            if ($source !== null) {
+                $request->session()->put(self::SESSION_SOURCE, $source);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * An order was placed on the website: kept with where the visitor came from and the island they shop
+     * for, so the admin page can say which sources and islands turn into orders. Once per order.
+     */
+    public static function recordOrder(Order $order, Request $request): void
+    {
+        try {
+            if (! self::person($request)) {
+                return;
+            }
+            $source = $request->hasSession() ? (string) $request->session()->get(self::SESSION_SOURCE, 'direct') : 'direct';
+            VisitorOrder::firstOrCreate(['order_id' => $order->getKey()], [
+                'day' => now('Indian/Maldives')->toDateString(),
+                'session_hash' => FunnelService::sessionHash(),
+                'total' => round((float) $order->total_amount, 2),
+                'source' => array_key_exists($source, self::SOURCE_NAMES) ? $source : 'other',
+                'island_id' => self::islandId(),
+                'who' => self::who($request->user()),
+                'created_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** Something typed in the search box, and how many products it found. */
+    public static function recordSearch(string $term, int $results, Request $request): void
+    {
+        try {
+            $term = mb_substr(mb_strtolower(trim(preg_replace('/\s+/u', ' ', $term) ?? '')), 0, 100);
+            // The first page of a search only: turning its pages or sorting it is the same search
+            if ($term === '' || (int) $request->query('page', 1) > 1 || ! self::person($request)) {
+                return;
+            }
+            SiteSearch::create(['day' => now('Indian/Maldives')->toDateString(), 'session_hash' => FunnelService::sessionHash(), 'term' => $term, 'results' => max(0, $results), 'created_at' => now()]);
         } catch (Throwable $e) {
             report($e);
         }
@@ -256,7 +332,47 @@ class VisitorStats
         $islands = $byIsland->whereNotNull('island_id')->map(fn ($row) => (object) ['island' => (isset($names[$row->island_id]) ? (string) $names[$row->island_id]->localized_name : 'Island #'.$row->island_id), 'atoll' => (string) ($names[$row->island_id]->atoll ?? ''), 'visitors' => (int) $row->visitors, 'views' => (int) $row->views])->values();
         $atolls = $islands->groupBy('atoll')->map(fn ($rows, $atoll) => (object) ['atoll' => $atoll !== '' ? $atoll : 'Other', 'visitors' => (int) $rows->sum('visitors')])->sortByDesc('visitors')->values();
 
+        // Orders visitors placed, by where they came from and by the island they shop for
+        $orders = VisitorOrder::query()->where('day', '>=', $from)->toBase();
+        $ordersBySource = (clone $orders)->select('source', DB::raw('COUNT(*) as orders'), DB::raw('COALESCE(SUM(total), 0) as revenue'))->groupBy('source')->get()->keyBy('source');
+        $sourceRows = $sources->pluck('visitors', 'source')->map(fn ($n) => (int) $n);
+        $bySource = collect(array_keys(self::SOURCE_NAMES))->filter(fn (string $key) => isset($sourceRows[$key]) || isset($ordersBySource[$key]))->map(function (string $key) use ($sourceRows, $ordersBySource) {
+            $visitors = (int) ($sourceRows[$key] ?? 0);
+            $placed = (int) ($ordersBySource[$key]->orders ?? 0);
+
+            return (object) ['source' => $key, 'visitors' => $visitors, 'orders' => $placed, 'revenue' => (float) ($ordersBySource[$key]->revenue ?? 0), 'rate' => $visitors > 0 ? round(min($placed, $visitors) / $visitors * 100, 1) : null];
+        })->sortByDesc('orders')->values();
+        $ordersByIsland = (clone $orders)->select('island_id', DB::raw('COUNT(*) as orders'), DB::raw('COALESCE(SUM(total), 0) as revenue'))->groupBy('island_id')->get()->keyBy(fn ($row) => (int) $row->island_id);
+        $visitorsByIsland = $byIsland->keyBy(fn ($row) => (int) $row->island_id);
+        $islandIds = $ordersByIsland->keys()->merge($visitorsByIsland->keys())->unique()->filter()->values();
+        $names = $names->union(\App\Models\Island::query()->whereIn('id', $islandIds->diff($names->keys()))->get()->keyBy('id'));
+        $islandOrders = $islandIds->map(function (int $id) use ($names, $ordersByIsland, $visitorsByIsland) {
+            $visitors = (int) ($visitorsByIsland[$id]->visitors ?? 0);
+            $placed = (int) ($ordersByIsland[$id]->orders ?? 0);
+
+            return (object) ['island' => isset($names[$id]) ? (string) $names[$id]->localized_name : 'Island #'.$id, 'atoll' => (string) ($names[$id]->atoll ?? ''), 'visitors' => $visitors, 'orders' => $placed, 'revenue' => (float) ($ordersByIsland[$id]->revenue ?? 0), 'rate' => $visitors > 0 ? round(min($placed, $visitors) / $visitors * 100, 1) : null];
+        })->sortByDesc('orders')->take(15)->values();
+        $placed = (int) (clone $orders)->count();
+
+        // The hours of the day visitors come (Maldives time): a visitor counts once in each hour of a day they were about
+        $hour = DB::connection()->getDriverName() === 'sqlite' ? "CAST(strftime('%H', created_at) AS INTEGER)" : 'HOUR(created_at)';
+        $perHour = $base()->select(DB::raw($hour.' as hour'), 'day', DB::raw('COUNT(DISTINCT session_hash) as visitors'))->groupBy('hour', 'day')->get()
+            ->groupBy(fn ($row) => (int) $row->hour)->map(fn ($rows) => (int) $rows->sum('visitors'));
+        $hours = collect(range(0, 23))->mapWithKeys(fn (int $h) => [$h => (int) ($perHour[$h] ?? 0)]);
+
+        // What visitors searched for, and what they searched for and did not find
+        $searches = SiteSearch::query()->where('day', '>=', $from)->toBase();
+        $topSearches = (clone $searches)->select('term', DB::raw('COUNT(*) as times'), DB::raw('MIN(results) as results'))->groupBy('term')->orderByDesc('times')->limit(15)->get();
+        $notFound = (clone $searches)->where('results', 0)->select('term', DB::raw('COUNT(*) as times'))->groupBy('term')->orderByDesc('times')->limit(15)->get();
+
         return [
+            'placed' => $placed,
+            'by_source' => $bySource,
+            'island_orders' => $islandOrders,
+            'hours' => $hours,
+            'searches' => $topSearches,
+            'not_found' => $notFound,
+            'search_count' => (int) (clone $searches)->count(),
             'people' => $people,
             'signed_in' => $signedIn,
             'areas' => $areas,
@@ -276,6 +392,10 @@ class VisitorStats
 
     public static function prune(): int
     {
-        return PageView::where('day', '<', now('Indian/Maldives')->subDays(self::RETENTION_DAYS)->toDateString())->delete();
+        $before = now('Indian/Maldives')->subDays(self::RETENTION_DAYS)->toDateString();
+        VisitorOrder::where('day', '<', $before)->delete();
+        SiteSearch::where('day', '<', $before)->delete();
+
+        return PageView::where('day', '<', $before)->delete();
     }
 }

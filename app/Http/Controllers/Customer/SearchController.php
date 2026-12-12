@@ -22,7 +22,11 @@ class SearchController extends Controller
         }
 
         // The header's department picker sends a department; show that department's page with the search applied.
-        return view('catalog.index', $catalog->listing($request) + [
+        $listing = $catalog->listing($request);
+        // Admin → Analytics: what visitors search for, and what they do not find
+        \App\Services\VisitorStats::recordSearch($q, (int) $listing['products']->total(), $request);
+
+        return view('catalog.index', $listing + [
             'title' => __('Results for “:q”', ['q' => $q]),
             'crumbs' => [],
         ]);

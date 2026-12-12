@@ -543,7 +543,7 @@ products that are in the bin.
 
 **Observability.** `/admin/analytics` (revenue, orders by status, top products and shops,
 signups; the smoke-test customer is excluded; "Visitors": iruali's own count of storefront pages seen,
-where visitors came from and their device, who they were (not signed in, signed-in customers, shops; signed-in people also counted once over the period), the island and atoll they shop for (the header's "Deliver to", never a location look-up), and the Seller Centre and admin area counted apart and never as visitors; without cookies or Google, VisitorStats, kept 90 days), `/admin/errors` (every reported exception
+where visitors came from and their device, who they were (not signed in, signed-in customers, shops; signed-in people also counted once over the period), the island and atoll they shop for (the header's "Deliver to", never a location look-up), the Seller Centre and admin area counted apart and never as visitors, the orders visitors placed by where they came from and by island (`visitor_orders`), the busiest hours, and what visitors search for and do not find (`site_searches`); without cookies or Google, VisitorStats, kept 90 days), `/admin/errors` (every reported exception
 counted per place in the code, with "mark resolved"), `/admin/audit` (who changed what, with
 IP and diff), `/admin/sms` (sent messages and a test send).
 

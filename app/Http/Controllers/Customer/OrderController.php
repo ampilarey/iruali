@@ -87,6 +87,7 @@ class OrderController extends Controller
         }
 
         $order = $result['order'];
+        \App\Services\VisitorStats::recordOrder($order, $request); // Admin → Analytics: which sources and islands turn into orders
         app(\App\Services\GstService::class)->recordBuyer($order, $buyer); // printed on every shop's invoice
 
         // "Save this address for next time" (a new address typed at checkout; none when all is picked up)
